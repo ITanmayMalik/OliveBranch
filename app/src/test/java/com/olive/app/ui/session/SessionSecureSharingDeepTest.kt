@@ -107,7 +107,7 @@ class SessionSecureSharingDeepTest {
             sharing.share(note)
             f.await { !f.runtime.state.messagingBusy }
             assertEquals("private_entry_shared", f.runtime.state.message)
-            verify(docsDataSource).ensureChatMediaAccess(eq("att-1") ?: "att-1", eq("owner") ?: "owner", anyMap())
+            verify(docsDataSource).ensureChatMediaAccess(eq("att-1") ?: "att-1", eq("owner") ?: "owner", anyMap(), eq("note-1"))
 
             // Incident failure branch
             Mockito.doThrow(RuntimeException("network")).`when`(f.secureChat).send(
@@ -115,6 +115,7 @@ class SessionSecureSharingDeepTest {
                 any() ?: dummyId,
                 anyString(),
                 any() ?: roomKey,
+                Mockito.any(),
             )
             val incident = PrivateEntry(id = "inc-1", kind = PrivateEntryKind.Incident, title = "Event", body = "Log")
             sharing.share(incident)
@@ -184,13 +185,14 @@ class SessionSecureSharingDeepTest {
             assertEquals("err_open_shared_entry", f.runtime.state.message)
 
             // revokeIfShared on both SHARED_MEDIA and SHARED_NOTE
+            `when`(f.secureDocuments.trackedNote(anyString() ?: "", anyString() ?: "")).thenReturn(false)
             val conv = supportConversation()
             sharing.revokeIfShared(
                 ChatMessage(id = "m1", senderUid = "owner", senderUsername = "fixture_owner", body = "SHARED_MEDIA:doc-9:photo.jpg", sentAt = 1000L),
                 conv,
                 "owner",
             )
-            verify(docsDataSource).revokeAccess("doc-9", "owner", "peer1")
+            verify(docsDataSource).revokeAccess("doc-9", "owner", "peer1", "conv-sup~m1")
             sharing.revokeIfShared(
                 ChatMessage(id = "m2", senderUid = "owner", senderUsername = "fixture_owner", body = "SHARED_NOTE:note-9:Title", sentAt = 1000L),
                 conv,
@@ -232,6 +234,15 @@ class SessionSecureSharingDeepTest {
             sharing.shareWithFriends(sharedEntry, emptyList()) { completed++ }
             f.await { !f.runtime.state.busy }
             verify(f.secureDocuments).revokeAllRecipients("shared-1", "owner")
+
+            // A failed removal never looks like success, and the person stays listed.
+            f.runtime.state.sharedEntryRecipients = mapOf("shared-1" to listOf("peer1"))
+            org.mockito.Mockito.doAnswer { error("offline") }.`when`(f.secureDocuments).revokeAllRecipients("shared-1", "owner")
+            sharing.shareWithFriends(sharedEntry, emptyList()) { completed++ }
+            f.await { !f.runtime.state.busy }
+            assertEquals(2, completed)
+            assertEquals("share_access_not_removed error_reason_unknown", f.runtime.state.message)
+            assertEquals(listOf("peer1"), f.runtime.state.sharedEntryRecipients["shared-1"])
 
             // syncEditedSharedEntry & syncSharedItemsForConversation & shareLiveLocation
             f.runtime.state.sharedEntryRecipients = mapOf("shared-1" to listOf("peer1"))

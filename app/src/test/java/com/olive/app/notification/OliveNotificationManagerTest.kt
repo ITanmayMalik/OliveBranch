@@ -10,9 +10,15 @@ import androidx.work.impl.utils.taskexecutor.TaskExecutor
 import androidx.work.workDataOf
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import androidx.core.app.NotificationCompat
 import com.olive.app.R
+import com.olive.app.data.account.AccountRole
+import com.olive.app.data.account.CoverType
 import java.util.concurrent.Executor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +40,49 @@ class OliveNotificationManagerTest {
                 CHANNEL_SAFE_UPDATES,
                 CHANNEL_LOCATION,
                 CHANNEL_APP_UPDATES,
+                CHANNEL_PRIORITY_UPDATES,
             )
         }
-        assertEquals(5, channels.size)
+        assertEquals(6, channels.size)
+    }
+
+    @Test
+    fun emergencyPushesRingOnTheirOwnChannelAndRevealNothingOnTheLockScreen() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val manager = app.getSystemService(NotificationManager::class.java)
+        fun channel() = manager.getNotificationChannel(OliveNotificationManager.CHANNEL_PRIORITY_UPDATES)
+        CoverNotificationIdentity.save(app, CoverType.ZEN, AccountRole.USER)
+        OliveNotificationManager.createNotificationChannels(app)
+        assertNull(channel())
+
+        CoverNotificationIdentity.save(app, CoverType.ZEN, AccountRole.ADMIN)
+        OliveNotificationManager.createNotificationChannels(app)
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, channel().importance)
+        assertTrue(channel().shouldVibrate())
+        assertNotNull(channel().sound)
+        val revealing = Regex("emergenc|sos|alert|admin|report|map", RegexOption.IGNORE_CASE)
+        assertFalse(revealing.containsMatchIn(channel().name))
+
+        OliveNotificationManager.showPriorityUpdate(app, "emergency:owner:one")
+        OliveNotificationManager.showPriorityUpdate(app, "emergency:owner:two")
+        val shown = shadowOf(manager).allNotifications
+        assertEquals(2, shown.size)
+        shown.forEach {
+            assertEquals(NotificationCompat.CATEGORY_ALARM, it.category)
+            assertEquals(android.app.Notification.VISIBILITY_PRIVATE, it.visibility)
+            assertEquals(0, it.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE)
+            val public = it.publicVersion.extras
+            for (key in listOf(NotificationCompat.EXTRA_TITLE, NotificationCompat.EXTRA_TEXT)) {
+                assertFalse(revealing.containsMatchIn(public.getCharSequence(key).toString()))
+            }
+        }
+
+        // On a phone that still has a cover, even the private text stays neutral.
+        CoverNotificationIdentity.save(app, CoverType.ZEN, AccountRole.USER)
+        OliveNotificationManager.showPriorityUpdate(app, "emergency:owner:three")
+        val covered = shadowOf(manager).allNotifications.last()
+        assertFalse(revealing.containsMatchIn(covered.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString()))
     }
 
     @Test

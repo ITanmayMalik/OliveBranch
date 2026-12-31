@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, render, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyProfile } from "../../domain/DomainModels";
 import type { ManagedAccount, AdminDashboardSummary } from "./AdminAccountApi";
+import type { EmergencyAssignment, EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import type { AdminLiveLocation, EmergencyReport } from "../../services/EmergencyResponseService";
 import type { BrowserDocument } from "../../services/MediaService";
 import { installDomMocks, renderWithSession } from "../../test-utils/domTestHarness";
@@ -20,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   createAccount: vi.fn(async (..._args: unknown[]) => {}),
   deleteAccount: vi.fn(async (..._args: unknown[]) => {}),
   observeEmergencyReports: vi.fn(async (..._args: unknown[]) => () => {}),
+  observeEmergencyAssignments: vi.fn(async (..._args: unknown[]) => () => {}),
+  respondToEmergency: vi.fn(async (..._args: unknown[]) => {}),
   observeAdminLiveLocations: vi.fn(async (..._args: unknown[]) => () => {}),
   openEmergencyReportPdf: vi.fn(async (..._args: unknown[]): Promise<{ document: BrowserDocument; url: string }> => ({
     document: {
@@ -43,7 +46,7 @@ const mocks = vi.hoisted(() => ({
       { ownerUid: "u1", ownerName: "Alex", updatedAt: 1000, ticketNumber: 7, staffUid: "s1", staffName: "Staff One" },
     ],
   })),
-  loadPlan: vi.fn(async (..._args: unknown[]) => ({
+  openPlanSection: vi.fn(async (..._args: unknown[]) => ({
     ownerUid: "u1",
     ownerName: "Alex",
     fields: {},
@@ -85,6 +88,8 @@ vi.mock("./AdminAccountApi", () => ({
 
 vi.mock("../../services/EmergencyResponseService", () => ({
   observeEmergencyReports: (...args: unknown[]) => mocks.observeEmergencyReports(...args),
+  observeEmergencyAssignments: (...args: unknown[]) => mocks.observeEmergencyAssignments(...args),
+  respondToEmergency: (...args: unknown[]) => mocks.respondToEmergency(...args),
   observeAdminLiveLocations: (...args: unknown[]) => mocks.observeAdminLiveLocations(...args),
   openEmergencyReportPdf: (...args: unknown[]) => mocks.openEmergencyReportPdf(...args),
   setEmergencyResolved: (...args: unknown[]) => mocks.setEmergencyResolved(...args),
@@ -96,7 +101,8 @@ vi.mock("../../services/OrganizationProfileService", () => ({
 
 vi.mock("../../services/SafetyPlanService", () => ({
   staffConsultations: () => mocks.staffConsultations(),
-  loadPlan: (...args: unknown[]) => mocks.loadPlan(...args),
+  openPlanSection: (...args: unknown[]) => mocks.openPlanSection(...args),
+  planReasonRequired: (error: { details?: { reason?: string } }) => error.details?.reason === "REASON_REQUIRED",
 }));
 
 vi.mock("../shared/OrganizationLiveMap", () => ({
@@ -122,8 +128,9 @@ vi.mock("../staff/ConsultationWorkspace", () => ({
 }));
 
 import AdminPortal from "./AdminDashboardPage";
+import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
-import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
+import { StaffAccountSettingsPanel } from "../shared/StaffAccountSettingsPanel";
 
 const sampleAccounts: ManagedAccount[] = [
   { uid: "admin-1", username: "admin_one", role: "ADMIN", fullName: "Admin One", email: "a@org.ca", phone: "", profileComplete: true, protected: true },
@@ -137,10 +144,10 @@ const alertsFixture: EmergencyReport[] = [
 ];
 
 const locationsFixture: Record<string, AdminLiveLocation> = {
-  "user-1": { uid: "user-1", name: "Alex Rivera", latitude: 53.54, longitude: -113.49, accuracy: 12, active: true, updatedAt: 1700000000000 },
+  "user-1": { uid: "user-1", name: "Alex Rivera", latitude: 53.54, longitude: -113.49, accuracy: 12, active: true, updatedAt: Date.now() },
 };
 
-describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsPanel, and OrganizationWorkspace", () => {
+describe("AdminDashboardPage, AdminEmergencyResponsePanel, StaffAccountSettingsPanel, and OrganizationWorkspace", () => {
   beforeEach(() => {
     installDomMocks();
     window.localStorage.clear();
@@ -162,12 +169,12 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     cleanup();
   });
 
-  it("drives OrganizationSettingsPanel profile validation, cloud/local saves, and password changes", async () => {
+  it("drives StaffAccountSettingsPanel profile validation, cloud/local saves, and password changes", async () => {
     const refresh = vi.fn(async () => {});
     const saveProfile = vi.fn(async () => {});
     const clearMessage = vi.fn();
 
-    const emptyView = renderWithSession(<OrganizationSettingsPanel />, { profile: null });
+    const emptyView = renderWithSession(<StaffAccountSettingsPanel />, { profile: null });
     expect(screen.getByText("Account details unavailable")).toBeTruthy();
     emptyView.unmount();
 
@@ -178,8 +185,9 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
       email: "admin@example.com",
     };
 
-    renderWithSession(<OrganizationSettingsPanel />, { profile: adminProfile, refresh, saveProfile, clearMessage });
+    renderWithSession(<StaffAccountSettingsPanel />, { profile: adminProfile, refresh, saveProfile, clearMessage });
 
+    expect(screen.getByLabelText("Contact email").closest(".staff-account-settings")).toBeTruthy();
     // Invalid email triggers validation shake, valid email saves in cloudMode.
     fireEvent.change(screen.getByLabelText("Contact email"), { target: { value: "bad" } });
     fireEvent.submit(screen.getByRole("button", { name: /Save profile/i }).closest("form")!);
@@ -309,8 +317,17 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     fireEvent.click(screen.getByRole("button", { name: "Actions for @user_one" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(screen.getByText("Delete this account?")).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: /Delete @staff_one|Delete @user_one/i }));
-    await waitFor(() => expect(mocks.deleteAccount).toHaveBeenCalled());
+    const deleteButton = screen.getByRole("button", { name: "Delete @user_one" }) as HTMLButtonElement;
+    expect(deleteButton.disabled).toBe(true);
+    const typed = screen.getByLabelText("Type user_one to confirm");
+    fireEvent.change(typed, { target: { value: "user_two" } });
+    expect(deleteButton.disabled).toBe(true);
+    fireEvent.submit(typed.closest("form")!);
+    expect(mocks.deleteAccount).not.toHaveBeenCalled();
+    fireEvent.change(typed, { target: { value: "@User_One" } });
+    expect(deleteButton.disabled).toBe(false);
+    fireEvent.submit(typed.closest("form")!);
+    await waitFor(() => expect(mocks.deleteAccount).toHaveBeenCalledWith("user-1", "@User_One"));
 
     // Staff workloads view, Consultations view, Escalation inbox view, Settings view, Sign out.
     fireEvent.click(screen.getByRole("button", { name: "Staff management" }));
@@ -318,7 +335,7 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
 
     fireEvent.click(screen.getByRole("button", { name: "Consultations" }));
     fireEvent.click(screen.getByRole("button", { name: "Consult #7" }));
-    await waitFor(() => expect(mocks.loadPlan).toHaveBeenCalledWith("u1"));
+    await waitFor(() => expect(mocks.openPlanSection).toHaveBeenCalledWith("u1", "primary_documents"));
 
     fireEvent.click(screen.getByRole("button", { name: "Escalation chats" }));
     expect(screen.getByTestId("org-inbox-stub")).toBeTruthy();
@@ -347,6 +364,25 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     mocks.cloudMode = false;
     renderWithSession(<AdminPortal />, { profile });
     await waitFor(() => expect(screen.getByText("Open tickets")).toBeTruthy());
+  });
+
+  it("asks an administrator who is not assigned for a reason before reading a plan", async () => {
+    mocks.openPlanSection.mockRejectedValueOnce(Object.assign(new Error("Give a reason"), { details: { reason: "REASON_REQUIRED" } }));
+    renderWithSession(<AdminPortal />, { profile: emptyProfile("admin_one", "ADMIN") });
+    fireEvent.click(await screen.findByRole("button", { name: /Open emergency response/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Read safety plan" }));
+    const field = await screen.findByLabelText("Reason (10 to 300 characters)");
+    const submit = screen.getByRole("button", { name: "Read plan" }) as HTMLButtonElement;
+    fireEvent.change(field, { target: { value: "  short  " } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "Checking the safe place" } });
+    mocks.openPlanSection.mockRejectedValueOnce(new Error("No open emergency"));
+    fireEvent.click(submit);
+    await screen.findByText("No open emergency");
+    fireEvent.click(submit);
+    await waitFor(() => expect(mocks.openPlanSection).toHaveBeenLastCalledWith("user-1", "primary_documents", "Checking the safe place"));
+    expect(await screen.findByRole("heading", { name: "Consultation queue" })).toBeTruthy();
+    expect(screen.queryByLabelText("Reason (10 to 300 characters)")).toBeNull();
   });
 
   it("marks active emergencies in the navigation and closes the small-screen menu after a choice", async () => {
@@ -417,7 +453,7 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     );
     await waitFor(() => expect(screen.getByTestId("org-live-map-stub").textContent).toBe("Follow:user-1"));
 
-    // Another new alert pops up on map view; Review emergency response acknowledges active alerts and opens Emergencies.
+    // Another new alert pops up on map view; Review emergency response opens Emergencies.
     const alert4: EmergencyReport = {
       id: "e4",
       ownerUid: "user-2",
@@ -437,5 +473,135 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, OrganizationSettingsP
     );
     await waitFor(() => expect(screen.getByText("Emergency alerts")).toBeTruthy());
     expect(screen.queryByTestId("admin-emergency-alert-modal")).toBeNull();
+  });
+
+  const profile = { ...emptyProfile("admin_one", "ADMIN"), fullName: "Admin One", dob: "1990-01-01", email: "a@b.ca" };
+  const assigned = (id: string, value: Partial<EmergencyAssignment> = {}): EmergencyAssignment =>
+    ({ id, round: 1, uid: "", name: "", since: 0, askedAt: 0, answerBy: 0, unanswered: false,
+      suggestedUid: "", suggestedName: "", readers: null, ...value });
+  const popup = () => screen.queryByTestId("admin-emergency-alert-modal");
+
+  // Shows two open alerts and returns a way to change who is working on them.
+  async function openPortal() {
+    mocks.observeEmergencyReports.mockImplementation(async (onData) => {
+      (onData as (r: EmergencyReport[]) => void)([
+        { ...alertsFixture[0], id: "new", ownerName: "Sam Lee" }, alertsFixture[0],
+      ]);
+      return () => {};
+    });
+    let emit: (rows: NonNullable<EmergencyAssignments>) => void = () => {};
+    mocks.observeEmergencyAssignments.mockImplementation(async (onData) => {
+      emit = onData as typeof emit;
+      return () => {};
+    });
+    renderWithSession(<AdminPortal />, { profile });
+    await waitFor(() => expect(popup()).toBeTruthy());
+    return (...rows: EmergencyAssignment[]) => act(() => emit(Object.fromEntries(rows.map((row) => [row.id, row]))));
+  }
+
+  it("reviewing one alert closes only that one, so the other still interrupts", async () => {
+    await openPortal();
+    expect(popup()!.textContent).toContain("Sam Lee");
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Review emergency response/i }));
+    expect(popup()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Overview/ }));
+    await waitFor(() => expect(popup()!.textContent).toContain("Alex Rivera"));
+  });
+
+  it("shows an alert again in a new round, and asks the assigned admin in the popup", async () => {
+    const emit = await openPortal();
+    fireEvent.click(within(popup()!).getByRole("button", { name: "Dismiss" }));
+    fireEvent.click(within(popup()!).getByRole("button", { name: "Dismiss" }));
+    expect(popup()).toBeNull();
+    // Dismissing never told the server anything.
+    expect(mocks.respondToEmergency).not.toHaveBeenCalled();
+
+    emit(assigned("new"), assigned("e1", { round: 2 }));
+    expect(popup()!.textContent).toContain("Alex Rivera");
+    fireEvent.click(within(popup()!).getByRole("button", { name: "Dismiss" }));
+    expect(popup()).toBeNull();
+
+    emit(assigned("new"), assigned("e1", { round: 2, uid: "admin-1", name: "admin_one", since: 5 }));
+    expect(popup()).toBeNull();
+    emit(assigned("new"), assigned("e1", { round: 2, uid: "admin-1", name: "admin_one", since: 5, askedAt: 9, answerBy: 10 }));
+    expect(popup()!.textContent).toContain("Are you still working on this?");
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Mark as resolved/ }));
+    await waitFor(() => expect(mocks.setEmergencyResolved).toHaveBeenCalledWith("e1", true));
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Still working on it/ }));
+    await waitFor(() => expect(mocks.respondToEmergency).toHaveBeenCalledWith("e1", "emergencyStillWorking"));
+  });
+
+  it("taking an alert in the popup opens Emergencies, and a refusal says who was first", async () => {
+    const emit = await openPortal();
+    emit();
+    mocks.respondToEmergency.mockRejectedValueOnce(
+      Object.assign(new Error("Someone else took it first: Ana"), { details: { reason: "taken" } }),
+    );
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Assign to me/ }));
+    await waitFor(() => expect(popup()!.textContent).toContain("Someone else took it first: Ana"));
+    fireEvent.click(within(popup()!).getByRole("button", { name: /Assign to me/ }));
+    await waitFor(() => expect(screen.getByText("Emergency alerts")).toBeTruthy());
+  });
+
+  it("shows each administrator only the actions they can use", () => {
+    const panel = (assignments: EmergencyAssignments, failed = false) => (
+      <AdminEmergencyAssignment alertId="e1" assignments={assignments} failed={failed} />
+    );
+    const buttons = () => within(screen.getByTestId("emergency-assignment")).queryAllByRole("button").map((row) => row.textContent?.trim());
+    const status = () => screen.getByTestId("emergency-assignment").textContent;
+    const view = render(panel(null));
+    expect(status()).toContain("Checking who is working on this");
+    const show = (value?: Partial<EmergencyAssignment>) => view.rerender(panel(value ? { e1: assigned("e1", value) } : {}));
+
+    show();
+    expect(status()).toContain("Nobody is working on this yet.");
+    expect(buttons()).toEqual(["Assign to me"]);
+    show({ uid: "x", name: "Ana", since: 5 });
+    expect(status()).toContain("Ana has been working on this since");
+    expect(buttons()).toEqual([]);
+    show({ uid: "x", name: "Ana", since: 5, askedAt: 6 });
+    expect(status()).toContain("Asked if they are still working on this");
+    expect(buttons()).toEqual([]);
+    show({ uid: "x", name: "Ana", since: 5, askedAt: 6, unanswered: true });
+    expect(status()).toContain("Ana has not answered");
+    expect(buttons()).toEqual(["Assign to me"]);
+    show({ uid: "admin-1", name: "admin_one", since: 5 });
+    expect(buttons()).toEqual(["Hand it back"]);
+    show({ uid: "admin-1", name: "admin_one", since: 5, askedAt: 6, answerBy: 7 });
+    expect(buttons()).toEqual(["Still working on it", "Hand it back"]);
+    view.rerender(panel(null, true));
+    expect(status()).toContain("Could not load who is working on this.");
+    expect(buttons()).toEqual(["Assign to me"]);
+  });
+
+  it("shows a suggestion as no response, and warns before taking an alert whose report cannot be opened", async () => {
+    const onTaken = vi.fn();
+    const panel = (value: Partial<EmergencyAssignment>) => (
+      <AdminEmergencyAssignment alertId="e1" assignments={{ e1: assigned("e1", value) }} onTaken={onTaken} />
+    );
+    const readers = [{ uid: "b", name: "Ben" }, { uid: "c", name: "Cat" }];
+    const status = () => screen.getByTestId("emergency-assignment").textContent;
+    const view = render(panel({ suggestedUid: "b", suggestedName: "Ben", readers }));
+    expect(status()).toContain("Nobody is working on this yet.");
+    expect(status()).toContain("Suggested: Ben. This is not a response.");
+    expect(status()).toContain("These administrators can: Ben, Cat");
+
+    fireEvent.click(screen.getByRole("button", { name: /Assign to me/ }));
+    expect(mocks.respondToEmergency).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Take it anyway?");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: /Assign to me/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Take it anyway/ }));
+    await waitFor(() => expect(onTaken).toHaveBeenCalled());
+    expect(mocks.respondToEmergency).toHaveBeenCalledWith("e1", "emergencyTake");
+
+    // Somebody who can open it takes it with one tap. An unknown list claims nothing.
+    view.rerender(panel({ suggestedUid: "admin-1", suggestedName: "admin_one", readers: [{ uid: "admin-1", name: "admin_one" }] }));
+    expect(status()).toContain("Suggested: you.");
+    expect(status()).not.toContain("cannot open");
+    view.rerender(panel({ readers: [] }));
+    expect(status()).toContain("No administrator can open the report");
+    view.rerender(panel({}));
+    expect(status()).not.toContain("open the report");
   });
 });

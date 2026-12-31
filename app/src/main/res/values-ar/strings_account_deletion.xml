@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Admins: confirming an account deletion, and why the server refused one. -->
+<resources>
+    <string name="account_delete_note">تبقى الرسائل والملفات التي شاركها هذا الحساب في المحادثات متاحة للأشخاص الآخرين. لا يمكن حذف حساب لديه حالة طوارئ مفتوحة.</string>
+    <string name="account_delete_type">اكتب %1$s للتأكيد</string>
+    <string name="account_delete_open_emergency">لدى هذا الحساب حالة طوارئ مفتوحة، لذلك لم يكتمل الحذف. ضع علامة على حالة الطوارئ بأنها محلولة، ثم احذف الحساب مرة أخرى.</string>
+    <string name="account_delete_last_admin">لا يمكن حذف آخر حساب مسؤول، ويجب أن يكون حساب المسؤول الخاص بك نشطًا.</string>
+    <string name="account_delete_admin_busy">تجري الآن إزالة حساب مسؤول آخر. حاول مرة أخرى بعد دقيقتين.</string>
+    <string name="account_delete_mismatch">اسم المستخدم الذي كتبته لا يطابق هذا الحساب.</string>
+    <string name="account_delete_incomplete">لم يُحذف الحساب بالكامل. احذفه مرة أخرى لإكمال الحذف.</string>
+    <string name="account_delete_gone">لم يعد هذا الحساب موجودًا. حدّث القائمة.</string>
+    <string name="account_delete_protected">لا يمكن حذف هذا الحساب المحمي.</string>
+    <string name="account_delete_still_running">قد يكون حذف الحساب لا يزال جارياً. حدّث القائمة بعد بضع دقائق. إذا كان الحساب لا يزال موجوداً، فاحذفه مرة أخرى.</string>
+</resources>

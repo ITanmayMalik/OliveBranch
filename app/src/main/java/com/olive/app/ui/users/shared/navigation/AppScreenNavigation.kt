@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
@@ -30,11 +31,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.R
+import com.olive.app.ui.covers.text
 import com.olive.app.ui.covers.fitness.FitnessCover
 import com.olive.app.ui.covers.news.NewsCover
 import com.olive.app.ui.covers.games.GamesCover
@@ -103,11 +106,15 @@ internal fun OliveRoot(
 ) {
     val uiText = rememberResourceText()
     val navigation by session.navigationState.collectAsState()
-    val callState by session.calls.state.collectAsState()
+    val realCallState by session.calls.state.collectAsState()
+    // A call can be answered and ended over the app lock, but it shows nobody's name there.
+    val locked = navigation.screen == SessionScreen.Locked
+    val callState = if (locked) callWithoutNames(realCallState) else realCallState
     val callAccountId = session.coverAccountId.orEmpty()
     var callMinimized by remember(callAccountId) { mutableStateOf(false) }
     val incomingCall = session.calls.invitations.firstOrNull()?.let {
-        resolveIncomingCaller(it, session.messages.conversations, callAccountId)
+        if (locked) it.copy(name = "")
+        else resolveIncomingCaller(it, session.messages.conversations, callAccountId)
     }
     val callOverlayVisible = shouldShowCallOverlay(navigation.screen, session.accountRole) &&
         (incomingCall != null || shouldShowActiveCall(callState))
@@ -132,7 +139,7 @@ internal fun OliveRoot(
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     var imeWasVisible by remember { mutableStateOf(false) }
     LaunchedEffect(navigation.screen, imeVisible) {
-        if (!isCover && navigation.screen != SessionScreen.Pin && imeWasVisible && !imeVisible) focus.clearFocus()
+        if (!isCover && navigation.screen != SessionScreen.Pin && !locked && imeWasVisible && !imeVisible) focus.clearFocus()
         imeWasVisible = !isCover && imeVisible
     }
     val view = LocalView.current
@@ -345,6 +352,8 @@ internal fun OliveRoot(
                 session.navigation.back()
             }
             val screenBackground = MaterialTheme.colorScheme.background
+            // Keeps unsent text while the app lock replaces the page. Another account starts with nothing.
+            val privatePages = key(callAccountId) { rememberSaveableStateHolder() }
             Surface(Modifier.fillMaxSize(), color = screenBackground) {
                 OliveUndoOverlay(
                     scopeKey = Triple(callAccountId, navigation.screen, navigation.page),
@@ -375,8 +384,10 @@ internal fun OliveRoot(
                                 AnimatedContent(
                                     targetState = navigation.screen, label = "session screen",
                                     transitionSpec = {
+                                        if (initialState == SessionScreen.Locked || targetState == SessionScreen.Locked)
+                                            EnterTransition.None.togetherWith(ExitTransition.None)
                                         // Security boundaries replace old controls immediately, without an outgoing PIN/private screen.
-                                        if (initialState in setOf(
+                                        else if (initialState in setOf(
                                                 SessionScreen.Pin,
                                                 SessionScreen.Safe, SessionScreen.Portal
                                             ) || targetState in setOf(
@@ -440,6 +451,7 @@ internal fun OliveRoot(
                                         SessionScreen.Portal -> uiText(R.string.ui_organization_portal)
                                         SessionScreen.StorageError -> uiText(R.string.unable_to_open_local_storage)
                                         SessionScreen.Cover -> session.coverType.localizedTitle(uiText)
+                                        SessionScreen.Locked -> uiText(session.appLock.stage.title)
                                     }
                                     CompositionLocalProvider(
                                         LocalAccessibilityMessagesVisible provides (targetScreen == navigation.screen),
@@ -486,16 +498,21 @@ internal fun OliveRoot(
                                                 SessionScreen.DevicePin -> DevicePin(session)
                                                 SessionScreen.Pin -> PinPrompt(session)
                                                 SessionScreen.Safe -> if (session.accountRole == AccountRole.SAFE_CONTACT) {
-                                                    key(session.coverReset) { SafeContactArea(session, exit) }
+                                                    privatePages.SaveableStateProvider("safe") {
+                                                        key(session.coverReset) { SafeContactArea(session, exit) }
+                                                    }
                                                 } else SafeArea(session, exit)
 
-                                                SessionScreen.Portal -> key(session.coverReset) {
-                                                    when (session.accountRole) {
-                                                        AccountRole.ADMIN -> AdminPortal(session)
-                                                        AccountRole.STAFF -> StaffPortal(session)
-                                                        else -> Unit
+                                                SessionScreen.Portal -> privatePages.SaveableStateProvider("portal") {
+                                                    key(session.coverReset) {
+                                                        when (session.accountRole) {
+                                                            AccountRole.ADMIN -> AdminPortal(session)
+                                                            AccountRole.STAFF -> StaffPortal(session)
+                                                            else -> Unit
+                                                        }
                                                     }
                                                 }
+                                                SessionScreen.Locked -> AppLockScreen(session)
                                                 SessionScreen.StorageError -> FormColumn {
                                                     Heading(
                                                         uiText(R.string.unable_to_open_local_storage),
@@ -577,18 +594,19 @@ internal fun OliveRoot(
                 }
             }
         }
-        if (isCover && !navigation.privacyBlackout && session.coverEmergencyConfirmation?.first == session.coverAccountId &&
-            session.coverEmergencyConfirmation != null) {
+        val coverNotice = session.emergencies.coverNotice?.takeIf { it.first == session.coverAccountId }?.second
+        if (isCover && !navigation.privacyBlackout && coverNotice != null) {
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp)
-                    .widthIn(min = 160.dp, max = 280.dp).testTag("cover_emergency_done"),
+                    .widthIn(min = 160.dp, max = 280.dp).testTag("cover_send_notice"),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.inverseSurface,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shadowElevation = 4.dp,
             ) {
-                Text(stringResource(R.string.friend_invite_done),
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                Text(stringResource(coverNotice.text),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                        .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium)
             }
@@ -643,7 +661,9 @@ internal fun OliveRoot(
                 cameraBusy = session.calls.cameraBusy,
                 cameraNotice = session.calls.cameraNotice,
                 onCameraNoticeShown = session.calls::clearCameraNotice,
-                participantName = { uid -> callParticipantName(uid, callState, session.messages.conversations) },
+                participantName = { uid ->
+                    if (locked) null else callParticipantName(uid, callState, session.messages.conversations)
+                },
                 latestCall = (callState as? VoipSessionState.Active)?.call?.callId
                     ?.let { id -> session.calls.callHistory.firstOrNull { it.callId == id } },
             )
@@ -651,7 +671,7 @@ internal fun OliveRoot(
                 state = callState,
                 onOpen = { callMinimized = false },
             )
-            CallOutcomeDialog(
+            if (!locked) CallOutcomeDialog(
                 state = callState,
                 calls = session.calls.callHistory,
                 currentUid = callAccountId,
@@ -676,7 +696,7 @@ internal fun shouldShowPinSafeAnimation(
     completedUnlockAnimation: Int,
 ): Boolean = screen == SessionScreen.Safe && unlockAnimationVersion > completedUnlockAnimation
 
-internal enum class SessionScreen { Loading, Welcome, NewCredentials, ReturningCredentials, ProfileSetup, TriggerSetup, OrganizationProfileSetup, DevicePin, Cover, Pin, Safe, Portal, StorageError }
+internal enum class SessionScreen { Loading, Welcome, NewCredentials, ReturningCredentials, ProfileSetup, TriggerSetup, OrganizationProfileSetup, DevicePin, Cover, Pin, Safe, Portal, StorageError, Locked }
 internal enum class SafePage { Home, Safety, Vault, More, Notes, Messages, Profile, Contacts, Settings, Activity, Hotlines, SafetyPlan, StaffHelp, Documents, Camera, Location, Walkthrough, FakeCall, CheckIn }
 internal enum class ActivityCategory { Settings, Triggers, PinAttempts, Privacy }
 internal enum class CredentialFieldError { InvalidUsername, InvalidPassword, UsernameTaken, IncorrectPassword }

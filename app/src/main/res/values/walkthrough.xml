@@ -20,7 +20,7 @@
 
     <string name="walkthrough_topic_cover_title">Settings tabs &amp; secret entry</string>
     <string name="walkthrough_topic_cover_step_1">Pick Daily Digest, Olive Fitness, Zen, Park Out or Morning Puzzles in Settings so the launcher icon and app name blend in on your phone.</string>
-    <string name="walkthrough_topic_cover_step_2">In any cover with a search bar, type your secret trigger phrase into the search bar. In any cover, you can double-tap the tiny olive icon on its Account or Settings page. In Park Out and Morning Puzzles, you can also hold the name of an open level or game for 2 seconds.</string>
+    <string name="walkthrough_topic_cover_step_2">In covers with a search bar, type your trigger word; it is checked and kept only on this phone. Choose it again on a new phone. Double-tap the olive on any cover, or the title inside a Park Out level or Morning Puzzles game, to open the PIN.</string>
     <string name="walkthrough_topic_cover_step_3">Pass your 4–6 digit app PIN or Android device lock check to unlock Your Safe Space.</string>
 
     <string name="walkthrough_topic_exit_title">Home shortcuts &amp; Quick Exit</string>
@@ -33,18 +33,18 @@
     <string name="walkthrough_topic_plan_step_3">Share your plan with selected accepted contacts (revoke anytime) or tap Request consultation for staff guidance.</string>
 
     <string name="walkthrough_topic_notes_title">Notes &amp; incident records</string>
-    <string name="walkthrough_topic_notes_step_1">Create a Note for general reminders or an Incident to record date, time, location, and encrypted file attachments.</string>
+    <string name="walkthrough_topic_notes_step_1">Create a Note for general reminders or an Incident to record date, time, location, and files. Attached files are encrypted before upload. The text you write is not end-to-end encrypted yet.</string>
     <string name="walkthrough_topic_notes_step_2">Pin important records to the top, filter by Notes or Incidents, and search by keyword.</string>
     <string name="walkthrough_topic_notes_step_3">View the per-entry edit history log, share an entry with a trusted contact, or restore trashed items.</string>
 
     <string name="walkthrough_topic_docs_step_1">Upload PDFs, photos, video, or audio; every file is encrypted on your device before upload.</string>
     <string name="walkthrough_topic_docs_step_2">Use the in-app camera to capture documents directly into encrypted storage without saving to your public gallery.</string>
-    <string name="walkthrough_topic_docs_step_3">Run on-device OCR to extract and review text from document photos, then share selected files with accepted contacts.</string>
+    <string name="walkthrough_topic_docs_step_3">Document text is processed on this phone and stored encrypted with the file. It does not stay only on this phone.</string>
 
     <string name="walkthrough_topic_chat_title">Friends, messages, voice, media &amp; calls</string>
     <string name="walkthrough_topic_chat_step_1">Tap Add someone to enter a friend’s code or share a 48-hour one-time invite code or link.</string>
-    <string name="walkthrough_topic_chat_step_2">Exchange encrypted text, chat-only voice messages, attachments, notes, safety plans, or live locations in direct or group chats.</string>
-    <string name="walkthrough_topic_chat_step_3">Start an encrypted voice call, search messages, unsend your messages, or open Chat Info to review members and shared items.</string>
+    <string name="walkthrough_topic_chat_step_2">Messages are end-to-end encrypted, so only the people in the chat can read them. Who you talk to, and when, is not hidden from our servers.</string>
+    <string name="walkthrough_topic_chat_step_3">Calls are end-to-end encrypted. Servers still see who called, when, and for how long. Quick Exit remains available.</string>
 
     <string name="walkthrough_topic_location_title">Live location &amp; navigation</string>
     <string name="walkthrough_topic_location_step_1">Open the Location map to see your current position and saved places directory.</string>
@@ -52,19 +52,19 @@
     <string name="walkthrough_topic_location_step_3">Select a contact sharing with you or search a destination to start turn-by-turn route navigation.</string>
 
     <string name="walkthrough_topic_staff_title">Staff help &amp; support chats</string>
-    <string name="walkthrough_topic_staff_step_1">Request staff help from Home or Messages. You can cancel while waiting.</string>
+    <string name="walkthrough_topic_staff_step_1">Only Users open regular support tickets from Home. Users and Safe Contacts can request staff from a chat. You can cancel while waiting.</string>
     <string name="walkthrough_topic_staff_step_2">Wait while Olive Branch assigns an available staff member (you can cancel the request anytime before assignment).</string>
     <string name="walkthrough_topic_staff_step_3">Chat with assigned staff, share relevant notes or plans, and optionally add an accepted friend to the support ticket.</string>
 
     <string name="walkthrough_topic_emergency_title">Emergency alert &amp; PDF report</string>
-    <string name="walkthrough_topic_emergency_step_1">Use Emergency on Home or in the support menu to create an encrypted report and alert administrators when online.</string>
-    <string name="walkthrough_topic_emergency_step_2">Olive Branch compiles your profile details, incident records, and current coordinates into an encrypted PDF in Documents.</string>
-    <string name="walkthrough_topic_emergency_step_3">When online, organization administrators receive an emergency alert with your report and live map tracking.</string>
+    <string name="walkthrough_topic_emergency_step_1">Use Emergency or hold the cover olive for 2 seconds to alert administrators when online. This never contacts emergency services and does not mean help is coming.</string>
+    <string name="walkthrough_topic_emergency_step_2">The encrypted emergency PDF includes your profile, current coordinates when available, and all saved, non-deleted incidents, not just records marked as evidence. The report text is English only.</string>
+    <string name="walkthrough_topic_emergency_step_3">When online, organization administrators receive an emergency alert with your report. They and staff see your location only if this phone can share it.</string>
 
     <string name="walkthrough_topic_hotlines_title">Hotlines &amp; trusted contacts</string>
     <string name="walkthrough_topic_hotlines_step_1">Open Hotline resources to filter 24/7 crisis lines, shelters, legal aid, and counseling across Canadian provinces and cities.</string>
     <string name="walkthrough_topic_hotlines_step_2">Tap the heart icon to save important services, dial directly, or view directory locations on the map.</string>
-    <string name="walkthrough_topic_hotlines_step_3">In Trusted contacts, record relationship notes, mark who is safe to stay with, and link entries to chat friends.</string>
+    <string name="walkthrough_topic_hotlines_step_3">Contacts and Safe Contacts share one page. Saving someone does not connect or alert them. An accepted invite connects them.</string>
 
     <string name="walkthrough_topic_activity_title">Account activity &amp; security log</string>
     <string name="walkthrough_topic_activity_step_1">Open Account activity to inspect timestamped settings edits, trigger events, PIN attempts, and privacy events.</string>

@@ -244,7 +244,7 @@ span.safety-question-text { padding: var(--space-8); }
 .safe-shell .safety-plan-summary > div { display: grid; gap: var(--space-8); justify-items: start; flex: 1 1 12rem; min-width: 0; }
 :root .safe-shell .safety-plan-summary h2 { margin: 0; font-size: var(--text-20); font-weight: 700; line-height: var(--line-20); letter-spacing: -0.01em; }
 .safe-shell .safety-plan-summary :is(small, p) { color: var(--muted); font-size: var(--text-14); line-height: var(--line-14); }
-:root .safety-plan-share h3 {
+:root :is(.safety-plan-share, .safety-plan-access) h3 {
   display: flex;
   align-items: center;
   gap: var(--space-12);
@@ -257,7 +257,9 @@ span.safety-question-text { padding: var(--space-8); }
 .safety-plan-share .field { min-height: 3rem; justify-content: center; margin: 0; padding: var(--space-8) 0; overflow-wrap: anywhere; }
 .safety-plan-share .field + .field { border-top: 1px solid var(--line); }
 :root .safety-plan-share .field > span:first-child { gap: var(--space-12); font-size: var(--text-16); font-weight: 500; line-height: var(--line-16); }
-.safety-plan-share > .button { margin-top: var(--space-16); }
+:is(.safety-plan-share, .safety-plan-access) > .button { margin-top: var(--space-16); }
+.plan-access-list { display: grid; margin: var(--space-16) 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.plan-access-list li { padding: var(--space-12) 0; border-top: 1px solid var(--line); }
 
 /* Browser-only: a plain empty card. */
 .safe-shell .safety-plan-empty .empty { background: transparent; }

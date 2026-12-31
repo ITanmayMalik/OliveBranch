@@ -15,6 +15,8 @@ import com.olive.app.security.EncryptionUtils
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.functions.FirebaseFunctionsException
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.messaging.UNCONFIRMED_DEVICE
+import com.olive.app.data.messaging.keepsEarlierKeys
 import com.olive.app.data.messaging.ChatCacheException
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.messaging.ChatMessage
@@ -26,6 +28,11 @@ import com.olive.app.data.messaging.MessageSendWorker
 import com.olive.app.data.messaging.OutgoingMessage
 import com.olive.app.data.messaging.canDiscardFailedMessage
 import com.olive.app.data.messaging.canManuallyRetryMessage
+import com.olive.app.data.messaging.atGeneration
+import com.olive.app.data.messaging.withRoomKey
+import com.olive.app.data.messaging.HistoryRoomKey
+import com.olive.app.data.messaging.chatGeneration
+import com.olive.app.data.messaging.restoreChatKey
 import com.olive.app.security.KeyManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +112,10 @@ internal class SessionConversations(
                 remoteChatMessages = emptyList()
                 activeRoomKey = null
             }
+            if (!sameConversation) {
+                state.chatKeyWarning = false
+                state.chatDeviceWarning = false
+            }
             state.activeConversation = conversation
             state.message = null
             conversationActions.markConversationRead(conversation)
@@ -141,6 +152,10 @@ internal class SessionConversations(
                 observedKeys.clear()
                 keyParticipants = conversation.participantUsernames
                 keyVersion = 0
+                val unconfirmedMembers = mutableSetOf<String>()
+                secureChatRepository?.onDamagedKeys = { id ->
+                    if (epoch == observationEpoch && activeConversation?.id == id) chatKeyWarning = true
+                }
                 keySubscription = secureChatRepository?.observeKeyChanges(
                     conversation,
                     uid,
@@ -160,6 +175,8 @@ internal class SessionConversations(
                             activeConversation?.id != conversation.id ||
                             observedKeys.put(path, fingerprint) == fingerprint
                         ) return@devicesChanged
+                        if (UNCONFIRMED_DEVICE in fingerprint) unconfirmedMembers += path else unconfirmedMembers -= path
+                        chatDeviceWarning = unconfirmedMembers.isNotEmpty()
                         val availableKey = activeRoomKey ?: return@devicesChanged
                         scope.launch {
                             try {
@@ -217,7 +234,7 @@ internal class SessionConversations(
                     val secure = checkNotNull(secureChatRepository)
                     val cached = withContext(Dispatchers.IO) { runCatching { readCachedAccess(uid, conversation.id) }.getOrNull() }
                     if (cached != null && isCurrentConversation(conversation.id, token)) {
-                        val cachedKey = runCatching { KeyManager.unwrapKey(cached.wrappedRoomKey) }.getOrNull()
+                        val cachedKey = runCatching { restoreChatKey(KeyManager.unwrapKey(cached.wrappedRoomKey), cached.conversation.roomKeyGeneration, cached.conversation.keyHistory) }.getOrNull()
                         if (cachedKey != null) {
                             val messages = withContext(Dispatchers.Default) { secure.decryptMessages(cached.messages, cachedKey) }
                             if (isCurrentConversation(conversation.id, token)) {
@@ -231,6 +248,12 @@ internal class SessionConversations(
 
                     val key = openRoomKey(secure, conversation, uid, token, cached != null)
                     if (!isCurrentConversation(conversation.id, token)) return
+                    // Compared with the key this device last used. A warning only, never a block.
+                    if (cached != null && cached.messages.isNotEmpty() && runCatching {
+                            !keepsEarlierKeys(restoreChatKey(KeyManager.unwrapKey(cached.wrappedRoomKey),
+                                cached.conversation.roomKeyGeneration, cached.conversation.keyHistory), key)
+                        }.getOrDefault(false)
+                    ) chatKeyWarning = true
                     activeRoomKey = key
                     startMessageObservation(conversation, uid, key, token)
                     publishMessages(conversation.id, uid, key, null, token)
@@ -289,7 +312,7 @@ internal class SessionConversations(
                 val onlineKey = secureSharing.roomKey(conversation)
                 val wrapped = secure.wrappedRoomKey(conversation.id, uid)
                     ?: error("Wrapped room key unavailable")
-                saveCachedAccess(uid, conversation, wrapped)
+                saveCachedAccess(uid, conversation, wrapped, onlineKey)
                 onlineKey
             } ?: run {
                 // The short cached-open limit can cut off sharing the key with a new member, so finish it separately.
@@ -304,7 +327,7 @@ internal class SessionConversations(
             }
             try {
                 val cached = withContext(Dispatchers.IO) { readCachedAccess(uid, conversation.id) }
-                val offlineKey = KeyManager.unwrapKey(cached.wrappedRoomKey)
+                val offlineKey = restoreChatKey(KeyManager.unwrapKey(cached.wrappedRoomKey), cached.conversation.roomKeyGeneration, cached.conversation.keyHistory)
                 val messages = withContext(Dispatchers.Default) { secure.decryptMessages(cached.messages, offlineKey) }
                 if (isCurrentConversation(conversation.id, token)) remoteChatMessages = messages
                 offlineKey
@@ -314,7 +337,7 @@ internal class SessionConversations(
                 val wrapped = runCatching { secure.wrappedRoomKey(conversation.id, uid) }
                     .onFailure { if (it is CancellationException) throw it }
                     .getOrNull()
-                wrapped?.let { saveCachedAccess(uid, conversation, it) }
+                wrapped?.let { saveCachedAccess(uid, conversation, it, recoveredKey) }
                 recoveredKey
             }
         }
@@ -406,9 +429,12 @@ internal class SessionConversations(
      * @param conversation The chat metadata to cache.
      * @param wrapped The room key wrapped for this device.
      */
-    private suspend fun saveCachedAccess(uid: String, conversation: ChatConversation, wrapped: String) {
+    private suspend fun saveCachedAccess(uid: String, conversation: ChatConversation, wrapped: String, key: SecretKey? = null) {
         withContext(Dispatchers.IO) {
-            runtime.chatCache.saveAccess(uid, conversation, wrapped, KeyManager.deviceId(), System.currentTimeMillis())
+            runtime.chatCache.saveAccess(uid, if (key == null) conversation else conversation.copy(
+                keyGeneration = key.chatGeneration, roomKeyGeneration = key.chatGeneration,
+                keyHistory = (key as? HistoryRoomKey)?.encryptedHistory.orEmpty(),
+            ), wrapped, KeyManager.deviceId(), System.currentTimeMillis())
         }
     }
 
@@ -440,6 +466,8 @@ internal class SessionConversations(
                 activeRoomKey = null
                 chatMessages = emptyList()
                 remoteChatMessages = emptyList()
+                chatKeyWarning = false
+                chatDeviceWarning = false
                 messagingBusy = false
                 message = null
             }
@@ -521,7 +549,12 @@ internal class SessionConversations(
             with(state) {
                 val conversation = activeConversation ?: return
                 if (chat.deliveryStatus != MessageDeliveryStatus.SENT) return
-                messaging.runMessagingAction(runtime.application.getString(R.string.fb_errchat_unsend)) { _, device, _ ->
+                val sharesItem = chat.body.substringBefore(":") in setOf("SHARED_MEDIA", "SHARED_NOTE", "SHARED_INCIDENT")
+                messaging.runMessagingAction(
+                    runtime.application.getString(
+                        if (sharesItem) R.string.share_access_not_removed else R.string.fb_errchat_unsend,
+                    ),
+                ) { _, device, _ ->
                     secureSharing.revokeIfShared(chat, conversation, device.uid)
                     checkNotNull(secureChatRepository) {
                         runtime.application.getString(R.string.secure_messaging_unavailable)
@@ -568,7 +601,7 @@ internal class SessionConversations(
                         id = pending.id,
                         senderUid = pending.ownerUid,
                         senderUsername = pending.senderUsername,
-                        body = EncryptionUtils.decryptText(pending.ciphertext, roomKey),
+                        body = EncryptionUtils.decryptText(pending.ciphertext, roomKey.atGeneration(pending.keyGeneration)),
                         sentAt = pending.clientSentAt,
                         deliveryStatus = pending.status,
                         deliveryFailureCode = pending.failureCode,
@@ -640,12 +673,13 @@ internal class SessionConversations(
                         try {
                             val wrapped = secure.wrappedRoomKey(conversation.id, ownerUid)
                                 ?: throw ChatCacheException("Wrapped room key unavailable")
-                            val confirmedKey = KeyManager.unwrapKey(wrapped)
+                            val confirmedKey = secure.existingRoomKey(conversation.id, ownerUid) ?: error("Conversation key unavailable")
+                            check(KeyManager.unwrapKey(wrapped).encoded.contentEquals(confirmedKey.encoded))
                             withContext(Dispatchers.IO) {
                                 chatCache.saveAccess(
                                     ownerUid,
-                                    state.activeConversation?.takeIf { it.id == conversation.id }
-                                        ?: conversation,
+                                    (state.activeConversation?.takeIf { it.id == conversation.id }
+                                        ?: conversation).withRoomKey(confirmedKey),
                                     wrapped,
                                     KeyManager.deviceId(),
                                     System.currentTimeMillis(),
@@ -820,7 +854,8 @@ internal class SessionConversations(
         with(runtime) {
             with(state) {
                 val uid = enrollment?.uid ?: return
-                if (conversation.lastMessageId.isBlank()) return
+                // Nobody can read a message behind the app lock.
+                if (conversation.lastMessageId.isBlank() || screen == SessionScreen.Locked) return
                 val key = conversationActions.readMessageKey(uid, conversation.id)
                 if (messageReadState.getString(key, null) == conversation.lastMessageId) return
                 messageReadState.edit { putString(key, conversation.lastMessageId) }

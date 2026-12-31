@@ -1,7 +1,8 @@
 // Signed-in users: loads the account and keeps web session state in sync.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
-  accounts, cloudMode, firebase, observeAccountChanges,
+  accounts, cloudMode, firebase, observeAccountChanges, protectBrowserStorage,
 } from "../services/AccountService";
 import { database } from "../services/LocalDataStore";
 import {
@@ -12,19 +13,33 @@ import {
 } from "../sites/SiteRouting";
 import {
   emptyHistory, friendlyError, newEvent,
-  type Enrollment, type History, type Profile, type Role,
+  type BrowserEntry, type Enrollment, type History, type Profile, type Role,
   type Page, type Entry, type Event, type Category,
 } from "../domain/DomainModels";
 import { SessionContext, useSession, type SessionValue } from "./SessionContext";
 import { RefreshEnrollmentContext, useSessionSecurity } from "./useSessionSecurity";
+import { clearKeptWork } from "./useKeptWhileLocked";
 import { accountKeysetSession } from "../services/AccountService";
 import { clearDocumentPreviewCache } from "../services/DocumentPreviewCache";
+import { discardEmergency, resumeSavedEmergencies } from "../services/PendingEmergency";
 import {
   enrollBrowserAccountRecovery,
   getBrowserPasswordRecoveryStatus,
   recoverBrowserAccountKeyset,
 } from "../services/BrowserAccountKeysetRecovery";
 export { useSession };
+
+async function readBrowserEntry(): Promise<BrowserEntry | null> {
+  const db = await database;
+  const stored: (Enrollment & { cover?: unknown }) | undefined = await db.get("device", "current");
+  if (stored) {
+    const entry: Enrollment & { cover?: unknown } = { ...stored, webCover: webCover.id };
+    delete entry.cover;
+    return entry;
+  }
+  const uid = cloudMode && await db.get("device", "blocked-entry");
+  return typeof uid === "string" && uid ? { uid } : null;
+}
 
 // Converts Firestore permission errors into a clear user-facing explanation.
 function accountSyncError(error: unknown) {
@@ -66,7 +81,7 @@ export function SessionProvider({
   const entryOwner = useRef<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [history, setHistory] = useState<History>(emptyHistory);
-  const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
+  const [enrollment, setEnrollment] = useState<BrowserEntry | null>(null);
   const [page, setPage] = useState<Page>("Home");
   const [requestedConversation, setRequestedConversation] = useState<{ id: string; uid: string } | null>(null);
   const [onboardingProfile, setOnboardingProfile] = useState<Profile | null>(null);
@@ -141,7 +156,8 @@ export function SessionProvider({
   }, [accounts.identity?.uid]);
 
   useEffect(() => {
-    if (phase === "public") clearDocumentPreviewCache();
+    if (phase === "public" || phase === "lock") clearDocumentPreviewCache();
+    if (phase === "public") clearKeptWork();
   }, [phase]);
 
   useEffect(() => {
@@ -195,16 +211,14 @@ export function SessionProvider({
     const token = epoch.current;
     const attempt = ++restoreAttempt.current;
     const active = () => token === epoch.current && attempt === restoreAttempt.current;
-    void database
-      .then((db) => db.get("device", "current"))
-      .then(async (value) => {
+    // An unsent emergency alert continues without unlocking. Nothing about it is shown on the cover.
+    if (cloudMode) void resumeSavedEmergencies();
+    void readBrowserEntry()
+      .then(async (savedEnrollment) => {
         if (!active()) return;
-        const stored = value as (Enrollment & { cover?: unknown }) | undefined;
-        const savedEnrollment = stored ? { ...stored, webCover: webCover.id } : null;
-        if (savedEnrollment) delete savedEnrollment.cover;
         setEnrollment(savedEnrollment);
-        if (savedEnrollment && (stored?.webCover !== webCover.id || stored?.cover !== undefined))
-          await (await database).put("device", savedEnrollment, "current");
+        // The PIN still opens the browser if this fails, and it is tried again at the next start.
+        void protectBrowserStorage().catch(() => {});
         if (!active()) return;
         // The public cover opens /entry without reading account data in its ad document.
         if (requestedSavedEntry && savedEnrollment && !pendingEntry.current) {
@@ -269,9 +283,42 @@ export function SessionProvider({
     window.scrollTo({ top: 0 });
   }, [mode, profile?.role]);
 
+  // Hides the workspace behind the app lock at once. Work already being sent still finishes.
+  const changingAppLock = useRef(false);
+  const lockApp = useCallback(() => {
+    changingAppLock.current = false;
+    accounts.suspend();
+    flushSync(() => {
+      setMessage("");
+      setPhase("lock");
+    });
+  }, []);
+  function openWorkspace(role: Role) {
+    setPhase(role === "SAFE_CONTACT" ? "safe" : "portal");
+  }
+  /** Opens the app lock. After the current PIN, a new one can be chosen. */
+  function changeAppLock() {
+    lockApp();
+    changingAppLock.current = true;
+  }
+  async function unlockApp(pin: string) {
+    const token = epoch.current;
+    await accounts.resume(pin);
+    if (token !== epoch.current || !profile) return;
+    if (changingAppLock.current) setPhase("lock-setup");
+    else openWorkspace(profile.role);
+  }
+  async function saveAppLock(pin: string) {
+    const token = epoch.current;
+    await accounts.saveAppLock(pin);
+    if (token !== epoch.current || !profile) return;
+    changingAppLock.current = false;
+    openWorkspace(profile.role);
+  }
+
   const { noteInteraction, idleTimeoutSeconds, setIdleTimeoutSeconds } = useSessionSecurity({
     enrollment, entryOwner, epoch, mode, pendingEntry, phase,
-    role: profile?.role ?? null, quickExit, setBusy,
+    role: profile?.role ?? null, quickExit, lockApp, setBusy,
     setEnrollmentAttempt: setEntryAttempt, setHistory, setIdleSeconds,
     setMessage, setOnboardingProfile, setPath, setPhase, setProfile,
   });
@@ -334,29 +381,27 @@ export function SessionProvider({
       }
       entryOwner.current = uid;
     }
-    if (!p || !p.fullName || !p.dob || (!p.triggerHash && role === "USER")) {
+    if (!p || !p.fullName || !p.dob) {
       setOnboardingProfile(p);
       setPhase("setup");
       return;
     }
-    if (role === "STAFF" || role === "ADMIN") {
+    if (role !== "USER") {
+      // The password was just checked, so a browser without an app lock may choose one now.
+      const appLock = await accounts.appLock();
+      if (token !== epoch.current) return;
       setProfile(p);
       setHistory(loaded.history);
-      setPhase("portal");
-      return;
-    }
-    if (role === "SAFE_CONTACT") {
-      setProfile(p);
-      setHistory(loaded.history);
-      setPhase("safe");
       setPage("Home");
+      if (appLock) openWorkspace(role);
+      else setPhase("lock-setup");
       return;
     }
     const current: Enrollment | undefined = await (await database).get("device", "current");
     if (token !== epoch.current) return;
     // "Forgot your PIN?" ends here too: the password was just checked, so a new PIN can be chosen.
     if (path !== "/account/link" && current && current.uid === accounts.identity?.uid) {
-      setEnrollment({ ...current, webCover: webCover.id, triggerHash: p.triggerHash });
+      setEnrollment({ ...current, webCover: webCover.id });
       accounts.lock();
       const saved = await ensureBrowserEntry(current.uid);
       if (token !== epoch.current) return;
@@ -374,7 +419,7 @@ export function SessionProvider({
     restoreAttempt.current++;
     const epochAtEntry = epoch.current;
     setMessage("");
-    const current: Enrollment | undefined = await (await database).get("device", "current");
+    const current = await readBrowserEntry();
     if (epochAtEntry !== epoch.current) return;
     if (!current || current.uid !== enrollment?.uid) {
       setPath("/account/sign-in");
@@ -401,16 +446,11 @@ export function SessionProvider({
     const token = epoch.current;
     await accounts.saveProfile(p);
     if (token !== epoch.current) return;
-    if (p.role === "STAFF" || p.role === "ADMIN") {
-      setProfile(p);
-      setPhase("portal");
-      return;
-    }
-    if (p.role === "SAFE_CONTACT") {
+    if (p.role !== "USER") {
       setProfile(p);
       setHistory(emptyHistory());
       setPage("Home");
-      setPhase("safe");
+      setPhase("lock-setup");
       return;
     }
     const device = await accounts.enroll(p, pin);
@@ -438,6 +478,7 @@ export function SessionProvider({
     )
       throw new Error("Open your current personal link before unlocking.");
     if (token !== epoch.current) return;
+    if (!enrollment.pinKey) throw new Error("This PIN no longer works. Sign in with your password to choose a new one.");
     const loaded = await accounts.unlock(pin);
     if (token !== epoch.current) {
       accounts.lock();
@@ -464,6 +505,17 @@ export function SessionProvider({
     noteInteraction();
   }
 
+  // Unlocked account keys can open encrypted notes and convert older readable ones.
+  async function reloadEncryptedEntries() {
+    const token = epoch.current;
+    try {
+      const loaded = await accounts.load();
+      if (token === epoch.current) setHistory(loaded.history);
+    } catch {
+      // The next account refresh tries again.
+    }
+  }
+
   // A recovered private key remains non-extractable and is kept only in this browser tab.
   async function recoverEncryptedAccess(password: string, verifyCurrentPassword = false) {
     const uid = accounts.identity?.uid;
@@ -472,9 +524,10 @@ export function SessionProvider({
     setPasswordRecoveryKeysetExists(true);
     setPasswordRecoveryEnrolled(true);
     setMessage("Encrypted documents and messages are unlocked for this browser tab.");
+    await reloadEncryptedEntries();
   }
 
-  // Enrolls ARK + zero-knowledge OPAQUE password recovery for all roles on Web.
+  // Enrolls ARK and OPAQUE password recovery (Firebase Authentication still receives the sign-in password) for all roles on Web.
   async function enablePasswordRecovery(password: string) {
     const uid = accounts.identity?.uid;
     if (!cloudMode || !uid) throw new Error("Sign in before enabling password recovery.");
@@ -482,6 +535,7 @@ export function SessionProvider({
     setPasswordRecoveryKeysetExists(true);
     setPasswordRecoveryEnrolled(true);
     setMessage("Password recovery enabled.");
+    await reloadEncryptedEntries();
   }
 
   // Saves a note or history entry, then refreshes the screen with the new record.
@@ -501,8 +555,6 @@ export function SessionProvider({
     const saved = await accounts.saveProfile(p);
     if (token !== epoch.current) return;
     setProfile(saved);
-    if (enrollment)
-      setEnrollment({ ...enrollment, webCover: webCover.id, triggerHash: p.triggerHash });
     await record("settings", newEvent(action));
     setMessage("Changes saved.");
   }
@@ -541,8 +593,12 @@ export function SessionProvider({
           : "/";
     const token = ++epoch.current;
     let storageError: unknown;
+    // Signing out deletes this account's unsent emergency alert.
+    const leaving = accounts.identity?.uid ?? accounts.lockedIdentity?.uid ?? enrollment?.uid;
+    if (leaving) void discardEmergency(leaving);
     try {
-      await (await database).delete("device", "current");
+      const db = await database;
+      await Promise.all([db.delete("device", "current"), db.delete("device", "blocked-entry")]);
     } catch (error) {
       storageError = error;
     }
@@ -574,7 +630,7 @@ export function SessionProvider({
         path, go, phase, hasEntryToken: Boolean(pendingEntry.current),
         profile, history, enrollment, page, setPage, requestedConversation, setRequestedConversation, busy, message,
         clearMessage: () => setMessage(""), perform, authenticate, completeSetup,
-        beginEntry, quickExit, unlock, recoverEncryptedAccess, enablePasswordRecovery, refreshPasswordRecoveryStatus,
+        beginEntry, quickExit, unlock, unlockApp, saveAppLock, changeAppLock, recoverEncryptedAccess, enablePasswordRecovery, refreshPasswordRecoveryStatus,
         hasEncryptedAccess: Boolean(accounts.identity && accountKeysetSession.current(accounts.identity.uid)),
         passwordRecoveryEnrolled, passwordRecoveryKeysetExists, saveProfile, saveEntry,
         record, refresh, signOut, idleSeconds, idleTimeoutSeconds, setIdleTimeoutSeconds, noteInteraction, cloudMode, onboardingProfile,

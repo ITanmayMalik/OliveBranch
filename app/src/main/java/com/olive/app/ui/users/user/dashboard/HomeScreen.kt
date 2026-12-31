@@ -32,10 +32,12 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
+import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.UserProfile
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.shared.messaging.newestStaffTicket
 import com.olive.app.ui.users.shared.navigation.*
+import com.olive.app.ui.users.shared.safetyplan.EmergencyReadNotice
 import com.olive.app.ui.users.shared.safetyplan.safetyDefaults
 import java.time.LocalTime
 
@@ -106,6 +108,7 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
             color = MaterialTheme.colorScheme.onBackground,
         )
         SafeAppUpdateError()
+        EmergencyReadNotice(session)
         HomePlanCard(plan.ownProgress, Modifier.oliveAppear(0).testTag("safe_safety_plan")) { open(SafePage.SafetyPlan) }
         // Only shown while a staff request is open.
         if (requested) HomeCard(Modifier.testTag("home_priority")) {
@@ -129,7 +132,16 @@ internal fun SafeHomeScreen(session: SessionViewModel, profile: UserProfile) {
             }
         }
         session.staffSupport.error?.let { OliveNotice(uiText(it), icon = Icons.Outlined.Info) }
-        session.coverAccountId?.let { EmergencyReadinessCard(it, session.localMode) }
+        val requestBackground = LocalBackgroundLocationPermissionRequest.current
+        var stepOpen by remember { mutableStateOf(!emergencyLocationStepSeen(context)) }
+        // Only while Android does not allow location all the time, which is when there is a request.
+        val step = requestBackground?.takeIf {
+            stepOpen && !session.localMode && session.accountRole == AccountRole.USER &&
+                LocalWalkthroughDirective.current == null
+        }
+        if (step != null) EmergencyLocationStep(step) { stepOpen = false }
+        // The step asks for location all the time itself, so the card does not ask a second time next to it.
+        session.coverAccountId?.let { EmergencyReadinessCard(it, session.localMode, askBackground = step == null) }
         HomeCard(Modifier.oliveAppear(1)) {
             val staff = SafePage.StaffHelp.featureTint()
             OliveButton(

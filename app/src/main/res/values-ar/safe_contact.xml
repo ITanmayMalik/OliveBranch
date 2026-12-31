@@ -9,7 +9,7 @@
     <string name="safe_contact_shared_user">مستخدم متصل</string>
     <string name="safe_contact_view_shared_plan">عرض الخطة المشتركة</string>
     <string name="safety_share_safe_contacts">المشاركة مع جهات الاتصال الآمنة</string>
-    <string name="safety_share_safe_contacts_help">يمكن فقط للأصدقاء المقبولين الذين تحددهم فتح هذه الخطة. يمكنك إزالة الوصول في أي وقت.</string>
+    <string name="safety_share_safe_contacts_help">يمكنك إزالة جهة اتصال آمنة في أي وقت. يمكن أيضًا للموظفين والمسؤولين المعيّنين فتح الخطة. وأثناء حالة طوارئ SOS، قد يقرؤها مسؤول آخر أيضًا، من نسخة يرسلها جهازك أو بعد ذكر السبب. تظهر كل مرة يفتحها فيها موظف أو مسؤول في «عرض من فتح هذه الخطة».</string>
     <string name="safety_save_sharing">حفظ صلاحية المشاركة</string>
     <string name="documents_storage_help">احتفظ بالصور ومقاطع الفيديو والمستندات المهمة معًا.</string>
     <string name="documents_add">رفع ملف</string>

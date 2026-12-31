@@ -1,11 +1,12 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as chat from "./MessagingService";
+import {decryptChatMessage, chatKeyGeneration} from "./ChatKeyHistory";
 import type { Identity } from "../domain/DomainModels";
 
 const f = vi.hoisted(() => ({
   records: new Map<string, any>(), devices: new Map<string, any>(),
   listeners: [] as {path: string, update: (...args: any[]) => any, error: (...args: any[]) => any, stop: ReturnType<typeof vi.fn>}[],
-  writes: [] as any[], call: vi.fn(), failCommit: false,
+  writes: [] as any[], call: vi.fn(), failCommit: false, hasMessages: false, archive: [] as string[],
 }));
 vi.mock("./AccountService", () => ({
   firebase: async () => ({db: {}, functions: {}}),
@@ -21,13 +22,14 @@ vi.mock("firebase/firestore", () => {
   const snapshot = (ref: any) => ({exists: () => f.records.has(ref.path), data: () => f.records.get(ref.path), get: (key: string) => f.records.get(ref.path)?.[key]});
   const batch = () => ({
     set: (ref: any, value: any) => f.writes.push(["set", ref.path, value]),
-    update: (ref: any, value: any) => f.writes.push(["update", ref.path, value]),
+    update: (ref: any, value: any) => {f.writes.push(["update", ref.path, value]); f.records.set(ref.path, {...f.records.get(ref.path), ...value});},
     delete: (ref: any) => f.writes.push(["delete", ref.path]),
     commit: async () => {if (f.failCommit) throw new Error("offline");},
   });
   return {
     collection: reference, doc: reference, getDoc: async (ref: any) => snapshot(ref),
-    getDocs: async () => ({docs: [], empty: true}),
+    getDocs: async (ref: any) => ({docs: ref.path.endsWith("/keyArchive") ? f.archive.map((path) => ({data: () => f.records.get(path)})) : [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
+    getDocsFromServer: async (ref: any) => ({docs: [], empty: !(f.hasMessages && ref.path.endsWith("/messages"))}),
     query: (ref: any) => ref, where: vi.fn(), orderBy: vi.fn(), limitToLast: vi.fn(), limit: vi.fn(),
     serverTimestamp: () => "server-time", writeBatch: batch,
     setDoc: async (ref: any, value: any) => {f.writes.push(["set", ref.path, value]); f.records.set(ref.path, {...f.records.get(ref.path), ...value});},
@@ -46,7 +48,7 @@ const conversation = (changes: Partial<chat.Conversation> = {}): chat.Conversati
 });
 const event = (action: chat.ChatMembershipEvent["action"]): chat.ChatMembershipEvent => ({id: "event", action, actorUid: "owner", actorName: "Alice", participantUid: "friend", participantName: "Bob", createdAt: 1});
 const row = (id: string, data: any) => ({id, data: () => data});
-beforeEach(() => {f.records.clear(); f.devices.clear(); f.listeners.length = 0; f.writes.length = 0; f.call.mockReset(); f.failCommit = false;});
+beforeEach(() => {f.records.clear(); f.devices.clear(); f.listeners.length = 0; f.writes.length = 0; f.call.mockReset(); f.failCommit = false; f.hasMessages = false; f.archive = [];});
 
 it("anonymizes ticket senders and membership logs for staff without hiding names from users", () => {
   const ticket = conversation({type: "SUPPORT", ticketNumber: 524});
@@ -67,6 +69,8 @@ it("anonymizes ticket senders and membership logs for staff without hiding names
 it("resolves matching conversation and ticket titles", () => {
   expect(chat.conversationName(conversation(), current)).toBe("buddy");
   expect(chat.conversationName(conversation({participantUsernames: {owner: "me"}}), current)).toBe("Conversation");
+  expect(chat.conversationName(conversation({participantUsernames: {owner: "me", friend: "buddy", third: "robin"}}), current))
+    .toBe("buddy, robin");
   for (const [changes, title] of [
     [{}, "Support Ticket"], [{supportOrigin: "PLAN_CONSULT"}, "Consult Ticket"], [{supportTag: "PLAN_CONSULT"}, "Consult Ticket"], [{supportTag: "NEEDS_ADMIN"}, "Admin Ticket"],
   ] as const) expect(chat.conversationName(conversation({type: "SUPPORT", ...changes, ticketNumber: 524}), current)).toBe(`${title} #524`);
@@ -128,6 +132,13 @@ it("encrypts randomized messages and safely renders deleted, corrupt and valid c
   const saved = f.writes.find(w => w[1] === "conversations/chat/messages")[2];
   expect(saved.ciphertext).not.toContain("hello"); expect(saved.body).toBeUndefined();
   expect(f.writes.at(-1)[2].lastMessage).toBe("Secure message");
+  await chat.sendMessage("chat", current, "in a ticket", key, {participantUsernames: {[current.uid]: "123456789012345678901234"}});
+  expect(f.writes.filter(w => w[1] === "conversations/chat/messages").at(-1)[2].senderUsername).toBe("123456789012345678901234");
+  const friends = [{friendshipId: "f", friendUid: "friend", friendUsername: "Bob"}];
+  expect(chat.knownName(current.uid, "123456789012345678901234", current, friends)).toBe(current.username);
+  expect(chat.knownName("friend", "123456789012345678901234", current, friends)).toBe("Bob");
+  expect(chat.knownName("friend", "bob_name", current, friends)).toBe("bob_name");
+  expect(chat.knownName("other", "123456789012345678901234", current, friends)).toBe("Chat member");
   f.failCommit = true; await expect(chat.sendMessage("chat", current, "retry", key)).rejects.toThrow("offline");
 });
 it("only unsends an owned, live message and changes the preview only for the latest message", async () => {
@@ -199,4 +210,151 @@ it("reports only server-confirmed device approval and resets availability on err
   expect(update).toHaveBeenLastCalledWith(false);
   stop();
   expect(f.listeners[0].stop).toHaveBeenCalledOnce();
+});
+
+for (const history of ["message", "metadata"] as const) it(`never replaces missing keys when history is indicated by ${history}`, async () => {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"], ...(history === "metadata" ? {lastMessageId: "m1"} : {})});
+  f.hasMessages = history === "message";
+  await expect(chat.roomKey("chat", current, conversation())).rejects.toThrow("existing authorized device");
+  expect(f.writes.filter(([method, path]) => path === "conversations/chat" && method === "update")).toEqual([]);
+  expect(f.writes.filter(([, path]) => path.includes("/deviceKeys/"))).toEqual([]);
+});
+
+it("uses the surviving browser envelope after all conversation key maps are cleared", async () => {
+  const user = {...current, username: "ownername"};
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const old = await chat.roomKey("chat", user, conversation());
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({name: "AES-GCM", iv}, old, new TextEncoder().encode("Earlier words"));
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"], lastMessageId: "m1"});
+  f.hasMessages = true;
+  f.writes.length = 0;
+  const recovered = await chat.roomKey("chat", user, conversation());
+  const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv}, recovered, encrypted);
+  expect(new TextDecoder().decode(plain)).toBe("Earlier words");
+  expect(f.writes.filter(([method, path]) => method === "update" && path === "conversations/chat")).toEqual([]);
+});
+
+it("changes the key once for a departure, keeps both histories readable and excludes the earlier key", async () => {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const old = await chat.roomKey("chat", current, conversation());
+  const earlier = await chat.encryptChatMessage("Earlier words", old);
+  f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+  f.hasMessages = true;
+  const fresh = await chat.roomKey("chat", current, conversation());
+  expect(chatKeyGeneration(fresh)).toBe(1);
+  const later = await chat.encryptChatMessage("After removal", fresh);
+  expect(await decryptChatMessage(earlier, fresh, 0)).toBe("Earlier words");
+  await expect(decryptChatMessage(later, old, 1)).rejects.toThrow();
+  const reopened = await chat.roomKey("chat", current, conversation());
+  expect(await decryptChatMessage(earlier, reopened, 0)).toBe("Earlier words");
+  expect(await decryptChatMessage(later, reopened, 1)).toBe("After removal");
+  expect(f.records.get("conversations/chat").roomKeyGeneration).toBe(1);
+});
+
+it("atomically publishes a fresh account recovery envelope with the new history key", async () => {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  const pair = await crypto.subtle.generateKey({name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256"}, true, ["encrypt", "decrypt"]);
+  const publicKey = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("spki", pair.publicKey))));
+  f.records.set("accountKeyDirectories/owner", {ownerUid: "owner", keyId: "123e4567-e89b-12d3-a456-426614174000", epoch: 1, algorithm: "RSA-OAEP-256", publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const old = await chat.roomKey("chat", current, conversation());
+  const earlier = await chat.encryptChatMessage("Recover earlier", old);
+  f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+  await chat.roomKey("chat", current, conversation());
+  const value = f.records.get("conversations/chat");
+  expect(value.accountRoomKeyGeneration).toBe(1);
+  const wrapped = Uint8Array.from(atob(value.accountRoomKeys.owner.wrappedKey), c => c.charCodeAt(0));
+  const raw = new Uint8Array(await crypto.subtle.decrypt("RSA-OAEP", pair.privateKey, wrapped));
+  const {restoreChatKey} = await import("./ChatKeyHistory");
+  const recovered = await restoreChatKey(raw, 1, value.keyHistory);
+  expect(await decryptChatMessage(earlier, recovered, 0)).toBe("Recover earlier");
+  raw.fill(0);
+});
+
+// Sets up a chat that had one key change, then returns what an attacker would be replacing.
+async function changedChat() {
+  const peer = await chat.messageDevice("friend");
+  f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+  const own = await chat.messageDevice(current.uid);
+  f.records.set("messageDirectory/ownername", {uid: "owner", publicKey: own.publicKey});
+  f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+  const first = await chat.roomKey("chat", current, conversation());
+  const earlier = await chat.encryptChatMessage("Earlier words", first);
+  f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+  f.hasMessages = true;
+  const second = await chat.roomKey("chat", current, conversation());
+  const later = await chat.encryptChatMessage("Later words", second);
+  return {own, earlier, later, devicePath: `conversations/chat/deviceKeys/owner--${own.deviceId}`};
+}
+const junkCopy = async (publicKey: string) => {
+  const key = await crypto.subtle.importKey("spki", Uint8Array.from(atob(publicKey), c => c.charCodeAt(0)),
+    {name: "RSA-OAEP", hash: "SHA-256"}, false, ["encrypt"]);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.encrypt("RSA-OAEP", key, crypto.getRandomValues(new Uint8Array(32))))));
+};
+
+it("skips and removes a well formed junk device copy in favour of the chat's own envelope", async () => {
+  const {own, earlier, later, devicePath} = await changedChat();
+  f.records.set(devicePath, {...f.records.get(devicePath), wrappedKey: await junkCopy(own.publicKey)});
+  f.writes.length = 0;
+  const key = await chat.roomKey("chat", current, conversation());
+  expect(await decryptChatMessage(earlier, key, 0)).toBe("Earlier words");
+  expect(await decryptChatMessage(later, key, 1)).toBe("Later words");
+  expect(f.writes).toContainEqual(["delete", devicePath]);
+  expect(f.call).not.toHaveBeenCalledWith("conversationRestoreChatKey", expect.anything());
+});
+
+for (const junk of ["unreadable", "well formed"] as const) it(`republishes the earlier keys after ${junk} junk replaced them`, async () => {
+  const {own, earlier, later, devicePath} = await changedChat();
+  const good = f.records.get("conversations/chat");
+  // A key change publishes junk. The server keeps what it replaced.
+  f.records.set("conversations/chat/keyArchive/1", {generation: 1, roomKeys: good.roomKeys,
+    participantPublicKeys: good.participantPublicKeys, keyHistory: good.keyHistory});
+  const envelope = junk === "unreadable" ? "junk" : await junkCopy(own.publicKey);
+  f.records.set("conversations/chat", {...good, keyGeneration: 2, roomKeyGeneration: 2, keyHistory: "junk",
+    roomKeys: {owner: envelope, friend: "junk"}});
+  f.records.delete(devicePath);
+  f.call.mockImplementation(async (name: string) => {
+    if (name === "conversationRestoreChatKey") f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 3});
+  });
+  f.archive = ["conversations/chat/keyArchive/1"];
+  const key = await chat.roomKey("chat", current, conversation());
+  expect(f.call).toHaveBeenCalledWith("conversationRestoreChatKey", {conversationId: "chat", generation: 2});
+  expect(chatKeyGeneration(key)).toBe(3);
+  expect(f.records.get("conversations/chat").roomKeyGeneration).toBe(3);
+  expect(await decryptChatMessage(earlier, key, 0)).toBe("Earlier words");
+  expect(await decryptChatMessage(later, key, 1)).toBe("Later words");
+  // The repaired chat is left alone on the next open.
+  f.call.mockClear();
+  await chat.roomKey("chat", current, conversation());
+  expect(f.call).not.toHaveBeenCalledWith("conversationRestoreChatKey", expect.anything());
+});
+
+describe("chat warnings never block", () => {
+  it("opens the chat for both members and warns when a key this browser used is replaced", async () => {
+    const store: Record<string, string> = {};
+    vi.stubGlobal("localStorage", {getItem: (key: string) => store[key] ?? null, setItem: (key: string, value: string) => { store[key] = value; }});
+    const peer = await chat.messageDevice("friend");
+    f.records.set("messageDirectory/buddy", {uid: "friend", publicKey: peer.publicKey});
+    f.records.set("conversations/chat", {participantIds: ["owner", "friend"]});
+    const warn = vi.fn();
+    await chat.roomKey("chat", current, conversation(), warn);
+    f.records.set("conversations/chat", {...f.records.get("conversations/chat"), keyGeneration: 1, lastMessageId: "m1"});
+    f.hasMessages = true;
+    const fresh = await chat.roomKey("chat", current, conversation(), warn);
+    expect(chatKeyGeneration(fresh)).toBe(1);
+    expect(warn).not.toHaveBeenCalled();
+    const name = Object.keys(store).find((key) => key.startsWith("olive-chat-keys:owner:"))!;
+    store[name] = (JSON.stringify({0: "a key that is gone"}));
+    await chat.roomKey("chat", current, conversation(), warn);
+    expect(warn).toHaveBeenCalledWith(chat.CHAT_KEYS_CHANGED_WARNING);
+    vi.unstubAllGlobals();
+  });
 });

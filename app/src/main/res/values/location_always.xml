@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_always_hint">Turn on Always to share with someone with no end time.</string>
+    <string name="location_always_label">Always</string>
+    <string name="location_always_someone">A contact</string>
+    <string name="location_always_switch">Always share with %1$s</string>
+    <string name="location_always_on">Always sharing with %1$s</string>
+    <string name="location_always_silent">Always is on for %1$s, but nothing was sent lately</string>
+    <string name="location_always_paused">Not sharing now with %1$s</string>
+    <string name="location_always_elsewhere">%1$s can still see a place from another phone or an earlier install</string>
+    <string name="location_always_removing">Turning off for %1$s</string>
+    <string name="location_always_paused_help">Sharing is on, but this phone is not following your location. Check that location is allowed, then open this page again.</string>
+    <string name="location_always_removing_help">They may see your last place until this phone is online.</string>
+    <string name="location_always_nothing_sent">No place has been sent yet.</string>
+    <string name="location_always_sent">Last sent: %1$s</string>
+    <string name="location_always_last_known">Last known place they see: %1$s</string>
+    <string name="location_always_turn_off">Turn off</string>
+    <string name="location_always_turn_off_description">Turn off sharing with %1$s</string>
+    <string name="location_always_short_on">Always on</string>
+    <string name="location_always_short_silent">Nothing sent lately</string>
+    <string name="location_always_short_paused">Not sharing now</string>
+    <string name="location_always_short_elsewhere">Sees an older place</string>
+    <string name="location_always_short_removing">Turning off</string>
+    <string name="location_always_ask">Always share with %1$s?</string>
+    <string name="location_always_ask_see">%1$s will see where you are all the time, until you turn this off here.</string>
+    <string name="location_always_ask_last">If this phone is off, lost or offline, they keep seeing your last place and its time until you turn this off.</string>
+    <string name="location_always_ask_restart">Sharing should start again after this phone restarts. Some phones stop apps in the background, so check this page now and then.</string>
+    <string name="location_always_ask_restart_stops">After this phone restarts, sharing stops until you open the app. To avoid this, allow location all the time in the phone settings.</string>
+    <string name="location_always_ask_version">They need the newest version of the Android app. Signing out turns this off.</string>
+    <string name="location_always_confirm">Always share</string>
+    <string name="sign_out_location_removing">Removing your location for your contacts…</string>
+    <string name="sign_out_location_unconfirmed">Sharing has stopped on this phone, but the removal of your last place could not be confirmed. Contacts may keep seeing it until this account is online again and it is removed.</string>
+    <string name="sign_out_anyway">Sign out anyway</string>
+    <string name="sign_out_stay">Stay signed in</string>
+</resources>

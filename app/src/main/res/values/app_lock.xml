@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The lock page of Safe Contacts, Staff and Admins. It must never name a person, message or alert. -->
+    <string name="app_lock_title">Unlock the app</string>
+    <string name="app_lock_setup_title">Set up an app lock</string>
+    <string name="app_lock_setup_body">You will need it each time you open the app, and after a minute away from it.</string>
+    <string name="app_lock_confirm_title">Confirm it is you</string>
+    <string name="app_lock_confirm_body">This account now needs an app lock. First show that it is you, so that nobody else holding this phone can choose it.</string>
+    <string name="app_lock_phone_choice">Use this phone’s fingerprint, face, PIN, pattern or password. Anyone who can unlock this phone can then open the app.</string>
+    <string name="app_lock_use_phone">Use this phone’s lock</string>
+    <string name="app_lock_phone_help">Use your fingerprint, face, or this phone’s PIN, pattern or password.</string>
+    <string name="app_lock_phone_prompt">Confirm it is you to open the app.</string>
+    <string name="app_lock_phone_missing">This phone has no screen lock now. Turn it on in Android Settings and try again.</string>
+    <string name="app_lock_phone_failed">Your phone’s lock could not be checked. The app stays locked. Try again.</string>
+    <string name="app_lock_password_help">Or enter your account password and choose a PIN. This needs an internet connection.</string>
+    <string name="app_lock_password_failed">Your password could not be checked, so the app stays locked.</string>
+    <string name="app_lock_confirm">Continue</string>
+    <string name="app_lock_save_pin">Save PIN</string>
+    <string name="app_lock_wait">Too many wrong tries. Try again in %1$s.</string>
+    <string name="app_lock_forgot">Forgot your PIN?</string>
+    <string name="app_lock_cannot_unlock">Cannot unlock?</string>
+    <string name="app_lock_sign_out_help">Sign out, then sign in with your password and set a new lock. Signing in needs an internet connection. Drafts and messages that were not sent will be deleted from this phone.</string>
+    <string name="app_lock_sign_out_admin">After you sign out, this phone gets no new alerts until you sign in again.</string>
+    <string name="app_lock_signing_out">Signing out…</string>
+    <string name="app_lock_settings">App lock</string>
+    <string name="app_lock_change">Change app lock</string>
+    <string name="app_lock_change_help">Choose a new PIN or use this phone’s lock. You will unlock the app first.</string>
+</resources>

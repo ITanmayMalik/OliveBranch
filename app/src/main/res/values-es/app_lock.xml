@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The lock page of Safe Contacts, Staff and Admins. It must never name a person, message or alert. -->
+    <string name="app_lock_title">Desbloquea la app</string>
+    <string name="app_lock_setup_title">Configura un bloqueo</string>
+    <string name="app_lock_setup_body">Lo necesitarás cada vez que abras la app y después de un minuto fuera de ella.</string>
+    <string name="app_lock_confirm_title">Confirma que eres tú</string>
+    <string name="app_lock_confirm_body">Esta cuenta ahora necesita un bloqueo. Primero demuestra que eres tú, para que nadie más que tenga este teléfono pueda elegirlo.</string>
+    <string name="app_lock_phone_choice">Usa la huella, el rostro, el PIN, el patrón o la contraseña de este teléfono. Quien pueda desbloquear este teléfono también podrá abrir la app.</string>
+    <string name="app_lock_use_phone">Usar el bloqueo del teléfono</string>
+    <string name="app_lock_phone_help">Usa tu huella, tu rostro, o el PIN, el patrón o la contraseña de este teléfono.</string>
+    <string name="app_lock_phone_prompt">Confirma que eres tú para abrir la app.</string>
+    <string name="app_lock_phone_missing">Este teléfono ya no tiene bloqueo de pantalla. Actívalo en los Ajustes de Android e inténtalo de nuevo.</string>
+    <string name="app_lock_phone_failed">No se pudo comprobar el bloqueo de tu teléfono. La app sigue bloqueada. Inténtalo de nuevo.</string>
+    <string name="app_lock_password_help">También puedes escribir la contraseña de tu cuenta y elegir un PIN. Se necesita conexión a internet.</string>
+    <string name="app_lock_password_failed">No se pudo comprobar tu contraseña, así que la app sigue bloqueada.</string>
+    <string name="app_lock_confirm">Continuar</string>
+    <string name="app_lock_save_pin">Guardar PIN</string>
+    <string name="app_lock_wait">Demasiados intentos incorrectos. Inténtalo de nuevo en %1$s.</string>
+    <string name="app_lock_forgot">¿Olvidaste tu PIN?</string>
+    <string name="app_lock_cannot_unlock">¿No puedes desbloquear?</string>
+    <string name="app_lock_sign_out_help">Cierra sesión, vuelve a iniciarla con tu contraseña y configura un nuevo bloqueo. Para iniciar sesión necesitas internet. Los borradores y los mensajes no enviados se borrarán de este teléfono.</string>
+    <string name="app_lock_sign_out_admin">Después de cerrar sesión, este teléfono no recibirá alertas nuevas hasta que vuelvas a iniciarla.</string>
+    <string name="app_lock_signing_out">Cerrando sesión…</string>
+    <string name="app_lock_settings">Bloqueo de la app</string>
+    <string name="app_lock_change">Cambiar el bloqueo</string>
+    <string name="app_lock_change_help">Elige un PIN nuevo o usa el bloqueo de este teléfono. Primero tendrás que desbloquear la app.</string>
+</resources>

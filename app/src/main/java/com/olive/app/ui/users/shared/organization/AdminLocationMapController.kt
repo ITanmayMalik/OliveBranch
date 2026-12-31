@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.location.AdminLocationRepository
 import com.olive.app.data.location.MapLocationPoint
+import com.olive.app.data.location.asLastKnown
 import com.olive.app.data.messaging.ChatSubscription
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,7 +45,10 @@ internal class AdminLocationMapController(
         state = AdminLocationMapState(loading = true)
         subscription = repository.observe(
             onUpdate = { points -> state = AdminLocationMapState(points = points) },
-            onError = { failure -> state = state.copy(loading = false, error = failure) },
+            onError = { failure ->
+                // Nothing new arrives after an error, so no old point may stay live.
+                state = state.copy(points = state.points.map { it.asLastKnown() }, loading = false, error = failure)
+            },
         )
     }
 

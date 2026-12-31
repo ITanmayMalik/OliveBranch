@@ -2,7 +2,7 @@
 import { createContext, useContext } from "react";
 import type {
   Category,
-  Enrollment,
+  BrowserEntry,
   Entry,
   Event,
   History,
@@ -16,7 +16,10 @@ export type SessionPhase =
   | "setup"
   | "pin"
   | "safe"
-  | "portal";
+  | "portal"
+  // Safe Contacts, Staff and Admins: the app lock, and choosing its PIN.
+  | "lock"
+  | "lock-setup";
 
 export type SessionValue = {
   path: string;
@@ -25,7 +28,7 @@ export type SessionValue = {
   hasEntryToken: boolean;
   profile: Profile | null;
   history: History;
-  enrollment: Enrollment | null;
+  enrollment: BrowserEntry | null;
   page: Page;
   setPage: (page: Page) => void;
   requestedConversation: { id: string; uid: string } | null;
@@ -44,6 +47,9 @@ export type SessionValue = {
   beginEntry: () => Promise<void>;
   quickExit: () => void;
   unlock: (pin: string) => Promise<void>;
+  unlockApp: (pin: string) => Promise<void>;
+  saveAppLock: (pin: string) => Promise<void>;
+  changeAppLock: () => void;
   recoverEncryptedAccess: (password: string, verifyCurrentPassword?: boolean) => Promise<void>;
   enablePasswordRecovery: (password: string) => Promise<void>;
   refreshPasswordRecoveryStatus: () => Promise<void>;

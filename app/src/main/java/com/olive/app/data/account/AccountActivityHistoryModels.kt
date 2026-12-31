@@ -1,6 +1,10 @@
 // Defines private account activity records.
 package com.olive.app.data.account
 
+import com.google.firebase.functions.FirebaseFunctionsException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import android.util.Log
 import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
@@ -256,6 +260,10 @@ data class SettingsEvent(
     }
 }
 
+/** Stored results of a phone lock prompt. The web shows them as they are. */
+internal const val PHONE_LOCK_PASSED = "Phone lock accepted"
+internal const val PHONE_LOCK_NOT_PASSED = "Phone lock not passed"
+
 @Serializable
 data class TriggerEvent(
     val id: String = UUID.randomUUID().toString(),
@@ -263,6 +271,10 @@ data class TriggerEvent(
     val source: String,
     val pinAttempts: Int = 0,
     val lastResult: String = "No PIN attempt",
+    /** Kept apart from PIN attempts: the phone lock prompt opens by itself, so choosing the backup PIN closes it. */
+    val phoneLockDismissals: Int = 0,
+    /** Whether the phone lock was passed after a prompt had been closed. */
+    val phoneLockUnlocked: Boolean = false,
 ) {
     /**
      * Converts this trigger event into JSON with a readable timestamp.
@@ -345,12 +357,14 @@ fun profileChanges(before: UserProfile, after: UserProfile): List<FieldChange> =
 // Loads and saves Firebase account profiles.
 
 // Real accounts use Firebase Auth, while each user's private profile gets its own Storage file.
-class FirebaseAccountRepository(
+class FirebaseAccountRepository internal constructor(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
     private val storage: FirebaseStorage = FirebaseStorage.getInstance(),
     private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("northamerica-northeast1"),
+    private val entryKeys: suspend (String) -> UnlockedAccountKeyset? = { null },
 ) : AccountRepository {
     private val accountSync = AccountSyncRepository()
+    private val privateEntries = PrivateEntryCloudStore(storage, entryKeys)
 
     /**
      * Change this path together with firebase/storage.rules and its tests.
@@ -358,6 +372,8 @@ class FirebaseAccountRepository(
      * @param uid UID of the account whose profile file is addressed.
      */
     private fun profileObject(uid: String) = storage.reference.child("accounts/$uid/profile.json")
+
+    private fun profileCloud(uid: String) = ProfileCloud(profileObject(uid), functions, uid, entryKeys)
     /**
      * Returns the Firebase Storage folder used by this account's history.
      *
@@ -418,7 +434,10 @@ class FirebaseAccountRepository(
             // Staff and admin email sign ins can use their protected organization username as an alias.
             if (role in setOf(AccountRole.STAFF, AccountRole.ADMIN)) {
                 val result = functions.getHttpsCallable("resolveOrganizationLogin")
-                    .call(mapOf("identifier" to username.trim().lowercase(), "role" to role.name))
+                    // The server gives the address only to somebody who knows the password.
+                    .call(mapOf(
+                        "identifier" to username.trim().lowercase(), "role" to role.name, "password" to password,
+                    ))
                     .await().data as? Map<*, *>
                 val alias = result?.get("authEmail")?.toString().orEmpty()
                 if (alias.isBlank()) throw primaryError
@@ -459,17 +478,19 @@ class FirebaseAccountRepository(
             // Turn an unexpected profile failure into a readable message.
             try {
                 val current = String(bytes, Charsets.UTF_8)
-                val profile = UserProfile.fromJson(JSONObject(current))
-                val readable = profile.toJson().toString(2)
-                runCatching {
+                // The secret word belongs to one phone. This also deletes a check value that an older version uploaded.
+                val profile = UserProfile.fromJson(JSONObject(current)).copy(triggerHash = "")
+                // A rewrite would drop the marks the storage rules rely on, so encrypted profiles are left alone.
+                if (profile.encryptedPrivate == null) runCatching {
                     rewriteIfNeeded(
                         profileObject(identity.uid),
                         current,
-                        readable,
+                        profile.toJson().toString(2),
                         MAX_PROFILE_BYTES.toInt()
                     )
                 }
-                profile
+                profileCloud(identity.uid).upkeep()
+                openProfile(profile, identity.uid, if (profile.privateCleaned()) entryKeys(identity.uid) else null)
             } finally {
                 bytes.fill(0)
             }
@@ -487,18 +508,12 @@ class FirebaseAccountRepository(
     override suspend fun saveProfile(identity: AccountIdentity, profile: UserProfile) {
         check(auth.currentUser?.uid == identity.uid) { "Sign in again before syncing" }
         check(profile.username == identity.username) { "Profile account mismatch" }
-        // Pretty JSON stays structured for the app while remaining easy to inspect in Firebase Storage.
-        val bytes = profile.toJson().toString(2).toByteArray(Charsets.UTF_8)
-        check(bytes.size <= MAX_PROFILE_BYTES) { "Profile is too large" }
-        try {
-            profileObject(identity.uid).putBytes(bytes, jsonMetadata()).await()
-            accountSync.notifyChanged(identity.uid)
-            // Keeps the admin account list's name and setup status current. The profile is already saved if this fails.
-            if (profile.role == AccountRole.USER || profile.role == AccountRole.SAFE_CONTACT) {
-                runCatching { functions.getHttpsCallable("syncAccountSummary").call() }
-            }
-        } finally {
-            bytes.fill(0)
+        // The check value of the secret word never leaves this phone.
+        profileCloud(identity.uid).save(profile.copy(triggerHash = ""))
+        accountSync.notifyChanged(identity.uid)
+        // Keeps the admin account list's name and setup status current. The profile is already saved if this fails.
+        if (profile.role == AccountRole.USER || profile.role == AccountRole.SAFE_CONTACT) {
+            runCatching { functions.getHttpsCallable("syncAccountSummary").call() }
         }
     }
 
@@ -511,7 +526,15 @@ class FirebaseAccountRepository(
         check(auth.currentUser?.uid == identity.uid)
         require(record.category in setOf("settings", "triggers", "private_entries"))
         require(record.id.matches(Regex("[A-Za-z0-9-]{8,64}")))
-        val bytes = JSONObject(record.json).toString(2).toByteArray(Charsets.UTF_8)
+        if (record.category == "private_entries") {
+            privateEntries.save(identity.uid, record.id, record.json)
+            accountSync.notifyChanged(identity.uid)
+            return
+        }
+        val json = JSONObject(record.json).toString(2).let {
+            if (record.category == "settings") profileCloud(identity.uid).historyUpload(it) else it
+        }
+        val bytes = json.toByteArray(Charsets.UTF_8)
         require(bytes.size <= MAX_EVENT_BYTES)
         // Use the fallback when save history record is unavailable.
         try {
@@ -530,7 +553,7 @@ class FirebaseAccountRepository(
      */
     override suspend fun historyRecords(identity: AccountIdentity): List<HistoryRecord> {
         check(auth.currentUser?.uid == identity.uid)
-        return listOf("settings", "triggers", "private_entries").flatMap { category ->
+        val events = listOf("settings", "triggers").flatMap { category ->
             historyFolder(identity.uid, category).listAll().await().items.map { item ->
                 val bytes = item.getBytes(MAX_EVENT_BYTES.toLong()).await()
                 // Turn an unexpected history records failure into a readable message.
@@ -538,12 +561,15 @@ class FirebaseAccountRepository(
                     val current = String(bytes, Charsets.UTF_8)
                     val readable = readableHistory(category, current)
                     runCatching { rewriteIfNeeded(item, current, readable, MAX_EVENT_BYTES) }
-                    HistoryRecord(category, item.name.removeSuffix(".json"), readable)
+                    item to HistoryRecord(category, item.name.removeSuffix(".json"), readable)
                 } finally {
                     bytes.fill(0)
                 }
             }
         }
+        val opened = profileCloud(identity.uid).historyDownloads(events.map { it.first to it.second.json })
+        return privateEntries.load(identity.uid) +
+            events.mapIndexed { index, (_, record) -> record.copy(json = opened[index]) }
     }
 
     /**
@@ -599,10 +625,78 @@ class FirebaseAccountRepository(
      * @param deviceId The ID of the device participating in the operation.
      * @param registerOnly Whether the request should only register this device.
      */
-    override suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean) {
+    override fun onNewSignIn(action: () -> Unit) {
+        var seen = 0L
+        auth.addIdTokenListener(FirebaseAuth.IdTokenListener { current ->
+            current.currentUser?.getIdToken(false)?.addOnSuccessListener { token ->
+                if (token.authTimestamp != seen) {
+                    seen = token.authTimestamp
+                    action()
+                }
+            }
+        })
+    }
+
+    override suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean, details: Map<String, String>) {
         functions.getHttpsCallable("recordDeviceSignIn")
-            .call(mapOf("deviceId" to deviceId, "platform" to "APP", "registerOnly" to registerOnly))
+            .call(details + mapOf("deviceId" to deviceId, "platform" to "APP", "registerOnly" to registerOnly))
             .await()
+    }
+
+    override suspend fun accountDevices(thisDeviceId: String): List<AccountDevice> = parseAccountDevices(
+        functions.getHttpsCallable("accountDevices").call(mapOf("deviceId" to thisDeviceId)).await().data,
+    )
+
+    override suspend fun confirmDevice(thisDeviceId: String, id: String) {
+        functions.getHttpsCallable("accountDeviceConfirm").call(mapOf("deviceId" to thisDeviceId, "id" to id)).await()
+    }
+
+    override suspend fun removeDevice(thisDeviceId: String, id: String, password: String) {
+        val user = auth.currentUser ?: error("Sign in again before removing a device")
+        val email = user.email ?: error("This account has no sign-in email")
+        user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
+        user.getIdToken(true).await()
+        // From here every session may already be ended, so signing in again must always be tried.
+        withContext(NonCancellable) {
+            val failure = runCatching {
+                functions.getHttpsCallable("accountDeviceRemove")
+                    .call(mapOf("deviceId" to thisDeviceId, "id" to id)).await()
+            }.exceptionOrNull()
+            // These answers come before the server changes anything.
+            if ((failure as? FirebaseFunctionsException)?.code in setOf(
+                    FirebaseFunctionsException.Code.FAILED_PRECONDITION, FirebaseFunctionsException.Code.NOT_FOUND,
+                )
+            ) throw failure!!
+            try {
+                openSession(thisDeviceId) { auth.signInWithEmailAndPassword(email, password).await() }
+            } catch (lost: Exception) {
+                throw DeviceSignedOutException(removed = failure == null, lost)
+            }
+            if (failure != null) throw DeviceRemovalUnfinishedException(failure)
+        }
+    }
+
+    override suspend fun reconnect(
+        thisDeviceId: String, identity: AccountIdentity, password: String, role: AccountRole,
+    ) = openSession(thisDeviceId) {
+        val email = auth.currentUser?.takeIf { it.uid == identity.uid }?.email
+        if (email != null) auth.signInWithEmailAndPassword(email, password).await()
+        else authenticate(identity.username, password, role)
+        if (auth.currentUser?.uid != identity.uid) {
+            auth.signOut()
+            error("Another account was signed in")
+        }
+    }
+
+    /** Signs in and checks that the server accepts the new session. */
+    private suspend fun openSession(thisDeviceId: String, signIn: suspend () -> Unit) {
+        signIn()
+        val refused = runCatching { accountDevices(thisDeviceId) }.exceptionOrNull()
+        if (refused?.sessionEnded() != true) return
+        // Two server clocks can differ by a moment.
+        delay(2_000)
+        signIn()
+        accountDevices(thisDeviceId)
     }
 
     /**
@@ -613,7 +707,6 @@ class FirebaseAccountRepository(
         return when (category) {
             "settings" -> SettingsEvent.fromJson(value).toJson()
             "triggers" -> TriggerEvent.fromJson(value).toJson()
-            "private_entries" -> PrivateEntry.fromJson(value).toJson()
             else -> value
         }.toString(2)
     }
@@ -722,8 +815,29 @@ interface AccountRepository {
      *
      * @param deviceId The ID of the device participating in the operation.
      * @param registerOnly Whether the request should only register this device.
+     * @param details Device name and the IDs that link its chat key and push registrations.
      */
-    suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean = false) = Unit
+    suspend fun recordDeviceSignIn(deviceId: String, registerOnly: Boolean, details: Map<String, String>) = Unit
+
+    /** Runs [action] after each new sign-in of this phone, also one that only confirmed the password. */
+    fun onNewSignIn(action: () -> Unit) = Unit
+
+    /** Lists the phones and browsers on this account. */
+    suspend fun accountDevices(thisDeviceId: String): List<AccountDevice> = emptyList()
+
+    /** Answers the warning about a new device with "yes, this was me". */
+    suspend fun confirmDevice(thisDeviceId: String, id: String) = Unit
+
+    /**
+     * Removes a device, which ends every session, and signs this phone in again.
+     *
+     * @throws DeviceSignedOutException When this phone could not sign in again.
+     * @throws DeviceRemovalUnfinishedException When this phone is signed in but the removal may be incomplete.
+     */
+    suspend fun removeDevice(thisDeviceId: String, id: String, password: String) = Unit
+
+    /** Signs this phone in again after its session was ended. */
+    suspend fun reconnect(thisDeviceId: String, identity: AccountIdentity, password: String, role: AccountRole) = Unit
     /**
      * Signs out the current account and clears its repository session.
      */

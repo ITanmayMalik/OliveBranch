@@ -1,5 +1,6 @@
 // Issues short-lived signed URLs and manages metadata for encrypted media transfers.
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const {usernameOrBlank} = require("./accountUsername");
 const { defineSecret } = require("firebase-functions/params");
 const {
   S3Client, PutObjectCommand, CreateMultipartUploadCommand, UploadPartCommand,
@@ -8,7 +9,12 @@ const {
 } = require("@aws-sdk/client-s3");
 const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const { db, FieldValue } = require("./firebaseAdminClient");
+const { ORGANIZATION_ROLES, requireCurrentSession } = require("./accountSessions");
+const { accessLog } = require("./safetyPlanAccessLog");
+const { isSealed } = require("./sealedSection");
+const { endedPeople } = require("./connectionState");
 const crypto = require("node:crypto");
+const chatShares = require("./chatShareGrants");
 
 // Secrets are resolved only in the Functions runtime and are never returned to clients.
 const accountId = defineSecret("R2_ACCOUNT_ID");
@@ -27,8 +33,10 @@ const ticketSeconds = 10 * 60;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Returns the authenticated UID or rejects the callable before any storage operation.
-function caller(request) {
+async function caller(request) {
   if (!request.auth) throw new HttpsError("unauthenticated", "Authentication is required");
+  // Removed staff and admins. Users are not checked, because this also carries the files of an emergency.
+  if (ORGANIZATION_ROLES.includes(request.auth.token?.role)) await requireCurrentSession(request);
   return request.auth.uid;
 }
 
@@ -139,6 +147,9 @@ function uploadRequest(data, uid) {
   };
 }
 
+// The most device keys one reader of a file may hold. The Firestore rules use the same number for private entries.
+const READER_DEVICE_LIMIT = 10;
+
 // Validates wrapped AES keys whose private halves stay on one account's devices.
 function validateDeviceWrappedKeys(value, uid) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -146,7 +157,8 @@ function validateDeviceWrappedKeys(value, uid) {
   }
   const entries = Object.entries(value);
   if (entries.length < 1 || entries.length > 50 || entries.some(([id, wrapped]) =>
-    !id.startsWith(`${uid}--`) || id.length > 300 || typeof wrapped !== "string" ||
+    !id.startsWith(`${uid}--`) || !/^[A-Za-z0-9_-]{1,128}$/.test(id.slice(uid.length + 2)) ||
+    typeof wrapped !== "string" ||
     wrapped.length < 1 || wrapped.length > 2048)) {
     throw new HttpsError("invalid-argument", "Invalid deviceWrappedKeys");
   }
@@ -272,7 +284,7 @@ function publicRecord(snapshot) {
 
 // Creates or recovers an idempotent upload session keyed by the client job id.
 exports.mediaCreateUpload = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const value = uploadRequest(request.data, uid);
   const reference = pendingRef(value.jobId);
   const existing = await reference.get();
@@ -315,7 +327,7 @@ exports.mediaCreateUpload = onCall(options, async (request) => {
 
 // Issues a ten-minute R2 PUT capability URL for one validated part number.
 exports.mediaUploadPartTicket = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const jobId = string(request.data?.jobId, "jobId", 64);
   const partNumber = Number(request.data?.partNumber);
   const value = await ownerPending(jobId, uid);
@@ -341,7 +353,7 @@ exports.mediaUploadPartTicket = onCall(options, async (request) => {
 
 // Finalizes R2 multipart state, verifies the remote byte count, and publishes Firestore metadata.
 exports.mediaCompleteUpload = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const jobId = string(request.data?.jobId, "jobId", 64);
   const value = await ownerPending(jobId, uid);
   const parts = Array.isArray(request.data?.parts) ? request.data.parts : [];
@@ -381,11 +393,16 @@ exports.mediaCompleteUpload = onCall(options, async (request) => {
   if (!accountWrappedKeys[uid]) {
     throw new HttpsError("invalid-argument", "Invalid accountWrappedKeys");
   }
+  // An upload can take days. Someone who was removed in the meantime must not receive the file.
+  const ended = await endedPeople(uid);
+  const allowedUsers = value.allowedUsers.filter(id => id === uid || !ended.has(id));
+  const stillAllowed = keys => Object.fromEntries(Object.entries(keys || {}).filter(([id]) => allowedUsers.includes(id)));
   const record = {
     owner_id: uid, object_key: value.objectKey, encrypted_metadata: value.encryptedMetadata,
-    wrapped_keys: value.wrappedKeys, device_wrapped_keys: value.deviceWrappedKeys,
-    account_wrapped_keys: accountWrappedKeys,
-    allowed_users: value.allowedUsers, ciphertext_size: value.ciphertextSize,
+    wrapped_keys: stillAllowed(value.wrappedKeys),
+    device_wrapped_keys: retainedDeviceKeys(value.deviceWrappedKeys, allowedUsers),
+    account_wrapped_keys: stillAllowed(accountWrappedKeys),
+    allowed_users: allowedUsers, ciphertext_size: value.ciphertextSize,
     ciphertext_sha256: value.ciphertextSha256, encryption_version: value.encryptionVersion,
     evidence: false, account_recovery_ready: Boolean(accountWrappedKeys[uid]),
     created_at: FieldValue.serverTimestamp(),
@@ -400,7 +417,7 @@ exports.mediaCompleteUpload = onCall(options, async (request) => {
 
 // Aborts unfinished multipart resources, then removes the callable-only session record.
 exports.mediaAbortUpload = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const jobId = string(request.data?.jobId, "jobId", 64);
   const value = await ownerPending(jobId, uid);
   if (value.mode === "MULTIPART" && value.uploadId) {
@@ -416,7 +433,7 @@ exports.mediaAbortUpload = onCall(options, async (request) => {
 
 // Issues a short-lived direct GET capability only when the caller appears in allowed_users.
 exports.mediaDownloadTicket = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await requireCurrentSession(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const snapshot = await mediaRef(mediaId).get();
   if (!snapshot.exists) throw new HttpsError("not-found", "Media was not found");
@@ -425,7 +442,7 @@ exports.mediaDownloadTicket = onCall(options, async (request) => {
   if ((!Array.isArray(value.allowed_users) || !value.allowed_users.includes(uid)) && !emergencyAccess) {
     throw new HttpsError("permission-denied", "Media access was denied");
   }
-  if (!emergencyAccess) await requireActivePlanGrant(value.owner_id, mediaId, uid);
+  if (!emergencyAccess) await requireActivePlanGrant(value.owner_id, mediaId, request.auth);
   const url = await getSignedUrl(
     client(),
     new GetObjectCommand({ Bucket: bucketName.value(), Key: value.object_key }),
@@ -436,7 +453,7 @@ exports.mediaDownloadTicket = onCall(options, async (request) => {
 
 // Owner-only recipient update; ciphertext and encrypted display metadata remain unchanged.
 exports.mediaUpdateAccess = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const access = accessRequest(request.data, uid);
   const reference = mediaRef(mediaId);
@@ -444,44 +461,97 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
   const grantIndependentRecipients = recipientList(
     request.data?.grantIndependentRecipients, access.allowedUsers, uid, "grantIndependentRecipients",
   );
-  const revokeIndependentRecipients = recipientList(
+  let revokeIndependentRecipients = recipientList(
     request.data?.revokeIndependentRecipients, null, uid, "revokeIndependentRecipients",
   );
+  // Current apps say when a share is deliberate (a direct share or a shared note) and when a revoke is an unsend.
+  const independent = request.data?.independent === true;
+  const unsentMessageKey = request.data?.unsentMessageKey == null ? null :
+    string(request.data.unsentMessageKey, "unsentMessageKey", 440);
+  // Set when the file is given because it is attached to this note or incident.
+  const noteId = request.data?.noteId == null ? null : string(request.data.noteId, "noteId", 160);
+  if (noteId && (noteId.includes("/") || forPlan || revokeIndependentRecipients.length || unsentMessageKey)) {
+    throw new HttpsError("invalid-argument", "Invalid noteId");
+  }
   if (forPlan && (grantIndependentRecipients.length || revokeIndependentRecipients.length)) {
     throw new HttpsError("invalid-argument", "Plan access cannot change independent grants.");
   }
+  const ended = await endedPeople(uid);
   await db.runTransaction(async transaction => {
+    let allowedUsers = access.allowedUsers;
+    let revoking = revokeIndependentRecipients;
     const snapshot = await transaction.get(reference);
     if (!snapshot.exists) throw new HttpsError("not-found", "Media was not found");
     const value = snapshot.data();
     const ownerUid = value.owner_id;
-    const isOwner = ownerUid === uid;
-    const isAuthorizedGrantOnly = !isOwner && !forPlan && !revokeIndependentRecipients.length &&
-      Array.isArray(value.allowed_users) && value.allowed_users.includes(uid) &&
-      access.allowedUsers.includes(ownerUid) &&
-      value.allowed_users.every(existing => access.allowedUsers.includes(existing));
-    if (!isOwner && !isAuthorizedGrantOnly) {
+    // Somebody a file was shared with can never pass it on. Their own new devices use mediaUpdateDeviceKeys.
+    if (ownerUid !== uid) {
       throw new HttpsError("permission-denied", "Only the owner can change media access");
     }
     const grant = planMediaGrantRef(ownerUid, mediaId);
     const tracked = await transaction.get(grant);
-    const planSnapshot = forPlan || revokeIndependentRecipients.length ?
+    const chatLedger = chatShares.ledgerRef(db, ownerUid, mediaId);
+    const chatGrants = await transaction.get(chatLedger);
+    const note = noteId ? await transaction.get(db.collection("privateEntries").doc(noteId)) : null;
+    const noteRecord = noteId ? await transaction.get(
+      db.collection("noteShareOwners").doc(ownerUid).collection("entries").doc(noteId)) : null;
+    const planSnapshot = forPlan || revoking.length ?
       await transaction.get(db.collection("safetyPlans").doc(ownerUid)) : null;
     const plan = planSnapshot?.data() || null;
+    const previouslyAllowed = new Set(value.allowed_users || []);
+    const kept = unsentMessageKey ? chatShares.keptOnUnsend(chatGrants.data(), unsentMessageKey,
+      revoking.filter(id => previouslyAllowed.has(id) && value.wrapped_keys?.[id])) : [];
+    revoking = revoking.filter(id => !kept.includes(id));
+    allowedUsers = [...new Set([...allowedUsers, ...kept])];
+    // A note attachment goes only to people who still hold the note. It lasts as long as the messages that gave them
+    // the note, or for good when they hold the note some other way.
+    let granted = grantIndependentRecipients;
+    let direct = granted;
+    let noteShares = null;
+    let refused = [];
+    if (noteId) {
+      const holders = new Set(note.get("ownerUid") === ownerUid ? note.get("allowedUsers") : []);
+      refused = allowedUsers.filter(id => id !== ownerUid && !previouslyAllowed.has(id) && !holders.has(id));
+      allowedUsers = allowedUsers.filter(id => !refused.includes(id));
+      granted = granted.filter(id => holders.has(id));
+      const fromChat = granted.filter(id => noteRecord.get("chatReaders")?.includes(id));
+      direct = granted.filter(id => !fromChat.includes(id));
+      // Somebody who already had the file on their own keeps it, whatever happens to the message.
+      const bound = fromChat.filter(id => !previouslyAllowed.has(id) || chatGrants.data()?.chatReaders?.includes(id) ||
+        (tracked.data()?.readers?.includes(id) && !tracked.data().independentReaders?.includes(id)));
+      noteShares = Object.fromEntries(Object.entries(noteRecord.get("messages") || {})
+        .map(([key, people]) => [key, people.filter(id => bound.includes(id))])
+        .filter(([, people]) => people.length));
+    }
+    let catchUp = null;
+    if (!forPlan && !independent && !noteId && granted.length === 1 && !revokeIndependentRecipients.length) {
+      const [id] = granted;
+      const newReader = !previouslyAllowed.has(id);
+      const chats = newReader ? [...new Set(Object.keys(chatGrants.data()?.messages || {}).map(key => key.split("~")[0]))] : [];
+      const found = await Promise.all(chats.map(chatId => transaction.get(db.collection("conversations").doc(chatId))));
+      catchUp = chatShares.withCatchUp(chatGrants.data(), {uid: id, newReader,
+        conversationIds: chats.filter((_, index) => found[index].get("participantIds")?.includes(id))});
+    }
+    if (allowedUsers.some(id => ended.has(id) && !value.allowed_users?.includes(id))) {
+      throw new HttpsError("permission-denied", "One of these people cannot receive this file.");
+    }
     if (typeof value.object_key !== "string" || typeof value.encrypted_metadata !== "string") {
       throw new HttpsError("failed-precondition", "Only encrypted media supports this access update");
     }
-    let wrappedKeys = {...access.wrappedKeys};
+    const keptKeys = Object.fromEntries(kept.map(id => [id, value.wrapped_keys[id]]));
+    let wrappedKeys = {...access.wrappedKeys, ...keptKeys};
     let accountWrappedKeys = {
       ...Object.fromEntries(
-        Object.entries(value.account_wrapped_keys || {}).filter(([id]) => access.allowedUsers.includes(id)),
+        Object.entries(value.account_wrapped_keys || {}).filter(([id]) => allowedUsers.includes(id)),
       ),
       ...access.accountWrappedKeys,
     };
-    let deviceWrappedKeys = access.deviceWrappedKeys ?? retainedDeviceKeys(value.device_wrapped_keys, access.allowedUsers);
+    let deviceWrappedKeys = access.deviceWrappedKeys == null ?
+      retainedDeviceKeys(value.device_wrapped_keys, allowedUsers) :
+      {...access.deviceWrappedKeys, ...retainedDeviceKeys(value.device_wrapped_keys, kept)};
     if (forPlan) {
       const recipients = planMediaReaders(plan, mediaId);
-      const added = access.allowedUsers.filter(id => id !== uid);
+      const added = allowedUsers.filter(id => id !== uid);
       if (added.some(id => !recipients.has(id))) {
         throw new HttpsError("permission-denied", "The document is not shared with that plan reader.");
       }
@@ -495,24 +565,23 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         ...access.accountWrappedKeys,
       };
       deviceWrappedKeys = {...value.device_wrapped_keys, ...deviceWrappedKeys};
-    } else if (grantIndependentRecipients.length || revokeIndependentRecipients.length || tracked.exists) {
+    } else if (granted.length || revoking.length || tracked.exists) {
       const independentReaders = new Set(tracked.get("independentReaders") || []);
-      const previouslyAllowed = new Set(value.allowed_users || []);
-      for (const id of access.allowedUsers) {
+      for (const id of allowedUsers) {
         if (!previouslyAllowed.has(id) && id !== ownerUid) independentReaders.add(id);
       }
       for (const id of previouslyAllowed) {
-        if (!access.allowedUsers.includes(id)) independentReaders.delete(id);
+        if (!allowedUsers.includes(id)) independentReaders.delete(id);
       }
-      grantIndependentRecipients.forEach(id => {
+      granted.forEach(id => {
         if (id !== ownerUid) independentReaders.add(id);
       });
-      revokeIndependentRecipients.forEach(id => independentReaders.delete(id));
+      revoking.forEach(id => independentReaders.delete(id));
 
       // Removing a direct share must keep the existing wrapper when an active plan still grants access.
       const stillPlanAuthorized = new Set(planMediaReaders(plan, mediaId));
-      for (const id of revokeIndependentRecipients) {
-        if (!stillPlanAuthorized.has(id) || access.allowedUsers.includes(id)) continue;
+      for (const id of revoking) {
+        if (!stillPlanAuthorized.has(id) || allowedUsers.includes(id)) continue;
         const existingAccountKey = value.wrapped_keys?.[id];
         if (existingAccountKey) wrappedKeys[id] = existingAccountKey;
         const existingAccountWrapper = value.account_wrapped_keys?.[id];
@@ -529,9 +598,28 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
         transaction.delete(grant);
       }
     }
+    for (const id of refused) {
+      delete wrappedKeys[id];
+      delete accountWrappedKeys[id];
+      for (const deviceId of Object.keys(deviceWrappedKeys)) {
+        if (deviceId.startsWith(`${id}--`)) delete deviceWrappedKeys[deviceId];
+      }
+    }
     if (Object.keys(wrappedKeys).length > 25 || Object.keys(accountWrappedKeys).length > 25 ||
         Object.keys(deviceWrappedKeys).length > 250) {
       throw new HttpsError("failed-precondition", "This document has reached its sharing limit.");
+    }
+    const noteKeys = Object.keys(noteShares || {});
+    if ((chatGrants.exists || catchUp || noteKeys.length) && !forPlan) {
+      const removedPeople = (value.allowed_users || []).filter(id => !allowedUsers.includes(id));
+      // A lone grant has already been judged, so only a deliberate share counts as direct here.
+      const saved = noteKeys.length ? chatShares.withNoteShares(chatGrants.data(), noteShares) :
+        catchUp?.ledger || chatGrants.data();
+      transaction.set(chatLedger, chatShares.withoutReaders(saved,
+        [...(catchUp ? [] : direct), ...revoking, ...removedPeople]));
+      for (const key of noteKeys) {
+        transaction.set(chatShares.noteFileRef(db, key, mediaId), {ownerUid, mediaId, messageKey: key});
+      }
     }
     transaction.update(reference, {
       wrapped_keys: wrappedKeys,
@@ -545,13 +633,15 @@ exports.mediaUpdateAccess = onCall(options, async (request) => {
 
 // Publishes the ciphertext message and grants its current conversation recipients access atomically.
 exports.mediaShareInChat = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const data = request.data;
   const mediaId = string(data?.mediaId, "mediaId", 64);
   const conversationId = string(data?.conversationId, "conversationId", 300);
   const messageId = string(data?.messageId, "messageId", 128);
   const ciphertext = string(data?.ciphertext, "ciphertext", 12000);
   const clientSentAt = data?.clientSentAt;
+  const keyGeneration = data?.keyGeneration ?? 0;
+  if (!Number.isSafeInteger(keyGeneration) || keyGeneration < 0) throw new HttpsError("invalid-argument", "Invalid chat key generation");
   const recipients = recipientList(data?.recipientUids, null, uid, "recipientUids");
   if (!recipients.length || !Number.isSafeInteger(clientSentAt) || clientSentAt < 0 ||
       [mediaId, conversationId, messageId].some(id => !/^[A-Za-z0-9_-]+$/.test(id))) {
@@ -566,6 +656,13 @@ exports.mediaShareInChat = onCall(options, async (request) => {
       transaction.get(file), transaction.get(chat), transaction.get(message), transaction.get(grants),
     ]);
     const value = media.data();
+    const chatGrants = await transaction.get(chatShares.ledgerRef(db, uid, mediaId));
+    // Records what this message gives, so unsending it can take back exactly that.
+    const recordShare = (saved, plan) => {
+      transaction.set(chatShares.ledgerRef(db, uid, mediaId), chatShares.withShare(chatGrants.data(),
+        {conversationId, messageId, recipients, before: saved.allowed_users || [], plan}));
+      transaction.set(chatShares.messageRef(db, conversationId, messageId), {ownerUid: uid, mediaId});
+    };
     const participants = conversation.get("participantIds");
     const senderUsername = conversation.get("participantUsernames")?.[uid];
     if (!value || value.owner_id !== uid || !Array.isArray(participants) ||
@@ -578,6 +675,9 @@ exports.mediaShareInChat = onCall(options, async (request) => {
         throw new HttpsError("already-exists", "This message ID is already in use.");
       }
       return;
+    }
+    if (keyGeneration !== (conversation.get("keyGeneration") ?? 0) || keyGeneration !== (conversation.get("roomKeyGeneration") ?? 0)) {
+      throw new HttpsError("failed-precondition", "Conversation key changed. Reopen this chat before sending.");
     }
     if (conversation.get("closedAt") || recipients.length !== participants.length - 1 ||
         recipients.some(id => !participants.includes(id))) {
@@ -614,6 +714,7 @@ exports.mediaShareInChat = onCall(options, async (request) => {
       transaction.set(grants, {
         independentReaders: [...new Set([...(tracked.get("independentReaders") || []), ...recipients])],
       }, {merge: true});
+      recordShare(value, tracked.data());
     } else {
       if (value.storage_path !== `users/${uid}/media/${mediaId}`) {
         throw new HttpsError("failed-precondition", "This file cannot be shared in chat.");
@@ -623,11 +724,13 @@ exports.mediaShareInChat = onCall(options, async (request) => {
         throw new HttpsError("failed-precondition", "This document has reached its sharing limit.");
       }
       transaction.update(file, {allowed_users: allowedUsers});
+      recordShare(value, tracked.data());
     }
     transaction.create(message, {
       senderUid: uid,
       senderUsername,
       ciphertext,
+      keyGeneration,
       clientSentAt,
       deleted: false,
       sentAt: FieldValue.serverTimestamp(),
@@ -646,7 +749,7 @@ function planMediaGrantRef(ownerUid, mediaId) {
   return db.collection("safetyPlanMediaGrants").doc(ownerUid).collection("files").doc(mediaId);
 }
 
-async function requireActivePlanGrant(ownerUid, mediaId, readerUid) {
+async function requireActivePlanGrant(ownerUid, mediaId, {uid: readerUid, token}) {
   if (ownerUid === readerUid) return;
   const grant = await planMediaGrantRef(ownerUid, mediaId).get();
   if (!grant.get("readers")?.includes(readerUid)) return;
@@ -655,6 +758,10 @@ async function requireActivePlanGrant(ownerUid, mediaId, readerUid) {
       !grant.get("independentReaders")?.includes(readerUid)) {
     throw new HttpsError("permission-denied", "Plan attachment access was removed.");
   }
+  // The plan owner can see each time staff or an administrator opened a document from the plan.
+  const role = plan.get("staffUid") === readerUid ? "STAFF" : plan.get("adminUid") === readerUid ? "ADMIN" : token?.role;
+  await accessLog.recordDocumentOpen(ownerUid, {uid: readerUid, role, name: await usernameOrBlank(readerUid)},
+      planSectionsWithMedia(plan.data(), mediaId), mediaId);
 }
 
 function recipientList(value, allowedUsers, ownerUid, field) {
@@ -672,8 +779,10 @@ function retainedDeviceKeys(keys, allowedUsers) {
     allowedUsers.some(id => key.startsWith(id + "--"))));
 }
 
-function planMediaReaders(plan, mediaId) {
-  const attached = ["primary_documents", "backup_documents"].some(key => {
+function planSectionsWithMedia(plan, mediaId) {
+  return ["primary_documents", "backup_documents"].filter(key => {
+    const field = plan?.fields?.[key];
+    if (isSealed(field?.value)) return field.attachmentIds?.includes(mediaId) === true;
     try {
       const checklist = JSON.parse(plan?.fields?.[key]?.value || "");
       return checklist?.oliveSafetyChecklist === 1 && Array.isArray(checklist.items) &&
@@ -683,7 +792,10 @@ function planMediaReaders(plan, mediaId) {
       return false;
     }
   });
-  return new Set(attached ? [
+}
+
+function planMediaReaders(plan, mediaId) {
+  return new Set(planSectionsWithMedia(plan, mediaId).length ? [
     ...(plan.safeContactUids || []),
     ...(plan.consultationRequested ? [plan.staffUid, plan.adminUid] : []),
   ].filter(Boolean) : []);
@@ -730,7 +842,7 @@ Object.defineProperty(exports, "reconcilePlanMediaGrants", {value: reconcilePlan
 
 // Adds key copies for new phones or browsers without changing who may access the document.
 exports.mediaUpdateDeviceKeys = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const additions = validateDeviceWrappedKeys(request.data?.deviceWrappedKeys, uid);
   const reference = mediaRef(mediaId);
@@ -742,7 +854,11 @@ exports.mediaUpdateDeviceKeys = onCall(options, async (request) => {
       throw new HttpsError("permission-denied", "Media access was denied");
     }
     const merged = { ...(value.device_wrapped_keys || {}), ...additions };
-    if (Object.keys(merged).length > 250) {
+    // A reader is limited, so a reader can never use up the room that the owner and the other readers need.
+    const readerIsFull = value.owner_id !== uid &&
+      Object.keys(additions).some(id => !Object.hasOwn(value.device_wrapped_keys || {}, id)) &&
+      Object.keys(merged).filter(id => id.startsWith(`${uid}--`)).length > READER_DEVICE_LIMIT;
+    if (Object.keys(merged).length > 250 || readerIsFull) {
       throw new HttpsError("failed-precondition", "Too many approved devices");
     }
     transaction.update(reference, { device_wrapped_keys: merged });
@@ -752,7 +868,7 @@ exports.mediaUpdateDeviceKeys = onCall(options, async (request) => {
 
 // Changes the owner's evidence label without reading or rewriting encrypted file bytes.
 exports.mediaUpdateEvidence = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const evidence = evidenceRequest(request.data);
   const reference = mediaRef(mediaId);
@@ -767,7 +883,11 @@ exports.mediaUpdateEvidence = onCall(options, async (request) => {
 
 // Owner-only deletion that removes the R2 object before deleting its Firestore metadata.
 exports.mediaDelete = onCall(options, async (request) => {
-  const uid = caller(request);
+  const uid = await caller(request);
+  // A locked account can still be restored, so the token it has left deletes nothing.
+  if ((await db.collection("accountDeletions").doc(uid).get()).exists) {
+    throw new HttpsError("permission-denied", "Account disabled.");
+  }
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const reference = mediaRef(mediaId);
   const snapshot = await reference.get();
@@ -781,10 +901,30 @@ exports.mediaDelete = onCall(options, async (request) => {
   );
   const batch = db.batch();
   batch.delete(reference);
-  // Remove any escrow record left by a pre-zero-knowledge client.
+  batch.delete(chatShares.ledgerRef(db, uid, mediaId));
+  // Remove any escrow record left by a older client that used server key escrow.
   batch.delete(db.collection("mediaAccessKeys").doc(mediaId));
   await batch.commit();
   return { deleted: true };
+});
+
+// The unsend trigger needs the same answer about who a safety plan gives a file to.
+Object.defineProperty(exports, "planReaders", {value: {planMediaReaders}, enumerable: false});
+
+// Account deletion removes stored bytes through the same client. Not a deployed endpoint.
+Object.defineProperty(exports, "objectStore", {
+  value: {
+    secrets,
+    remove: async (key) => { await client().send(new DeleteObjectCommand({ Bucket: bucketName.value(), Key: key })); },
+    abort: async (key, uploadId) => {
+      try {
+        await client().send(new AbortMultipartUploadCommand({ Bucket: bucketName.value(), Key: key, UploadId: uploadId }));
+      } catch (error) {
+        if (error?.name !== "NoSuchUpload") throw error;
+      }
+    },
+  },
+  enumerable: false,
 });
 
 // Keep validation helpers available to Node tests without exporting another deployed endpoint.

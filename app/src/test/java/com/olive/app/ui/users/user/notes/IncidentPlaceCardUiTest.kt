@@ -1,6 +1,7 @@
 // Incident place card: suggestions, search and location failures, and the map pin toggle.
 package com.olive.app.ui.users.user.notes
 
+import androidx.compose.runtime.remember
 import android.Manifest
 import android.app.Application
 import android.net.ConnectivityManager
@@ -70,7 +71,7 @@ class IncidentPlaceCardUiTest {
                         locationSearchFailed = searchFailed,
                         currentLocationPoint = null,
                         locationLookupFailed = lookupFailed,
-                        mapTitleFocus = FocusRequester(),
+                        mapTitleFocus = remember { FocusRequester() },
                         onLocationChange = {},
                         onSelectSuggestion = { picked = it },
                         onRetryLocationSearch = { retries++ },

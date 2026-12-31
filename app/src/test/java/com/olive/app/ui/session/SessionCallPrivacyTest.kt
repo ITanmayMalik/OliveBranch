@@ -95,13 +95,13 @@ class SessionCallPrivacyTest {
         val room = VoipCall("call", "Synthetic call", "owner", listOf(
             VoipParticipant("owner", VoipParticipantStatus.ACCEPTED),
             VoipParticipant("friend", VoipParticipantStatus.ACCEPTED),
-        ), media = VoipMedia.VIDEO)
+        ), media = VoipMedia.VIDEO, callKey = "test-call-key")
         `when`(manager.acceptCall("call", "friend")).thenReturn(room)
         `when`(manager.getLiveKitConnectionDetails("call"))
             .thenReturn(LiveKitConnectionDetails("wss://voice.example.test", "fixture-token", "fixture-room"))
         val audio = CallAudio()
         val calls = SessionCalls(
-            RuntimeEnvironment.getApplication(), audio.scope, manager, VoipSessionController(manager, audio),
+            RuntimeEnvironment.getApplication(), audio.scope, manager, VoipSessionController(manager, audio, TestCallKeys()),
             available = true,
         )
         try {
@@ -127,7 +127,7 @@ class SessionCallPrivacyTest {
 
         override fun setOnDisconnected(listener: (String?) -> Unit) = Unit
         override fun setOnParticipantCountChanged(listener: (Int) -> Unit) = Unit
-        override suspend fun connect(details: LiveKitConnectionDetails) = Unit
+        override suspend fun connect(details: LiveKitConnectionDetails, key: String) = Unit
         override suspend fun setMicrophoneMuted(muted: Boolean) = Unit
         override suspend fun setSpeakerEnabled(enabled: Boolean) = Unit
         override suspend fun disconnect() {

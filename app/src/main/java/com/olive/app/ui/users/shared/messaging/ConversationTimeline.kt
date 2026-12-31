@@ -198,7 +198,7 @@ internal fun ConversationTimeline(
                                             if (it.senderUid == currentUid) stringResource(R.string.chat_you)
                                             else timelineSenderName(
                                                 active, formerStaff, currentUid, session.accountRole,
-                                                it.senderUid, it.senderUsername, uiText,
+                                                it.senderUid, session.knownName(it.senderUid, it.senderUsername), uiText,
                                             )
                                         },
                                         // An unsent message must not live on inside a reply to it.
@@ -222,7 +222,7 @@ internal fun ConversationTimeline(
                                     sender = if (mine && !active.isChatAdmin(chat.senderUid)) session.coverUsername
                                         else timelineSenderName(
                                             active, formerStaff, currentUid, session.accountRole,
-                                            chat.senderUid, chat.senderUsername, uiText,
+                                            chat.senderUid, session.knownName(chat.senderUid, chat.senderUsername), uiText,
                                         ),
                                     startsGroup = startsGroup,
                                     endsGroup = !continuesGroup(entry, next),
@@ -290,7 +290,7 @@ private fun MembershipLine(
                 // Event names are kept for people who left, but former staff stay anonymous.
                 fun name(uid: String, recorded: String) = if (uid in formerStaff) staffName
                     else active.senderDisplayName(
-                        uid, recorded.ifBlank { accountName }, session.accountRole, staffName, adminName,
+                        uid, session.knownName(uid, recorded).ifBlank { accountName }, session.accountRole, staffName, adminName,
                     )
                 val actor = name(event.actorUid, event.actorName)
                 val participant = name(event.participantUid, event.participantName)
@@ -363,7 +363,7 @@ private fun MessageBubbleRow(
         interaction = { shape ->
             if (actionable) Modifier.heightIn(min = 48.dp).clip(shape)
                 .oliveHold(uiText(R.string.a11y_message_actions)) { menuOpen = true }
-                .semantics(mergeDescendants = !chat.body.startsWith("SHARED_")) { stateDescription = senderDescription } else Modifier
+                .semantics(mergeDescendants = !chat.body.startsWith("SHARED_") && !isLocationRequest(chat.body)) { stateDescription = senderDescription } else Modifier
         },
         picture = {
             // Pictures that have loaded show beside the name. Staff and admins never load any.

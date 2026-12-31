@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Removing and blocking people. Shown only inside the open private app. -->
+<resources>
+    <string name="connection_menu">Retirer ou bloquer %1$s</string>
+    <string name="connection_remove">Retirer</string>
+    <string name="connection_remove_named">Retirer %1$s</string>
+    <string name="connection_remove_title">Retirer %1$s ?</string>
+    <string name="connection_block">Bloquer</string>
+    <string name="connection_block_named">Bloquer %1$s</string>
+    <string name="connection_block_title">Bloquer %1$s ?</string>
+    <string name="connection_ends_intro">Ceci prend fin pour vous deux :</string>
+    <string name="connection_ends_location">La position en direct et la dernière position connue.</string>
+    <string name="connection_ends_chat">Votre discussion privée et les appels. Les anciens messages restent lisibles pour vous deux.</string>
+    <string name="connection_ends_plan">L’accès aux plans de sécurité de l’autre.</string>
+    <string name="connection_ends_files">Les notes, photos et fichiers partagés entre vous. Si vous avez besoin d’un élément partagé par cette personne, enregistrez-le d’abord.</string>
+    <string name="connection_ends_tickets">Les demandes de soutien où l’un de vous a ajouté l’autre.</string>
+    <string name="connection_ends_checkin">Les alertes du minuteur de vérification entre vous.</string>
+    <string name="connection_ends_invite">Votre code d’invitation actuel cesse aussi de fonctionner. Vous pourrez en créer un nouveau.</string>
+    <string name="connection_block_effect">Cette personne ne pourra pas non plus utiliser vos codes d’invitation ni être ajoutée à vos groupes, tant que vous ne la débloquez pas.</string>
+    <string name="connection_groups_stay">Les groupes ne changent pas. Vous verrez ensuite ceux où vous êtes encore tous les deux.</string>
+    <string name="connection_sos">Le SOS continue de fonctionner et d’alerter les administrateurs.</string>
+    <string name="connection_not_told">L’application ne prévient pas cette personne, mais elle peut le remarquer.</string>
+    <string name="connection_safety">Si vous vivez avec cette personne ou en avez peur, un changement soudain peut se remarquer : choisissez un moment sûr pour vous.</string>
+    <string name="connection_working">Arrêt de tout ce que vous partagiez…</string>
+    <string name="connection_unfinished">Ce n’est pas terminé : certains éléments sont peut-être encore partagés. Vérifiez votre connexion Internet et réessayez.</string>
+    <string name="connection_try_again">Réessayer</string>
+    <string name="connection_removed_done">%1$s a été retiré de vos contacts</string>
+    <string name="connection_blocked_done">%1$s est maintenant bloqué</string>
+    <string name="connection_done_nobody">Votre minuteur de vérification a été arrêté, car il ne reste personne à prévenir. Lancez-en un nouveau avec quelqu’un d’autre si vous en avez encore besoin.</string>
+    <string name="connection_done_fewer">Votre minuteur de vérification continue, mais il ne préviendra pas cette personne.</string>
+    <string name="connection_done_no_groups">Tout est terminé entre vous. Vous n’avez aucun groupe en commun.</string>
+    <string name="connection_done_groups">Vous êtes encore tous les deux dans ces groupes :</string>
+    <string name="connection_done_leave">Cette personne peut encore y lire et y écrire. Pour quitter un groupe, ouvrez-le, puis Infos sur la discussion, et touchez Quitter le groupe.</string>
+    <string name="connection_blocked_title">Personnes bloquées</string>
+    <string name="connection_blocked_help">Les personnes que vous avez bloquées ne peuvent pas entrer en contact avec vous, vous écrire ni vous appeler dans une discussion privée. L’application ne les prévient pas.</string>
+    <string name="connection_blocked_loading">Chargement…</string>
+    <string name="connection_blocked_load_failed">Impossible de charger vos personnes bloquées. Vérifiez votre connexion Internet.</string>
+    <string name="connection_blocked_empty">Vous n’avez bloqué personne.</string>
+    <string name="connection_unblock">Débloquer</string>
+    <string name="connection_unblock_named">Débloquer %1$s</string>
+    <string name="connection_unblock_title">Débloquer %1$s ?</string>
+    <string name="connection_unblock_effect">Cela ne rétablit pas le contact et rien n’est partagé de nouveau. Pour vous reconnecter, l’un de vous a besoin d’un nouveau code d’invitation de l’autre.</string>
+    <string name="connection_unblock_failed">Non débloqué. Vérifiez votre connexion Internet et réessayez.</string>
+    <string name="connection_invite_blocked">Vous avez bloqué cette personne. Débloquez-la d’abord dans les Paramètres, puis utilisez le code de nouveau.</string>
+    <string name="connection_checkin_nobody_title">Personne ne sera prévenu</string>
+    <string name="connection_checkin_nobody_body">Votre minuteur a été arrêté, car les personnes choisies ne peuvent plus être prévenues. Lancez-en un nouveau si vous en avez encore besoin.</string>
+    <string name="connection_checkin_fewer_people">Une personne choisie ne peut plus être prévenue. Si le temps s’écoule, nous préviendrons seulement : %1$s</string>
+</resources>

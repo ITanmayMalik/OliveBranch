@@ -31,7 +31,7 @@ import com.olive.app.ui.users.admin.CreateAccountDialog
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import com.olive.app.ui.users.shared.organization.OrganizationProfileSetup
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -129,7 +129,7 @@ class SafetyPlanDeepUiTest {
     }
 
     @Test
-    fun adminAccountManagementAndOrganizationSettingsInteractCleanly() {
+    fun adminAccountManagementAndStaffAccountSettingsInteractCleanly() {
         compose.mainClock.autoAdvance = false
         createUiTestSession(role = AccountRole.ADMIN, screen = SessionScreen.Safe, page = SafePage.Home, localMode = true).use { handle ->
             handle.session.runtime.state.adminAccounts = listOf(
@@ -144,7 +144,7 @@ class SafetyPlanDeepUiTest {
                     when (stage) {
                         0 -> AdminAccounts(handle.session, onBack = {}, onCreate = { stage = 1 }, onDelete = {})
                         1 -> CreateAccountDialog(handle.session, onDismiss = {})
-                        2 -> OrganizationSettings(handle.session, onBack = {})
+                        2 -> StaffAccountSettings(handle.session, onBack = {})
                         else -> OrganizationProfileSetup(handle.session)
                     }
                 }

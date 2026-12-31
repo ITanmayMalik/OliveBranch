@@ -5,28 +5,26 @@ import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { BirthdayField } from "../../../components/BirthdayField";
 import { Button, Field, Form, Forward, Logo, shakeNamedFields } from "../../../components/SharedComponents";
 import { emptyProfile, validEmail, validPin, type Contact, type Profile } from "../../../domain/DomainModels";
-import { accounts, triggerHash } from "../../../services/AccountService";
+import { accounts } from "../../../services/AccountService";
 import { useSession } from "../../../session/SessionProvider";
 import { InviteCodeEntry } from "../safe_app/FriendInviteControls";
 import { BranchProgress } from "./BranchProgress";
 import { CityField } from "./CityField";
 import { PinSetup } from "./PinSetup";
 import { ProfilePhotoPicker } from "./ProfilePhoto";
-import { Requirements } from "./Requirement";
 import { SafetyQuestions, emptyIntake } from "./SafetyQuestions";
 
 type PageName = "details" | "location" | "entry" | "invite" | "questions" | "pin";
 type Typing = ChangeEvent<HTMLInputElement>;
 
 const TITLES: Record<PageName, string> = {
-  details: "Personal details", location: "Location", entry: "Safe entry", invite: "Invite code",
+  details: "Personal details", location: "Location", entry: "People you trust", invite: "Invite code",
   questions: "Safety plan questionnaire", pin: "Protect your safe area",
 };
 const ADDRESS = [
   ["province", "Province / state (optional)"], ["postalCode", "Postal / ZIP code (optional)"], ["country", "Country (optional)"],
 ] as const;
 
-const validTrigger = (value: string) => value.trim().length >= 3 && value.trim().length <= 64;
 // Contacts are optional and may be partial. Only something typed as an email address is checked.
 const validContact = (details: string) => !details.includes("@") || /\s/.test(details.trim()) || validEmail(details);
 
@@ -87,7 +85,7 @@ function ContactFields({ contacts, draft, onContacts, onDraft }: {
   return (
     <section className="setup-contacts" aria-labelledby="setup-contacts">
       <h2 id="setup-contacts">Safe contacts</h2>
-      <p>Optional. Olive never contacts them by itself.</p>
+      <p>Optional. Olive never contacts them by itself. Saving a contact does not alert or connect them, and they are not told if you send an emergency alert.</p>
       {contacts.length > 0 && <ul>{contacts.map((contact) => (
         <li key={contact.id}>
           <span><strong>{contact.name}</strong><small>{[contact.relationship, contact.details].filter((text) => text && text !== contact.name).join(" · ")}</small></span>
@@ -117,13 +115,12 @@ export function Setup() {
   const [returning] = useState(() => Boolean(personal && existing?.fullName && existing.dob && existing.address.city));
   const [pages] = useState<PageName[]>(() => {
     if (organization) return ["details"];
-    if (returning) return existing?.triggerHash ? ["pin"] : ["entry", "pin"];
+    if (returning) return ["pin"];
     return personal ? ["details", "location", "entry", "invite", "questions", "pin"] : ["details", "location", "invite"];
   });
   const [index, setIndex] = useState(0);
   const [back, setBack] = useState(false);
   const [profile, setProfile] = useState<Profile>(existing ?? emptyProfile(identity.username, identity.role));
-  const [trigger, setTrigger] = useState("");
   const [contact, setContact] = useState(emptyContact);
   const [pin, setPin] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -135,16 +132,14 @@ export function Setup() {
   const named = Boolean(profile.fullName.trim());
   const emailReady = !profile.email.trim() || (validEmail(profile.email) && Boolean(profile.emailCommunicationConsent));
   const city = Boolean(profile.address.city.trim());
-  const triggerReady = Boolean(profile.triggerHash) || validTrigger(trigger);
   const pinReady = validPin(pin);
   const pinsMatch = Boolean(confirmation) && pin === confirmation;
   const ready: Record<PageName, boolean> = {
     details: named && Boolean(profile.dob) && emailReady && (!organization || city), location: city,
-    entry: triggerReady && validContact(contact.details), invite: true, questions: true, pin: pinReady && pinsMatch,
+    entry: validContact(contact.details), invite: true, questions: true, pin: pinReady && pinsMatch,
   };
   const required = [
     ...(returning ? [] : [named, Boolean(profile.dob), city]),
-    ...(personal && (!returning || pages.includes("entry")) ? [triggerReady] : []),
     ...(personal ? [pinReady, pinsMatch] : []),
   ];
   // The username and password from the first step are already done.
@@ -189,7 +184,6 @@ export function Setup() {
       return next;
     }
     if (page === "location" && !city) fail(["city"], "Add your city.");
-    if (page === "entry" && !triggerReady) fail(["trigger"], "Choose a trigger with 3–64 characters.");
     if (page === "entry" && !validContact(contact.details)) fail(["contactDetails"], "Enter a valid email address.");
     if (page === "pin" && !pinReady) fail(["pin"], "Enter 4–6 digits.");
     if (page === "pin" && !(pinReady && pinsMatch)) fail(["confirmation"], "Enter matching PINs with 4–6 digits.");
@@ -211,7 +205,6 @@ export function Setup() {
           ...checked,
           ...(personal && !returning ? { safetyIntake: { ...(checked.safetyIntake ?? emptyIntake()), completed: true } } : {}),
           contacts: personal ? [...checked.contacts, ...typedContact(contact)].slice(0, 100) : checked.contacts,
-          triggerHash: personal && trigger ? await triggerHash(trigger) : checked.triggerHash,
         }, pin);
       } catch (failure) {
         if (page === "pin") shakeNamedFields(form, ["confirmation"]);
@@ -288,13 +281,7 @@ export function Setup() {
                   </div>
                   <p className="help-note">Only your city is required.</p>
                 </>}
-                {page === "entry" && <>
-                  {!profile.triggerHash && <div className="setup-group">
-                    <Field label="Trigger word or phrase" name="trigger" type="password" value={trigger} onChange={(e: Typing) => setTrigger(e.target.value)} maxLength={64} required autoComplete="off" />
-                    <Requirements typed={trigger.length > 0} rules={[["3–64 characters", validTrigger(trigger)]]} />
-                  </div>}
-                  <ContactFields contacts={profile.contacts} draft={contact} onDraft={setContact} onContacts={(contacts) => setProfile((p) => ({ ...p, contacts }))} />
-                </>}
+                {page === "entry" && <ContactFields contacts={profile.contacts} draft={contact} onDraft={setContact} onContacts={(contacts) => setProfile((p) => ({ ...p, contacts }))} />}
                 {page === "questions" && <SafetyQuestions value={profile.safetyIntake ?? emptyIntake()} onChange={(safetyIntake) => setProfile((p) => ({ ...p, safetyIntake }))} />}
                 {page === "pin" && <PinSetup pin={pin} confirmation={confirmation} repeating={repeating} busy={session.busy} onRepeating={askPin}
                   onPin={(value) => { if (session.message) session.clearMessage(); setPin(value); askPin(false); }}

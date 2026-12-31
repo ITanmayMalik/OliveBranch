@@ -34,7 +34,7 @@ class FirebaseCallStore {
         return snapshot.val();
     }
 
-    async createCall(name, { callerId, callerName, participantIds, conversationId }) {
+    async createCall(name, { callerId, callerName, participantIds, conversationId, callKey }) {
         const callId = this.idGenerator();
         const createdAt = this.clock();
         const call = {
@@ -43,6 +43,8 @@ class FirebaseCallStore {
             callerId,
             callerName: callerName || name,
             conversationId,
+            // Names the key the phones share through the chat. The key itself never reaches this server.
+            callKey,
             status: 'active',
             participants: Object.fromEntries(
                 participantIds.map((userId) => [userId, { status: 'pending' }])
@@ -109,6 +111,31 @@ class FirebaseCallStore {
             // One person declining a group invitation must not close the shared room for
             // everyone else. The call stays active so the other invitees can still join.
             return accepted ? { ...updated, acceptedAt: now } : updated;
+        });
+        return result.committed ? result.snapshot.val() : null;
+    }
+
+    // An invitee whose app cannot encrypt is kept out. With nobody else left to answer, the call ends at once so the
+    // caller is told why instead of waiting.
+    async refuseOutdated(callId, userId) {
+        const existingCall = await this.getCall(callId);
+        const result = await this.callsRef.child(callId).transaction((current) => {
+            const call = current ?? existingCall;
+            if (!call || call.status !== 'active' || getParticipantStatus(call, userId) !== 'pending') return;
+            const updated = {
+                ...call,
+                participants: { ...call.participants, [userId]: { status: 'declined' } }
+            };
+            const othersCanAnswer = Object.keys(updated.participants).some((id) =>
+                ['pending', 'accepted'].includes(getParticipantStatus(updated, id))
+            );
+            return othersCanAnswer ? updated : {
+                ...updated,
+                status: 'ended',
+                endedAt: this.clock(),
+                endedBy: userId,
+                endReason: 'app_outdated'
+            };
         });
         return result.committed ? result.snapshot.val() : null;
     }

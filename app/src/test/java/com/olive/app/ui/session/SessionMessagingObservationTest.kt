@@ -108,6 +108,8 @@ class SessionMessagingObservationTest {
             SessionRuntimeFixture().use { fixture ->
                 val session = fixture.runtime
                 val listeners = Observers(fixture)
+                // The session registers its sign-in reporter when it starts, before anything under test here.
+                clearInvocations(fixture.accounts)
                 session.state.messagingNeedsReconnect = true
                 var connected = 0
                 session.messaging.reconnectMessaging(" ") { connected++ }

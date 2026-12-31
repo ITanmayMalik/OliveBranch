@@ -19,6 +19,7 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -208,6 +209,11 @@ data class UserProfile(
     val emailNotificationsEnabled: Boolean = true,
     val phone: String = "",
     val safetyIntake: SafetyPlanIntake = SafetyPlanIntake(),
+    // Private fields encrypted on a device (ProfilePrivacy.kt).
+    val encryptedPrivate: JsonObject? = null,
+    // Kept on this phone only, never uploaded: some of those fields could not be opened here.
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val privateLocked: Boolean = false,
 ) {
     /** Whether optional emails are sent: there is an address, the person agreed to email, and it is switched on. */
     val emailNotificationsOn: Boolean
@@ -366,6 +372,8 @@ data class AdminAccountSummary(
     val available: Boolean? = null,
     val shiftEndsAt: Long = 0L,
     val clockedOutAt: Long = 0L,
+    /** When a locked account is erased, or 0 when no deletion is waiting. */
+    val eraseAt: Long = 0L,
 )
 
 data class AdminAccountDraft(
@@ -386,6 +394,9 @@ data class AdminAccountDraft(
 // Admin actions go through callable Functions so account deletion and role checks never trust the phone.
 class AdminRepository(private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("northamerica-northeast1")) {
 
+
+    /** With profile encryption on, only the person's own device may write their private details. */
+    suspend fun deviceOnlyProfileFields() = encryptionSwitches(functions)?.encryptProfiles == true
 
     /**
      * Fetches and parses one view from the adminListAccounts callable function.
@@ -422,14 +433,22 @@ class AdminRepository(private val functions: FirebaseFunctions = FirebaseFunctio
     }
 
     /**
-     * Calls the protected backend to delete an allowed staff or admin account.
+     * Calls the protected backend to delete an allowed account. The server locks it and erases it later.
      *
-     * @param uid UID of the staff or admin account to delete.
+     * @return True when the account waits to be erased, false when it was erased at once.
+     * @param uid UID of the account to delete.
+     * @param confirmUsername Username the admin typed, which the server compares with the account.
      */
-    suspend fun delete(uid: String) {
-        functions.getHttpsCallable("adminDeleteAccount")
-            .apply { setTimeout(120, java.util.concurrent.TimeUnit.SECONDS) }
-            .call(mapOf("uid" to uid)).await()
+    suspend fun delete(uid: String, confirmUsername: String): Boolean {
+        val result = functions.getHttpsCallable("adminDeleteAccount")
+            .apply { setTimeout(560, java.util.concurrent.TimeUnit.SECONDS) }
+            .call(mapOf("uid" to uid, "confirmUsername" to confirmUsername)).await()
+        return (result?.data as? Map<*, *>)?.get("scheduled") == true
+    }
+
+    /** Unlocks an account that is still waiting to be erased. */
+    suspend fun restore(uid: String) {
+        functions.getHttpsCallable("adminRestoreAccount").call(mapOf("uid" to uid)).await()
     }
 
     /**
@@ -485,6 +504,7 @@ internal fun parseAdminAccounts(raw: Any?): Pair<AccountCounts, List<AdminAccoun
                 value["available"] as? Boolean,
                 (value["shiftEndsAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
                 (value["clockedOutAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
+                (value["eraseAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
             )
         }
     }

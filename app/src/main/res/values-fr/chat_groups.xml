@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_add_starts_group">Une nouvelle discussion de groupe sera créée avec vous, %1$s et la personne ajoutée. Vos messages dans cette discussion restent entre vous et %1$s.</string>
+    <string name="chat_add_shows_history">Toute personne ajoutée peut lire les messages précédents de cette discussion.</string>
+</resources>

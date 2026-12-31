@@ -170,6 +170,7 @@ export default function Contacts() {
               });
             }}
           >
+            <p>Saving a contact does not alert or connect them, and they are not told if you send an emergency alert.</p>
             <Field
               label="Name (optional)"
               name="name"

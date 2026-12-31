@@ -2,7 +2,9 @@
 package com.olive.app.ui.users.user.location
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShareDurationPolicyTest {
@@ -10,6 +12,13 @@ class ShareDurationPolicyTest {
     @Test
     fun testDurationIsTenSeconds() {
         assertEquals(10_000L, ShareDurationPolicy.TEST_DURATION_MILLISECONDS)
+    }
+
+    // Confirms released apps never offer the test-only option.
+    @Test
+    fun onlyDevelopmentBuildsOfferTheTestDuration() {
+        assertTrue(ShareDurationPolicy.offersTestDuration(debugBuild = true))
+        assertFalse(ShareDurationPolicy.offersTestDuration(debugBuild = false))
     }
 
     // Confirms the custom duration accepts its smallest and largest supported hour values.

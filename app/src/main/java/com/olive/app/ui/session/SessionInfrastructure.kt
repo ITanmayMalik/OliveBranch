@@ -25,6 +25,7 @@ import com.olive.app.data.account.LocalAccountRepository
 import com.olive.app.data.account.OpaqueRecoveryRepository
 import com.olive.app.data.account.TriggerEvent
 import com.olive.app.data.account.UserProfile
+import com.olive.app.data.account.privateEntryKeys
 import com.olive.app.data.location.AdminLocationRepository
 import com.olive.app.data.location.LocationSharingDataSource
 import com.olive.app.data.location.LocationSharingRepository
@@ -77,7 +78,7 @@ internal class SessionLocalStorage(application: Application, localMode: Boolean)
         application,
         if (localMode) "demo-activity" else "firebase-activity",
     )
-    val deviceStore = DeviceStore(vault, activityVault)
+    val deviceStore = DeviceStore(vault, activityVault, application)
     val coverStore = CoverStateStore(EncryptedVault(application, "cover"))
     val coverSaveMutex = Mutex()
     val newsRevisions = mutableMapOf<String, Long>()
@@ -122,7 +123,9 @@ internal class SessionDataSources(
         ): SessionDataSources {
             val media: MediaTicketDataSource? = if (localMode) null else MediaRepository()
             return SessionDataSources(
-                accounts = if (localMode) LocalAccountRepository(vault) else FirebaseAccountRepository(),
+                accounts = if (localMode) LocalAccountRepository(vault) else FirebaseAccountRepository(
+                    entryKeys = privateEntryKeys(AccountKeysetLocalStore(vault), AccountKeysetRepository()),
+                ),
                 admin = if (localMode) null else AdminRepository(),
                 messaging = if (localMode) null else MessagingRepository(),
                 secureChat = if (localMode) null else SecureChatRepository(),
@@ -167,10 +170,26 @@ internal class SessionAccess(private val runtime: SessionRuntime) {
         val known = withContext(Dispatchers.Default) { InputPolicy.recognisesTrigger(value, device.triggerHash) }
         val match = known ||
             withContext(Dispatchers.Default) { InputPolicy.matchesTrigger(value, device.triggerHash) }
+        if (match && ':' !in device.triggerHash) return openTrigger(replaceOldTrigger(device, value), true)
         if (match && !known) runtime.scope.launch(Dispatchers.Default) {
             InputPolicy.rememberTrigger(value, device.triggerHash)
         }
         return openTrigger(device, match)
+    }
+
+    /**
+     * Replaces a check value from an early version, which could be guessed quickly, now that the word is known.
+     * It happens once, before the PIN screen opens, so an entry that has started never sees the enrollment change.
+     *
+     * @return The enrollment to open, unchanged when the new check value could not be saved.
+     */
+    private suspend fun replaceOldTrigger(device: DeviceEnrollment, value: String): DeviceEnrollment {
+        val fresh = withContext(Dispatchers.Default) { InputPolicy.triggerHash(value) }
+        val saved = withContext(Dispatchers.IO) {
+            runCatching { runtime.store.replaceTrigger(device.uid, device.triggerHash, fresh) }.getOrDefault(false)
+        }
+        if (!saved || runtime.enrollment != device) return device
+        return device.copy(triggerHash = fresh).also { runtime.enrollment = it }
     }
 
     /**
@@ -328,6 +347,12 @@ internal class DeviceLockRequest internal constructor(
     @androidx.annotation.StringRes val subtitleRes: Int? = null,
 ) {
     internal val result = CompletableDeferred<Cipher?>()
+    var onBiometricRejected: (() -> Unit)? = null
+
+    fun biometricRejected() {
+        if (result.isActive) onBiometricRejected?.invoke()
+    }
+
     /**
      * Completes the device lock request.
      */
@@ -357,6 +382,7 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
     /**
      * Authenticates the account for session device access.
      */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun authenticate(enroll: Boolean, trigger: String? = null): Unit = with(runtime) {
         with(state) {
             if (busy || privacyBlackout || accountRole != AccountRole.USER) return
@@ -374,6 +400,9 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
             }
             val uid = if (enroll) identity!!.uid else device!!.uid
             val version = pinChallengeVersion
+            // Leaving the app forgets these, so they are captured before the prompt opens.
+            val entryId = activeTriggerId
+            val entryJob = triggerJob
             operations.runOperation(application.getString(R.string.entry_auth_failed), timeoutMillis = 120_000) { token ->
                 val challenge = withContext(Dispatchers.IO) {
                     keys.prepare(uid, if (enroll) null else store.deviceLockGrant(uid))
@@ -383,6 +412,18 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                     return@runOperation
                 }
                 val request = DeviceLockRequest(challenge, settingsChange = trigger != null)
+                var historyJob = entryJob
+                if (!enroll && trigger == null && entryId != null) {
+                    // A biometric rejection leaves the prompt open. Keep writes in order even on immediate success.
+                    request.onBiometricRejected = {
+                        historyJob = recordFailedAttempt(uid, entryId, historyJob)
+                    }
+                    // Leaving the app cancels this operation, so a closed prompt is recorded on its own.
+                    request.result.invokeOnCompletion {
+                        if (request.result.isCancelled || request.result.getCompleted() != null) return@invokeOnCompletion
+                        recordFailedAttempt(uid, entryId, historyJob)
+                    }
+                }
                 deviceLockRequest = request
                 try {
                     val cipher = request.result.await()
@@ -402,17 +443,33 @@ internal class SessionDeviceAccess(private val runtime: SessionRuntime) {
                         settings.saveVerifiedTrigger(device!!, trigger, token)
                     } else {
                         withContext(Dispatchers.IO) {
-                            triggerJob?.join()
-                            activeTriggerId?.let { store.recordTriggerAttempt(uid, it, true) }
+                            historyJob?.join()
+                            entryId?.let { store.recordDeviceLockAttempt(uid, it, true) }
                         }
                         if (current(token, expectedScreen, uid, false) && version == pinChallengeVersion) {
                             access.unlockVerifiedDevice(device!!, token, expectedScreen, version)
                         }
                     }
                 } finally {
+                    // A timeout can cancel await before Android delivers a terminal callback.
+                    request.complete(null)
                     if (deviceLockRequest === request) deviceLockRequest = null
                     challenge.close()
                 }
+            }
+        }
+    }
+
+    /** Adds a closed or rejected phone lock prompt to the history of the entry that opened it. */
+    private fun recordFailedAttempt(uid: String, entryId: String, entryJob: Job?): Job = with(runtime) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                entryJob?.join()
+                store.recordDeviceLockAttempt(uid, entryId, false)
+                history.queueHistorySync()
+            }.onFailure {
+                if (it is CancellationException) throw it
+                android.util.Log.w("OliveCover", "Could not record the phone lock prompt", it)
             }
         }
     }
@@ -490,7 +547,7 @@ internal class SessionRuntime(
     var enrollment: DeviceEnrollment?
         get() = activeEnrollment
         set(value) {
-            if (activeEnrollment?.uid != value?.uid) { clearHelper?.invoke(); messaging.stopMessaging(); adminPreloader.clear(); staffShift.clear() }
+            if (activeEnrollment?.uid != value?.uid) { clearHelper?.invoke(); messaging.stopMessaging(); adminPreloader.clear(); staffShift.clear(); accountDevices.clear(); connections.clear() }
             activeEnrollment = value
         }
     var pendingIdentity: AccountIdentity? = null
@@ -525,9 +582,12 @@ internal class SessionRuntime(
 
     val accountSignIn = SessionAccountSignIn(this)
     val accountSession = AccountSessionController(this)
+    val accountDevices = SessionAccountDevices(this)
+    val connections = SessionConnections(this)
     val access = SessionAccess(this)
     val entrySettings = SessionEntrySettings(this)
     val deviceAccess = SessionDeviceAccess(this)
+    val appLock = SessionAppLock(this)
     val navigation = SessionNavigation(this)
     val adminPreloader = AdminDataPreloader(this)
     val organization = OrganizationAccounts(this)
@@ -545,6 +605,19 @@ internal class SessionRuntime(
     val settings = SessionSettings(this)
     val passwordRecovery = SessionPasswordRecovery(this)
     val operations = SessionOperations(this)
+
+    // Tells the server about each new sign-in, so that confirming a password is not reported as an unknown device.
+    init {
+        if (!localMode) {
+            runCatching {
+                accounts.onNewSignIn {
+                    scope.launch {
+                        runCatching { accounts.accountDevices(com.olive.app.data.account.ThisDevice.signInId(application)) }
+                    }
+                }
+            }
+        }
+    }
 
     val configured get() = enrollment != null
     val coverAccountId get() = enrollment?.uid
@@ -591,13 +664,14 @@ internal class SessionRuntime(
 
     /**
      * User access requires a verified app PIN or Android authentication for this enrollment and epoch.
+     * Safe Contacts, Staff and Admins need the app lock opened for this enrollment. See [SessionAppLock].
      *
      * @return True when can enter safe.
      */
     private fun canEnterSafe(): Boolean {
         val device = enrollment
-        val requiresPin = device?.role == AccountRole.USER || state.accountRole == AccountRole.USER
-        return !requiresPin || (device != null && pinAuthorizedUid == device.uid && pinAuthorizedEpoch == epoch)
+        val user = device?.role == AccountRole.USER || state.accountRole == AccountRole.USER
+        return device != null && pinAuthorizedUid == device.uid && (!user || pinAuthorizedEpoch == epoch)
     }
 
 }
@@ -650,286 +724,5 @@ internal class SessionOperations(private val runtime: SessionRuntime) {
                 launched.start()
             }
         }
-    }
-}
-
-/**
- * Controller managing OPAQUE password recovery workflows.
- */
-internal class SessionPasswordRecovery(private val runtime: SessionRuntime) {
-
-    /**
-     * Queries the backend to update whether OPAQUE password recovery is enrolled for this session.
-     */
-    fun refreshPasswordRecovery() = with(runtime) {
-        val uid = enrollment?.uid ?: return@with
-        scope.launch {
-            val enrolled = runCatching {
-                dataSources.accountKeysets?.isPasswordRecoveryEnrolled(uid) ?: false
-            }.getOrNull() ?: return@launch
-            if (enrollment?.uid == uid) {
-                state.passwordRecoveryEnrolled = enrolled
-            }
-        }
-    }
-
-    /**
-     * Enrolls OPAQUE after authentication, preserving any existing recovery enrollment.
-     *
-     * @param uid The account authenticated by the credentials flow.
-     * @param password The account password already entered for sign in or creation.
-     * @param token The session epoch captured by that credentials request.
-     * @param setupRequired Whether recovery must be configured before entering onboarding.
-     */
-    internal suspend fun enrollAfterAuthentication(uid: String, password: String, token: Long, setupRequired: Boolean) = with(runtime) {
-        check(settings.currentRecoverySession(uid, token)) { "Recovery session changed" }
-        val keysets = checkNotNull(accountKeysetRepository)
-        val recovery = checkNotNull(opaqueRecoveryRepository)
-        val enrolled = keysets.isPasswordRecoveryEnrolled(uid)
-        check(settings.currentRecoverySession(uid, token)) { "Recovery session changed" }
-        state.passwordRecoveryEnrolled = enrolled
-        if (enrolled) return@with
-
-        val local = withContext(Dispatchers.IO) { accountKeysets.read(uid) }
-        val remote = keysets.fetch(uid)
-        check(settings.currentRecoverySession(uid, token)) { "Recovery session changed" }
-        val matchingLocal = local?.takeIf {
-            remote == null || (remote.keyId == it.envelope.keyId && remote.epoch == it.envelope.epoch)
-        }
-        val appManagedArk = matchingLocal
-            ?.takeIf { it.deviceRecord.version == AccountRecoveryKeyDeviceRecord.VERSION_APP_MANAGED }
-            ?.let { saved ->
-                runCatching { settings.unlockDeviceRecoveryKey(saved.deviceRecord) }
-                    .onFailure { if (it is CancellationException) throw it }
-                    .getOrNull()
-                    ?.also { if (remote == null) settings.publishKeyset(saved.envelope) }
-            }
-        val ark = when {
-            appManagedArk != null -> appManagedArk
-            remote == null -> {
-                if (local != null) {
-                    withContext(Dispatchers.IO) {
-                        accountKeysets.purge(uid)?.let(AccountRecoveryKeyDeviceProtector()::forget)
-                    }
-                }
-                settings.createAccountRecoveryKey(uid, token)
-            }
-            setupRequired -> error("Account recovery key unavailable on this device")
-            else -> return@with
-        }
-        check(settings.currentRecoverySession(uid, token)) { "Recovery session changed" }
-        recovery.enroll(uid, password, ark)
-        if (settings.currentRecoverySession(uid, token)) state.passwordRecoveryEnrolled = true
-    }
-
-    /**
-     * Rotates the account's OPAQUE password recovery secret from [oldPassword] to [newPassword].
-     *
-     * @param oldPassword Current recovery password used to authorize the rotation.
-     * @param newPassword Replacement recovery password to enroll.
-     */
-    fun rotatePasswordRecovery(oldPassword: String, newPassword: String) = with(runtime) {
-        with(state) {
-            val uid = enrollment?.uid ?: return@with
-            val recovery = opaqueRecoveryRepository ?: return@with
-            if (screen !in setOf(SessionScreen.Safe, SessionScreen.Portal) || busy) return@with
-            operations.runOperation(
-                application.getString(R.string.password_recovery_error_unsupported),
-                failureFor = ::passwordRecoveryFailure,
-            ) { token ->
-                val ark = settings.accountRecoveryKey(uid, token)
-                recovery.rotate(uid, oldPassword, newPassword, ark)
-                if (currentRecoverySession(uid, token)) {
-                    passwordRecoveryEnrolled = true
-                    message = application.getString(R.string.password_recovery_changed)
-                }
-            }
-        }
-    }
-
-    /**
-     * Prompts the signed in user for their recovery password, unlocks the encrypted account keyset
-     * via OPAQUE, validates it against the server-stored keyset, and seals a local device copy.
-     *
-     * @param uid Authenticated account whose encrypted keyset is being recovered.
-     * @param keyset Server-fetched encrypted account keyset used to validate the recovered key.
-     * @param token Session generation used to reject stale authentication results.
-     * @return The validated account recovery key held only in client memory.
-     */
-    internal suspend fun recoverAccountRecoveryKey(
-        uid: String,
-        keyset: AccountKeysetEnvelope,
-        token: Long,
-    ): AccountRecoveryKey = with(runtime) {
-        val recovery = checkNotNull(opaqueRecoveryRepository) { "Password recovery service is unavailable" }
-        val password = requestPasswordRecoveryUnlock(uid, token)
-        val recoveryKey = recovery.unlock(uid, password)
-        withContext(Dispatchers.IO) { keyset.unlock(uid, recoveryKey) }
-        settings.protectDeviceRecoveryKey(uid, recoveryKey, keyset, token)
-        return recoveryKey
-    }
-
-    /**
-     * Prompts the UI for the user's recovery password and suspends until entered or cancelled.
-     *
-     * @param uid Expected Firebase UID for the active session.
-     * @param token Session generation epoch captured when the operation began.
-     * @return Non empty recovery password entered by the user.
-     */
-    private suspend fun requestPasswordRecoveryUnlock(uid: String, token: Long): String = with(runtime) {
-        check(currentRecoverySession(uid, token)) { "Recovery session changed" }
-        val request = PasswordRecoveryUnlockRequest()
-        state.passwordRecoveryUnlockRequest = request
-        return try {
-            request.result.await()?.takeIf { it.isNotEmpty() }
-                ?: throw IllegalStateException("Password recovery was cancelled")
-        } finally {
-            if (state.passwordRecoveryUnlockRequest === request) {
-                state.passwordRecoveryUnlockRequest = null
-            }
-        }
-    }
-
-    /**
-     * Unlocks and seals the account's recovery key locally using [password].
-     *
-     * @param password Recovery password entered to complete OPAQUE unlock.
-     */
-    fun unlockWithPasswordRecovery(password: String) = with(runtime) {
-        with(state) {
-            val uid = enrollment?.uid ?: return@with
-            val recovery = opaqueRecoveryRepository ?: return@with
-            operations.runOperation(
-                application.getString(R.string.password_recovery_error_unsupported),
-                failureFor = ::passwordRecoveryFailure,
-            ) { token ->
-                recovery.verifyAccountPassword(uid, password)
-                val keyset = dataSources.accountKeysets?.fetch(uid)
-                    ?: error("Missing account keyset")
-                val ark = recovery.unlock(uid, password)
-                withContext(Dispatchers.IO) { keyset.unlock(uid, ark) }
-                settings.protectDeviceRecoveryKey(uid, ark, keyset, token)
-                if (currentRecoverySession(uid, token)) {
-                    message = application.getString(R.string.password_recovery_sync_complete)
-                }
-            }
-        }
-    }
-
-    /**
-     * Resolves a user-friendly error message for password recovery failures based on root causes.
-     *
-     * @param failure Throwable thrown during a password recovery operation.
-     * @return Human readable string suitable for display in the UI.
-     */
-    internal fun passwordRecoveryFailure(failure: Throwable): String =
-        runtime.application.getString(
-            passwordRecoveryFailureRes(failure, R.string.password_recovery_error_unsupported),
-        )
-
-    /**
-     * Resolves a user-friendly error message when restoring encrypted media or chat access fails.
-     *
-     * @param failure Throwable thrown during encrypted access recovery.
-     * @return Human readable string suitable for display in the encrypted access dialog.
-     */
-    internal fun encryptedAccessRestoreFailure(failure: Throwable): String =
-        runtime.application.getString(
-            passwordRecoveryFailureRes(failure, R.string.encrypted_access_restore_failed),
-        )
-
-    /**
-     * Maps password recovery and Firebase authentication exceptions to a localized string resource ID.
-     *
-     * @param failure Throwable raised during enrollment, rotation, or recovery unlock.
-     * @param fallbackRes Default string resource ID when no specific error mapping matches.
-     * @return Localized error string resource identifier.
-     */
-    internal fun passwordRecoveryFailureRes(failure: Throwable, fallbackRes: Int): Int {
-        android.util.Log.w("SessionPasswordRecovery", "Password recovery failure: ${failure.javaClass.simpleName}: ${failure.message}", failure)
-        val causes = generateSequence<Throwable>(failure) { it.cause }.take(8).toList()
-        val functions = causes.filterIsInstance<FirebaseFunctionsException>().firstOrNull()
-        val firestore = causes.filterIsInstance<FirebaseFirestoreException>().firstOrNull()
-        val badCredentials = causes.filterIsInstance<FirebaseAuthInvalidCredentialsException>().firstOrNull()
-        val invalidUser = causes.filterIsInstance<FirebaseAuthInvalidUserException>().firstOrNull()
-        val networkEx = causes.filterIsInstance<FirebaseNetworkException>().firstOrNull()
-        val known = errorReasonRes(failure).takeIf { it != R.string.error_reason_unknown }
-
-        return when {
-            badCredentials != null ->
-                R.string.password_recovery_error_incorrect
-            invalidUser != null ->
-                R.string.password_recovery_error_session_expired
-            networkEx != null ->
-                R.string.password_recovery_error_connection
-            causes.any { it is AccountRecoveryDeviceVerificationException } ->
-                R.string.password_recovery_error_device_verification
-            causes.any { it is IllegalArgumentException && it.message?.contains("Incorrect recovery password", ignoreCase = true) == true } ->
-                R.string.password_recovery_error_incorrect
-            causes.any { it is AEADBadTagException || it is AccountKeysetException } ->
-                R.string.password_recovery_error_corrupted
-            causes.any { it.message?.contains("belongs to another", ignoreCase = true) == true || it.message?.contains("mismatch", ignoreCase = true) == true } ->
-                R.string.password_recovery_error_account_mismatch
-            causes.any { it is IllegalStateException && it.message?.contains("cancelled", ignoreCase = true) == true } ->
-                R.string.password_recovery_unlock_cancelled
-            causes.any { it.message?.contains("Secure lock screen", ignoreCase = true) == true || it.message?.contains("device lock", ignoreCase = true) == true } ->
-                R.string.password_recovery_error_device_lock_required
-            causes.any {
-                it is IllegalStateException && (
-                    it.message?.contains("OPAQUE WebAssembly", ignoreCase = true) == true ||
-                        it.message?.contains("OPAQUE client operation", ignoreCase = true) == true
-                    )
-            } ->
-                R.string.password_recovery_error_runtime_unavailable
-            causes.any { it.message?.contains("Account recovery key", ignoreCase = true) == true } ->
-                R.string.password_recovery_error_runtime_unavailable
-            functions != null -> when (functions.code) {
-                FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED ->
-                    R.string.password_recovery_error_throttled
-                FirebaseFunctionsException.Code.PERMISSION_DENIED ->
-                    if (functions.message?.contains("revoked", ignoreCase = true) == true) R.string.password_recovery_error_revoked
-                    else R.string.password_recovery_error_incorrect
-                FirebaseFunctionsException.Code.FAILED_PRECONDITION -> when {
-                    functions.message?.contains("OPAQUE", ignoreCase = true) == true ->
-                        R.string.password_recovery_error_runtime_unavailable
-                    functions.message?.contains("Sign in again", ignoreCase = true) == true ->
-                        R.string.password_recovery_error_session_expired
-                    else -> R.string.password_recovery_error_unsupported
-                }
-                FirebaseFunctionsException.Code.UNAVAILABLE,
-                FirebaseFunctionsException.Code.DEADLINE_EXCEEDED ->
-                    R.string.password_recovery_error_connection
-                FirebaseFunctionsException.Code.NOT_FOUND -> when {
-                    functions.message?.contains("No password recovery enrolled", ignoreCase = true) == true ->
-                        R.string.password_recovery_error_not_enrolled
-                    functions.message?.contains("session expired", ignoreCase = true) == true ->
-                        R.string.password_recovery_error_session_expired
-                    else -> R.string.password_recovery_error_corrupted
-                }
-                FirebaseFunctionsException.Code.UNAUTHENTICATED ->
-                    R.string.password_recovery_error_session_expired
-                else -> known ?: fallbackRes
-            }
-            firestore != null -> when (firestore.code) {
-                FirebaseFirestoreException.Code.UNAVAILABLE,
-                FirebaseFirestoreException.Code.DEADLINE_EXCEEDED ->
-                    R.string.password_recovery_error_connection
-                FirebaseFirestoreException.Code.PERMISSION_DENIED ->
-                    R.string.password_recovery_error_revoked
-                else -> known ?: fallbackRes
-            }
-            else -> known ?: fallbackRes
-        }
-    }
-
-    /**
-     * Returns true while [uid] and [token] still match the active signed in session.
-     *
-     * @param uid Expected Firebase UID captured before async work.
-     * @param token Session epoch captured before async work.
-     * @return True when neither the signed in account nor session epoch changed.
-     */
-    private fun currentRecoverySession(uid: String, token: Long): Boolean = with(runtime) {
-        enrollment?.uid == uid && epoch == token
     }
 }

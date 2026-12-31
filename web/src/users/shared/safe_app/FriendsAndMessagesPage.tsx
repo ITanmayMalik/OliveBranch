@@ -1,4 +1,5 @@
 // All safe-app roles: shows friends and direct messages in the web safe app.
+import { BlockedPeopleDialog, ConnectionDialog, connectionOther, type ConnectionRequest } from "./Connections";
 import { FriendInviteControls } from "./FriendInviteControls";
 import { ChatAvatar, chatDay, ChatRow, InboxMenu, InboxPeople, MessageBubble, PersonAvatar } from "./InboxParts";
 import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { Button, Empty, Form, Modal } from "../../../components/SharedComponents";
 import { useSession } from "../../../session/SessionProvider";
+import { useKeptWhileLocked } from "../../../session/useKeptWhileLocked";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import * as messaging from "../../../services/MessagingService";
 import {
@@ -34,6 +36,7 @@ import {
 } from "../../../components/BlurredDocumentPreview";
 import { sharedMessage, type SharedMessage } from "./SharedMessageContent";
 import { StaffClockedOutPopup, StaffHandoverBar } from "./StaffHandover";
+import { SupportWaitNotice, unansweredSince } from "./SupportWait";
 import { useChatDeviceKey, useChatTimeline, useMembershipHistory } from "../useChatTimeline";
 import { useDecryptedFile } from "../useDecryptedFile";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
@@ -222,10 +225,15 @@ function Inbox({ example }: { example: boolean }) {
   const [rows, setRows] = useState<Message[]>([]);
 
   const [feedback, setFeedback] = useState("");
+  const [keyWarning, setKeyWarning] = useState("");
+  const [deviceWarning, setDeviceWarning] = useState(false);
   const [draft, setDraft] = useState("");
+  // The open chat and its unsent text come back after the app lock.
+  const [openChat, setOpenChat] = useKeptWhileLocked<{ id: string; text: string } | null>("open-chat", null);
+  const returning = useRef(openChat);
   const identity = touring ? exampleIdentity : accounts.identity;
   const roomScope = conversation ? JSON.stringify([
-    identity?.uid, conversation.id, conversation.participantIds,
+    identity?.uid, conversation.id, conversation.participantIds, conversation.keyGeneration, conversation.roomKeyGeneration,
   ]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;
@@ -234,6 +242,10 @@ function Inbox({ example }: { example: boolean }) {
   const messageEnd = useRef<HTMLDivElement>(null);
   const deviceKeyAvailable = useChatDeviceKey(conversation?.id, identity?.uid);
   const [infoFor, setInfoFor] = useState<string>();
+  const [ending, setEnding] = useState<ConnectionRequest | null>(null);
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [requestingStaff, setRequestingStaff] = useState(false);
+  const [staffRequestError, setStaffRequestError] = useState("");
   const timeline = useChatTimeline(conversation?.id, identity?.uid, rows);
   const [managingTicket, setManagingTicket] = useState<string>();
   const [removingTicketFriend, setRemovingTicketFriend] = useState(false);
@@ -258,6 +270,12 @@ function Inbox({ example }: { example: boolean }) {
     setConversation(ticket);
     session.setRequestedConversation(null);
   }, [conversations, identity?.uid, session.requestedConversation, session.setRequestedConversation]);
+  useEffect(() => {
+    if (returning.current && identity) session.setRequestedConversation({ id: returning.current.id, uid: identity.uid });
+  }, []);
+  useEffect(() => {
+    if (!returning.current) setOpenChat(conversation && { id: conversation.id, text: draft });
+  }, [conversation?.id, draft]);
   useEffect(() => {
     messageEnd.current?.scrollIntoView({ block: "end" });
   }, [timeline, conversation?.id]);
@@ -309,15 +327,26 @@ function Inbox({ example }: { example: boolean }) {
   // Close every Firebase listener when the messaging page leaves.
   useEffect(() => {
     setRows([]);
-    setDraft("");
+    const back = returning.current?.id === conversation?.id ? returning.current : null;
+    if (back) returning.current = null;
+    setDraft(back?.text ?? "");
     setRoom(null);
     media.close();
     setViewerEntry(null);
+    setKeyWarning("");
+    setDeviceWarning(false);
     if (touring || !conversation || !identity || conversation.participantIds.length < 2) return;
     let active = true;
     let stop: (() => void) | undefined;
+    let stopWarning: (() => void) | undefined;
+    void messaging.subscribeDeviceWarning(conversation, (found) => { if (active) setDeviceWarning(found); })
+      .then((cleanup) => {
+        if (active) stopWarning = cleanup;
+        else cleanup();
+      })
+      .catch(() => undefined);
     void messaging
-      .roomKey(conversation.id, identity, conversation)
+      .roomKey(conversation.id, identity, conversation, (text) => { if (active) setKeyWarning(text); })
       .then((key) => {
         if (!active) return undefined;
         setRoom({ scope: roomScope, key });
@@ -348,6 +377,7 @@ function Inbox({ example }: { example: boolean }) {
     return () => {
       active = false;
       stop?.();
+      stopWarning?.();
     };
   }, [roomScope, deviceKeyAvailable]);
   if (!cloudMode && !touring)
@@ -397,7 +427,32 @@ function Inbox({ example }: { example: boolean }) {
     else if (shared.kind === "safety-plan") session.setPage("SafetyPlan");
     else if (shared.kind === "location") session.setPage("Location");
   };
+  const other = conversation && cloudMode ? connectionOther(conversation, identity) : null;
+  const askToEnd = (block: boolean) => {
+    if (!other) return;
+    setInfoFor(undefined);
+    setEnding({ person: other, block });
+  };
+  const canRequestStaff = conversation?.type === "DIRECT" && !conversation.closedAt &&
+    conversation.participantIds.length >= 2 && (identity.role === "USER" || identity.role === "SAFE_CONTACT");
+  // Only the new ticket opens. The private chat stays as it is.
+  const requestStaff = async (conversationId: string) => {
+    setRequestingStaff(true);
+    setStaffRequestError("");
+    try {
+      const id = await messaging.requestStaffForChat(conversationId);
+      setInfoFor(undefined);
+      session.setRequestedConversation({ id, uid: identity.uid });
+    } catch (error) {
+      setStaffRequestError((error as { code?: string })?.code === "functions/failed-precondition"
+        ? "No staff member is free right now. Nothing was sent. You can try again later."
+        : "Could not request staff. Check your connection and try again.");
+    } finally {
+      setRequestingStaff(false);
+    }
+  };
   const formerStaff = messaging.formerStaffUids(timeline);
+  const nameOf = (uid: string, stored: string) => messaging.knownName(uid, stored, identity!, social.friends);
   const sharedItems = timeline.flatMap((item) => {
     const shared = item.kind === "message" && !item.message.deleted ? sharedMessage(item.message.body) : null;
     return shared && shared.kind !== "voice" ? [{ key: itemKey(item), shared }] : [];
@@ -420,6 +475,8 @@ function Inbox({ example }: { example: boolean }) {
     { label: `Archived chats (${archivedConversations.length})`, onSelect: () => setView("archived") },
     ...(chatTab === "dms"
       ? [{ label: `Sent requests (${social.outgoing.length})`, onSelect: () => setView("sent") }] : []),
+    ...(chatTab === "dms" && cloudMode && (identity.role === "USER" || identity.role === "SAFE_CONTACT")
+      ? [{ label: "Blocked people", onSelect: () => setShowBlocked(true) }] : []),
   ];
   return (
     <div inert={example} className={`messages-layout ${example || conversation ? "chat-open" : ""}`}>
@@ -536,8 +593,10 @@ function Inbox({ example }: { example: boolean }) {
           <>
             <ChatHeading avatar={<ChatAvatar conversation={conversation} identity={identity} />}
               name={messaging.conversationName(conversation, identity)}
-              subtitle={conversation.type === "SUPPORT" ? "Support conversation" : "Direct message"}
-              onBack={() => setConversation(null)} onInfo={() => setInfoFor(conversation.id)}>
+              subtitle={conversation.type === "SUPPORT" ? "Support conversation"
+                : conversation.participantIds.length > 2 ? "Group chat" : "Direct message"}
+              onBack={() => setConversation(null)}
+              onInfo={() => { setStaffRequestError(""); setInfoFor(conversation.id); }}>
               {ownsOpenTicket && (
                 <Button type="button" variant="outline"
                   onClick={() => setManagingTicket(isManagingTicket ? undefined : conversation.id)}>
@@ -576,7 +635,10 @@ function Inbox({ example }: { example: boolean }) {
                   <Fragment key={`membership-${item.event.id}`}>
                     {dayLabel}
                     <p className="chat-membership-event">
-                      {messaging.membershipEventText(conversation, item.event, identity.role)}
+                      {messaging.membershipEventText(conversation, {
+                        ...item.event, actorName: nameOf(item.event.actorUid, item.event.actorName),
+                        participantName: nameOf(item.event.participantUid, item.event.participantName),
+                      }, identity.role)}
                     </p>
                   </Fragment>
                 );
@@ -592,9 +654,17 @@ function Inbox({ example }: { example: boolean }) {
                   <Fragment key={message.id}>
                     {dayLabel}
                     <MessageBubble own={own} follows={sameSender} ends={ends} time={message.clientSentAt}
-                      sender={messaging.chatSenderName(conversation, message, identity.role, formerStaff)}
+                      sender={messaging.chatSenderName(conversation, {
+                        senderUid: message.senderUid, senderUsername: nameOf(message.senderUid, message.senderUsername),
+                      }, identity.role, formerStaff)}
                       onUnsend={own && !message.deleted
-                        ? () => void action(() => messaging.unsendMessage(conversation.id, message, identity))
+                        ? () => void action(async () => {
+                          await messaging.unsendMessage(conversation.id, message, identity);
+                          // A note or incident is not shared by the message itself, so unsending cannot take it back.
+                          setFeedback(shared?.kind === "note" || shared?.kind === "incident"
+                            ? "Message unsent. People who received this note or report may still be able to open it."
+                            : "");
+                        })
                         : undefined}>
                       {shared?.kind === "voice" ? (
                         <VoiceMessageBubble key={identity.uid + shared.id} mediaId={shared.id} identity={identity} />
@@ -647,6 +717,10 @@ function Inbox({ example }: { example: boolean }) {
               <div ref={messageEnd} />
             </ChatLog>
             <StaffHandoverBar conversation={conversation} identity={identity} />
+            {/* Before the chat is open its messages are unknown, and a wait could be shown that is not there. */}
+            {ownsOpenTicket && (roomKey || conversation.participantIds.length < 2) && (
+              <SupportWaitNotice key={conversation.id} since={unansweredSince(conversation, rows)} />
+            )}
             {!conversation.closedAt && (
               <ChatComposer draft={draft} onChange={setDraft}
                 disabled={session.busy || !draft.trim() || !roomKey || conversation.participantIds.length < 2}
@@ -657,6 +731,7 @@ function Inbox({ example }: { example: boolean }) {
                       identity,
                       draft,
                       roomKey!,
+                      conversation,
                     );
                     setDraft("");
                   });
@@ -679,6 +754,9 @@ function Inbox({ example }: { example: boolean }) {
           </Empty>
         )}
       </section>
+      {[keyWarning, deviceWarning && messaging.CHAT_NEW_DEVICE_WARNING].filter(Boolean).map((text) => (
+        <p key={String(text)} className="form-error message-feedback" role="alert">{text}</p>
+      ))}
       {feedback && (
         <p className="form-error message-feedback" role="status">
           {feedback}
@@ -697,7 +775,7 @@ function Inbox({ example }: { example: boolean }) {
               <ul className="chat-info-list">
                 {conversation.participantIds.map((uid) => {
                   const name = messaging.chatSenderName(conversation, {
-                    senderUid: uid, senderUsername: conversation.participantUsernames[uid] || "Chat member",
+                    senderUid: uid, senderUsername: nameOf(uid, conversation.participantUsernames[uid] || "Chat member"),
                   }, identity.role, formerStaff);
                   return (
                     <li key={uid}>
@@ -708,6 +786,17 @@ function Inbox({ example }: { example: boolean }) {
                 })}
               </ul>
             </section>
+            {canRequestStaff && (
+              <section>
+                <h3>Staff support</h3>
+                <p>Opens a separate support chat for you and staff. Others in this chat are not added, and staff cannot see the messages here.</p>
+                <Button type="button" variant="outline" disabled={requestingStaff}
+                  onClick={() => void requestStaff(conversation.id)}>
+                  <HeartHandshake size={18} aria-hidden="true" /> {requestingStaff ? "Requesting staff…" : "Request staff"}
+                </Button>
+                {staffRequestError && <p role="alert" className="form-error">{staffRequestError}</p>}
+              </section>
+            )}
             <section>
               <h3>Shared items</h3>
               {sharedItems.length ? (
@@ -724,9 +813,19 @@ function Inbox({ example }: { example: boolean }) {
                 </ul>
               ) : <p>Nothing shared yet.</p>}
             </section>
+            {other && (
+              <section className="modal-actions">
+                {!conversation.closedAt && (
+                  <Button variant="outline" onClick={() => askToEnd(false)}>Remove {other.name}</Button>
+                )}
+                <Button variant="outline" onClick={() => askToEnd(true)}>Block {other.name}</Button>
+              </section>
+            )}
           </div>
         </Modal>
       )}
+      {ending && <ConnectionDialog request={ending} role={identity.role} onClose={() => setEnding(null)} />}
+      {showBlocked && <BlockedPeopleDialog onClose={() => setShowBlocked(false)} />}
       {!wt.stepId && <StaffClockedOutPopup conversations={conversations} identity={identity} />}
       {media.file && (
         <SafeMediaViewer

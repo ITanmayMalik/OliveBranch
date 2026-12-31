@@ -11,7 +11,6 @@
     <string name="ft_recovery_needed">Primero configura la recuperación de la cuenta y vuelve a subir el archivo.</string>
     <string name="ft_review_retake">El escaneo no pasó la revisión de calidad. Vuelve a hacerlo.</string>
     <string name="ft_picker_failed">Ninguna app pudo abrir el selector de archivos. Activa una app Archivos e inténtalo de nuevo.</string>
-    <string name="ft_emergency_failed">No se creó el PDF de emergencia. Inténtalo de nuevo.</string>
     <string name="ft_camera_start_failed">La cámara no se inició. Cierra otras apps de cámara y vuelve a abrirla.</string>
     <string name="ft_camera_photo_failed">No se tomó la foto. Inténtalo de nuevo o vuelve a abrir la cámara.</string>
     <string name="ft_camera_mic">Permite el micrófono en los ajustes del teléfono para grabar video con sonido.</string>

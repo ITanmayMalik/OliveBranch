@@ -1,6 +1,7 @@
 // The map page: search, live location sharing, support places and guidance over one map.
 package com.olive.app.ui.users.user.location
 
+import androidx.compose.ui.platform.LocalResources
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -102,6 +103,7 @@ internal fun LocationMapScreen(session: SessionViewModel) {
 @Composable
 internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMapController) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val profile = session.profile ?: return
     val uid = session.coverAccountId ?: return
     val wt = LocalWalkthroughDirective.current
@@ -154,10 +156,12 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         AccountIdentity(uid, profile.username), profile, session.messages.friends,
         session.localMode, youLabel, savedLocationLabel,
     )
+    val alwaysViewer = remember { Any() }
     LaunchedEffect(controller, uid, profile, session.messages.friends, youLabel, savedLocationLabel, session.localMode, touring) {
         controller.open(configuration) { requestMapAccess() }
+        controller.always.open(alwaysViewer, configuration)
     }
-    DisposableEffect(controller) { onDispose(controller::closeMap) }
+    DisposableEffect(controller) { onDispose { controller.closeMap(); controller.always.close(alwaysViewer) } }
 
     val state = controller.state
     val sheetState = rememberMapSheetState()
@@ -411,6 +415,9 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     }
     val navigationTarget = destination ?: liveUsers.firstOrNull { it.uid == state.navigationTargetUid }
     val contactNames = profile.contacts.associate { it.linkedUid to it.name }
+    var alwaysAsk by remember(uid) { mutableStateOf<Friend?>(null) }
+    fun nameOf(contactUid: String) = contactNames[contactUid]?.takeIf(String::isNotBlank)
+        ?: session.messages.friends.firstOrNull { it.uid == contactUid }?.username ?: resources.getString(R.string.location_always_someone)
     val sharing = if (!isUser) null else FullScreenSharing(
         names = session.messages.friends.filter { it.uid in state.selected }
             .map { friend -> contactNames[friend.uid]?.takeIf(String::isNotBlank) ?: friend.username },
@@ -418,6 +425,8 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
         onStop = controller::stopSharing,
         active = state.liveActive,
         onShare = ::openSharing,
+        lastKnown = state.lastKnown,
+        always = alwaysLines(controller.always.shares, ::nameOf, controller.always::turnOff),
     )
     val guiding = state.navigating && fullScreenMap
 
@@ -522,7 +531,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                 topReserve = space.topReserve,
                 bottomClearance = space.bottomClearance,
                 peek = {
-                    if (sharing != null && (state.liveActive || content == MapSheetContent.Home)) LocationSharingBar(sharing)
+                    if (sharing != null && (sharing.visibleToOthers || content == MapSheetContent.Home)) LocationSharingBar(sharing)
                     MapProblems(state, foregroundDenied) {
                         permissionScope.launch {
                             if (requestMapAccess(retry = true)) controller.open(configuration) { true }
@@ -576,6 +585,13 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
                             onSelect = controller::selectContact,
                             onStart = { durationDialog = true },
                             onStop = controller::stopSharing,
+                            always = AlwaysToggles(
+                                shares = controller.always.shares.associateBy { it.contactUid },
+                                enabled = !touring && !session.localMode && !state.working && controller.always.working == null,
+                                error = controller.always.error,
+                                onTurnOn = { alwaysAsk = it },
+                                onTurnOff = { share -> controller.always.turnOff(listOf(share)) },
+                            ),
                         )
                     } else {
                         Text(
@@ -609,6 +625,17 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
             onSelected = { durationMillis ->
                 durationDialog = false; wtPopup = null
                 if (!touring) controller.startSharing(configuration, durationMillis, requestPermission, permissionRequired, startFailed)
+            },
+        )
+    }
+    alwaysAsk?.let { friend ->
+        AlwaysShareDialog(
+            name = nameOf(friend.uid),
+            onDismiss = { alwaysAsk = null },
+            onConfirm = {
+                alwaysAsk = null
+                controller.selectContact(friend.uid, false)
+                controller.always.turnOn(configuration, friend, requestPermission, permissionRequired, startFailed)
             },
         )
     }
@@ -649,6 +676,7 @@ private fun MapLocationPoint.asPlace() = DestinationSuggestion(
  * @param selected UIDs of the friends currently chosen to receive location.
  * @param enabled False to disable the checkboxes and selection.
  * @param onSelectionChange Runs when the selected contacts change.
+ * @param always Shows a switch next to each name for sharing without an end.
  */
 @Composable
 internal fun LocationShareFriendPicker(
@@ -658,6 +686,7 @@ internal fun LocationShareFriendPicker(
     selected: Set<String>,
     enabled: Boolean,
     onSelectionChange: (String, Boolean) -> Unit,
+    always: AlwaysToggles? = null,
 ) {
     if (friends.isEmpty()) {
         Text(stringResource(R.string.location_no_friends), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -684,6 +713,7 @@ internal fun LocationShareFriendPicker(
     }
     val listState = rememberLazyListState()
     LaunchedEffect(search) { listState.scrollToItem(0) }
+    if (always != null) Text(stringResource(R.string.location_always_hint), style = MaterialTheme.typography.bodySmall, color = Muted)
     val rowHeight = 56.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     LazyColumn(
         modifier = Modifier.fillMaxWidth().height(rowHeight * minOf(3, matches.size))
@@ -691,24 +721,30 @@ internal fun LocationShareFriendPicker(
         state = listState,
     ) {
         items(matches, key = { it.uid }) { friend ->
+            val share = always?.shares?.get(friend.uid)
             val checked = friend.uid in selected
+            // Someone who always gets the location needs no share for a time.
+            val selectable = enabled && share?.turnedOn != true
             val contactName = contactNames[friend.uid]?.takeIf(String::isNotBlank)
             Row(
                 Modifier.fillMaxWidth().height(rowHeight).clip(MaterialTheme.shapes.medium)
                     .testTag("location_friend_${friend.uid}")
-                    .toggleable(checked, enabled = enabled, role = Role.Checkbox) {
+                    .toggleable(checked, enabled = selectable, role = Role.Checkbox) {
                         onSelectionChange(friend.uid, it)
                     }.padding(end = OliveSpace.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+                    Checkbox(checked = checked, onCheckedChange = null, enabled = selectable)
                 }
                 OliveAvatar(contactName ?: friend.username, size = 32.dp)
                 Spacer(Modifier.width(OliveSpace.md))
                 Column(Modifier.weight(1f)) {
                     Text(contactName ?: friend.username, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (contactName != null) Text(
+                    if (share != null) Text(
+                        shortSharingText(share), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    ) else if (contactName != null) Text(
                         "@${friend.username}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -716,6 +752,7 @@ internal fun LocationShareFriendPicker(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (always != null) AlwaysSwitch(contactName ?: friend.username, friend, share, always)
             }
         }
     }

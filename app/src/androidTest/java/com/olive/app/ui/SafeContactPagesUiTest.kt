@@ -28,6 +28,7 @@ class SafeContactPagesUiTest {
         compose.waitUntil(15000) { var ready=false;instrumentation.runOnMainSync { ready=!session.busy };ready }
         instrumentation.runOnMainSync {
             session.runtime.enrollment=DeviceEnrollment("synthetic-contact","",AccountRole.SAFE_CONTACT)
+            session.runtime.pinAuthorizedUid="synthetic-contact"
             session.runtime.state.accountRole=AccountRole.SAFE_CONTACT
             session.runtime.state.coverUsername="contact_fixture"
             session.runtime.state.profile=UserProfile("contact_fixture","Synthetic Contact","","","2000-01-01","English","","Edmonton","",role=AccountRole.SAFE_CONTACT)

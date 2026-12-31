@@ -74,6 +74,7 @@ internal class MediaTransferController(
     private val accountKeysetProvider:suspend (String)->AccountKeysetEnvelope?={ null },
     private val accountKeysetUnlocker:suspend (String)->UnlockedAccountKeyset?={ null },
     private val preparationFailureResolver:(Context,Throwable,MediaKind)->String=::preparationFailureMessage,
+    private val organizationViewer:()->Boolean={ false },
 ):MediaTransferOperations {
     private val applicationContext=context.applicationContext
     private val accessRecovery = EncryptedMediaAccessRecovery(repository)
@@ -98,6 +99,13 @@ internal class MediaTransferController(
     private inline fun updateUiState(transform: (MediaTransferUiState) -> MediaTransferUiState) {
         uiStateSnapshot = uiStateFlow.updateAndGet(transform)
     }
+
+    /**
+     * Staff and administrators open another person's document through the server each time, because the server
+     * lists each opening for the plan owner. No copy or automatic preview is kept for them.
+     */
+    private fun opensThroughServer(document: SafetyDocument, viewerUid: String) =
+        organizationViewer() && document.ownerUid != viewerUid && !document.isChatOnlyMedia()
 
     var state: MediaTransferState
         get() = uiStateSnapshot.state
@@ -299,6 +307,7 @@ internal class MediaTransferController(
      */
     override suspend fun downloadFile(document:SafetyDocument,viewerUid:String):OpenedMedia {
         require(document.objectKey.isNotBlank()) { "Legacy media downloads use SafetyDocumentRepository" }
+        if (opensThroughServer(document, viewerUid)) sessionOpenedCache.remove(document.id)
         sessionOpenedCache[document.id]?.takeIf { it.file.isFile && it.file.length() > 0 }?.let { return it }
         state=MediaTransferState.Preparing("downloading")
         return try {
@@ -333,7 +342,7 @@ internal class MediaTransferController(
      * @return Temporary plaintext preview [File], or `null` when unavailable locally.
      */
     override suspend fun downloadPreviewFile(document: SafetyDocument, viewerUid: String): File? {
-        if (document.objectKey.isBlank()) return null
+        if (document.objectKey.isBlank() || opensThroughServer(document, viewerUid)) return null
         return runCatching {
             withContext(Dispatchers.IO) {
                 downloadGate.withDocumentLock(document.id) {
@@ -434,6 +443,7 @@ internal class MediaTransferController(
      */
     override suspend fun makeAvailableOffline(document:SafetyDocument,viewerUid:String) {
         require(document.objectKey.isNotBlank())
+        if (opensThroughServer(document, viewerUid)) return
         offlineCopies = offlineCopies + (document.id to OfflineMediaAvailability.SAVING)
         try {
             withContext(Dispatchers.IO) { downloadGate.withDocumentLock(document.id) {
@@ -486,6 +496,7 @@ internal class MediaTransferController(
         scope.launch {
             val values = withContext(Dispatchers.IO) {
                 if (serverConfirmed) offlineCache.reconcile(viewerUid, documents)
+                documents.filter { opensThroughServer(it, viewerUid) }.forEach { offlineCache.remove(viewerUid, it.id) }
                 documents.associate { it.id to offlineCache.availability(viewerUid, it) }
             }
             if (observedOwnerUid == null || observedOwnerUid == viewerUid) offlineCopies = values
@@ -745,6 +756,11 @@ internal class MediaTransferController(
      * @return Authenticated plaintext and its locally recovered private metadata.
      */
     private suspend fun downloadEncrypted(document:SafetyDocument,viewerUid:String):OpenedMedia {
+        if (opensThroughServer(document, viewerUid)) {
+            requireNetwork(MediaAccessError.NETWORK_REQUIRED)
+            val encrypted = downloadRemoteCiphertext(document)
+            return try { decryptCiphertext(encrypted, document, viewerUid) } finally { encrypted.delete() }
+        }
         offlineCache.verifiedCiphertext(viewerUid, document)?.let {
             return decryptCiphertext(it, document, viewerUid)
         }
@@ -790,6 +806,7 @@ internal class MediaTransferController(
     override suspend fun prefetchRecentCiphertext(documents: List<SafetyDocument>, viewerUid: String) {
         val candidates = documents
             .filter { it.objectKey.isNotBlank() && viewerUid in it.allowedUsers && !it.isChatOnlyMedia() }
+            .filterNot { opensThroughServer(it, viewerUid) }
             .take(3)
         if (candidates.isEmpty()) return
         withContext(Dispatchers.IO) {
@@ -895,7 +912,7 @@ internal class MediaTransferController(
             } }
             check(partial.renameTo(target))
             val openedMedia = OpenedMedia(resolvedDocument, target)
-            sessionOpenedCache[document.id] = openedMedia
+            if (!opensThroughServer(document, viewerUid)) sessionOpenedCache[document.id] = openedMedia
             if (recoveredViaAccountKeyset) {
                 scope.launch(Dispatchers.IO) {
                     runCatching {

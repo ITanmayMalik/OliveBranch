@@ -24,7 +24,6 @@ class NutritionSearchUiTest {
     fun autocompleteSearchPaginatesWithoutDuplicatingResultsAndAddsTheChosenFood() {
         val pages = mutableListOf<Int>()
         val source = object : FoodNutritionDataSource {
-            override suspend fun suggestions(query: String) = listOf("Oats autocomplete")
             override suspend fun lookupBarcode(barcode: String) = FoodSearchResult()
             override suspend fun search(query: String, page: Int): FoodSearchResult {
                 assertEquals("Oats autocomplete", query)
@@ -35,7 +34,8 @@ class NutritionSearchUiTest {
         }
         var selected: NutritionFood? = null
         compose.setContent { OliveTheme {
-            FoodSearchPage(true, PaddingValues(0.dp), { choice, _, _, _ -> selected = choice }, source)
+            FoodSearchPage(true, PaddingValues(0.dp), { choice, _, _, _ -> selected = choice }, source,
+                recentFoods = listOf(FoodLogEntry("recent", food.copy(id = "recent", name = "Oats autocomplete"), 1f, MealType.LUNCH)))
         } }
         compose.onNodeWithTag("fitness_food_search").performTextInput("oat")
         compose.runOnUiThread { compose.activity.dismissTestKeyboard() }
@@ -98,7 +98,6 @@ class NutritionSearchUiTest {
     fun barcodeEntryIgnoresNonDigitsAndOffersManualEntryWhenSearchFails() {
         var queried = ""
         val source = object : FoodNutritionDataSource {
-            override suspend fun suggestions(query: String) = emptyList<String>()
             override suspend fun search(query: String, page: Int) = FoodSearchResult()
             override suspend fun lookupBarcode(barcode: String): FoodSearchResult {
                 queried = barcode

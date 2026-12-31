@@ -10,8 +10,8 @@ import org.junit.Test
 class FakeCallRulesTest {
     private val zone = ZoneId.of("America/Edmonton")
 
-    private fun at(day: Int, hour: Int, minute: Int, month: Int = 12): Long =
-        ZonedDateTime.of(2026, month, day, hour, minute, 0, 0, zone).toInstant().toEpochMilli()
+    private fun at(day: Int, hour: Int, minute: Int, month: Int = 12, year: Int = 2026): Long =
+        ZonedDateTime.of(year, month, day, hour, minute, 0, 0, zone).toInstant().toEpochMilli()
 
     @Test
     fun ordinaryNumbersAreAcceptedAndCleaned() {
@@ -66,8 +66,9 @@ class FakeCallRulesTest {
         assertEquals(at(25, 18, 30), nextFakeCallTime(now, LocalTime.of(18, 30), zone))
         assertEquals(at(26, 9, 0), nextFakeCallTime(now, LocalTime.of(9, 0), zone))
         assertEquals(at(26, 12, 0), nextFakeCallTime(now, LocalTime.of(12, 0), zone))
-        // The clock moves back on 1 November 2026, so the next day is 25 hours away.
-        val before = at(31, 12, 0, month = 10)
+        // The clock moved back on 2 November 2025, so the next day is 25 hours away. A past date is used because
+        // time zone updates can change future rules, as Alberta's did for November 2026.
+        val before = at(1, 12, 0, month = 11, year = 2025)
         assertEquals(before + 25 * 3_600_000L, nextFakeCallTime(before, LocalTime.of(12, 0), zone))
     }
 

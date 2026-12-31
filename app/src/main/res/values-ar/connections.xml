@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Removing and blocking people. Shown only inside the open private app. -->
+<resources>
+    <string name="connection_menu">إزالة %1$s أو حظره</string>
+    <string name="connection_remove">إزالة</string>
+    <string name="connection_remove_named">إزالة %1$s</string>
+    <string name="connection_remove_title">هل تريد إزالة %1$s؟</string>
+    <string name="connection_block">حظر</string>
+    <string name="connection_block_named">حظر %1$s</string>
+    <string name="connection_block_title">هل تريد حظر %1$s؟</string>
+    <string name="connection_ends_intro">ينتهي ما يلي لكليكما:</string>
+    <string name="connection_ends_location">الموقع المباشر وآخر موقع معروف.</string>
+    <string name="connection_ends_chat">الدردشة الخاصة والمكالمات بينكما. تبقى الرسائل القديمة قابلة للقراءة لكليكما.</string>
+    <string name="connection_ends_plan">وصول كل منكما إلى خطط السلامة لدى الآخر.</string>
+    <string name="connection_ends_files">الملاحظات والصور والملفات التي شاركتماها. إذا احتجت إلى شيء شاركه هذا الشخص، فاحفظه أولاً.</string>
+    <string name="connection_ends_tickets">طلبات الدعم التي أضاف فيها أحدكما الآخر.</string>
+    <string name="connection_ends_checkin">تنبيهات مؤقت الاطمئنان بينكما.</string>
+    <string name="connection_ends_invite">يتوقف رمز الدعوة الحالي الخاص بك أيضاً. يمكنك إنشاء رمز جديد.</string>
+    <string name="connection_block_effect">لن يتمكن أيضاً من استخدام رموز دعوتك أو الانضمام إلى مجموعاتك حتى تلغي الحظر.</string>
+    <string name="connection_groups_stay">تبقى الدردشات الجماعية كما هي. سترى بعد ذلك المجموعات التي ما زلتما فيها معاً.</string>
+    <string name="connection_sos">يستمر SOS في العمل وفي تنبيه المسؤولين.</string>
+    <string name="connection_not_told">لا يخبر التطبيق هذا الشخص، لكنه قد يلاحظ ذلك.</string>
+    <string name="connection_safety">إذا كنت تعيش مع هذا الشخص أو تخافه، فقد يُلاحَظ التغيير المفاجئ، لذا اختر وقتاً آمناً لك.</string>
+    <string name="connection_working">جارٍ إنهاء كل ما تتشاركانه…</string>
+    <string name="connection_unfinished">لم يكتمل هذا، لذا قد تبقى بعض الأشياء مشتركة. تحقق من اتصال الإنترنت وحاول مرة أخرى.</string>
+    <string name="connection_try_again">حاول مرة أخرى</string>
+    <string name="connection_removed_done">تمت إزالة %1$s</string>
+    <string name="connection_blocked_done">تم حظر %1$s</string>
+    <string name="connection_done_nobody">توقف مؤقت الاطمئنان لأنه لم يبقَ أحد لتنبيهه. ابدأ مؤقتاً جديداً مع شخص آخر إذا كنت لا تزال تحتاجه.</string>
+    <string name="connection_done_fewer">ما زال مؤقت الاطمئنان يعمل، لكنه لن ينبّه هذا الشخص.</string>
+    <string name="connection_done_no_groups">انتهى كل شيء بينكما. لا توجد مجموعات مشتركة بينكما.</string>
+    <string name="connection_done_groups">ما زلتما معاً في هذه المجموعات:</string>
+    <string name="connection_done_leave">ما زال بإمكان هذا الشخص القراءة والكتابة هناك. لمغادرة مجموعة، افتحها، ثم افتح معلومات المحادثة واضغط على مغادرة المجموعة.</string>
+    <string name="connection_blocked_title">الأشخاص المحظورون</string>
+    <string name="connection_blocked_help">لا يمكن لمن حظرتهم التواصل معك أو مراسلتك أو الاتصال بك في دردشة خاصة. لا يخبرهم التطبيق بذلك.</string>
+    <string name="connection_blocked_loading">جارٍ التحميل…</string>
+    <string name="connection_blocked_load_failed">تعذّر تحميل الأشخاص المحظورين. تحقق من اتصال الإنترنت.</string>
+    <string name="connection_blocked_empty">لم تحظر أحداً.</string>
+    <string name="connection_unblock">إلغاء الحظر</string>
+    <string name="connection_unblock_named">إلغاء حظر %1$s</string>
+    <string name="connection_unblock_title">هل تريد إلغاء حظر %1$s؟</string>
+    <string name="connection_unblock_effect">لا يعيد هذا الاتصال بينكما ولا تتم مشاركة أي شيء من جديد. للتواصل، يحتاج أحدكما إلى رمز دعوة جديد من الآخر.</string>
+    <string name="connection_unblock_failed">لم يُلغَ الحظر. تحقق من اتصال الإنترنت وحاول مرة أخرى.</string>
+    <string name="connection_invite_blocked">لقد حظرت هذا الشخص. ألغِ الحظر في الإعدادات أولاً، ثم استخدم الرمز مرة أخرى.</string>
+    <string name="connection_checkin_nobody_title">لن يتم تنبيه أحد</string>
+    <string name="connection_checkin_nobody_body">توقف مؤقتك لأنه لم يعد ممكناً تنبيه الأشخاص الذين اخترتهم. ابدأ مؤقتاً جديداً إذا كنت لا تزال تحتاجه.</string>
+    <string name="connection_checkin_fewer_people">لم يعد ممكناً تنبيه أحد الأشخاص الذين اخترتهم. إذا انتهى الوقت، فسننبّه فقط: %1$s</string>
+</resources>

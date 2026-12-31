@@ -21,7 +21,7 @@
 
     <string name="walkthrough_topic_cover_title">Pestañas de Ajustes y entrada secreta</string>
     <string name="walkthrough_topic_cover_step_1">Elige Daily Digest, Olive Fitness, Zen, Park Out o Morning Puzzles en Ajustes para que el icono y nombre de la app pasen desapercibidos.</string>
-    <string name="walkthrough_topic_cover_step_2">En cualquier portada con búsqueda, escribe tu frase secreta en la búsqueda. En cualquier portada, puedes tocar dos veces la pequeña aceituna en su página de Cuenta o Ajustes. En Park Out y Morning Puzzles también puedes mantener pulsado 2 segundos el nombre de un nivel o juego abierto.</string>
+    <string name="walkthrough_topic_cover_step_2">En las coberturas con búsqueda, escriba su palabra de acceso; se comprueba y guarda solo en este teléfono. Elíjala de nuevo en un teléfono nuevo. Toque dos veces la aceituna, o el título dentro de un nivel de Park Out o un juego de Morning Puzzles, para abrir el PIN.</string>
     <string name="walkthrough_topic_cover_step_3">Supera tu PIN de 4–6 dígitos o el bloqueo del dispositivo Android para abrir Tu Espacio Seguro.</string>
 
     <string name="walkthrough_topic_exit_title">Atajos de Inicio y Salida rápida</string>
@@ -34,18 +34,18 @@
     <string name="walkthrough_topic_plan_step_3">Comparte tu plan con contactos aceptados o solicita una consulta con el personal de apoyo.</string>
 
     <string name="walkthrough_topic_notes_title">Notas y registros de incidentes</string>
-    <string name="walkthrough_topic_notes_step_1">Crea una Nota o un Incidente con fecha, hora, ubicación en el mapa y archivos cifrados adjuntos.</string>
+    <string name="walkthrough_topic_notes_step_1">Crea una Nota o un Incidente con fecha, hora, ubicación y archivos. Los archivos adjuntos se cifran antes de subirse. El texto que escribes aún no está cifrado de extremo a extremo.</string>
     <string name="walkthrough_topic_notes_step_2">Fija registros importantes arriba, filtra por Notas o Incidentes y busca por palabra clave.</string>
     <string name="walkthrough_topic_notes_step_3">Revisa el historial de ediciones, comparte una entrada con un contacto o restaura elementos de la papelera.</string>
 
     <string name="walkthrough_topic_docs_step_1">Sube PDF, fotos, videos o audios; cada archivo se cifra en tu dispositivo antes de subirse.</string>
     <string name="walkthrough_topic_docs_step_2">Usa la cámara integrada para capturar documentos sin guardarlos en la galería pública del teléfono.</string>
-    <string name="walkthrough_topic_docs_step_3">Ejecuta OCR en el dispositivo para extraer texto de imágenes y comparte archivos con contactos aceptados.</string>
+    <string name="walkthrough_topic_docs_step_3">El texto de los documentos se procesa en este teléfono y se guarda cifrado con el archivo. No permanece solo en este teléfono.</string>
 
     <string name="walkthrough_topic_chat_title">Amigos, mensajes, voz, medios y llamadas</string>
     <string name="walkthrough_topic_chat_step_1">Toca Agregar a alguien para ingresar un código o crear un código o enlace de invitación válido por 48 horas.</string>
-    <string name="walkthrough_topic_chat_step_2">Envía texto cifrado, mensajes de voz exclusivos del chat, adjuntos, notas, planes o ubicación en tiempo real.</string>
-    <string name="walkthrough_topic_chat_step_3">Inicia llamadas de voz cifradas, busca mensajes, anula envíos o abre Información del chat para ver miembros y archivos.</string>
+    <string name="walkthrough_topic_chat_step_2">Los mensajes están cifrados de extremo a extremo: solo pueden leerlos las personas del chat. Nuestros servidores sí ven con quién hablas y cuándo.</string>
+    <string name="walkthrough_topic_chat_step_3">Las llamadas están cifradas de extremo a extremo. Los servidores siguen viendo quién llama, cuándo y durante cuánto tiempo. La salida rápida sigue disponible.</string>
 
     <string name="walkthrough_topic_location_title">Ubicación en vivo y navegación</string>
     <string name="walkthrough_topic_location_step_1">Abre el mapa de Ubicación para ver tu posición actual y el directorio de lugares guardados.</string>
@@ -53,19 +53,19 @@
     <string name="walkthrough_topic_location_step_3">Elige un contacto o busca un destino para iniciar la navegación paso a paso.</string>
 
     <string name="walkthrough_topic_staff_title">Ayuda del personal y chats de soporte</string>
-    <string name="walkthrough_topic_staff_step_1">Pide ayuda en Inicio o Mensajes. Puedes cancelar mientras esperas.</string>
+    <string name="walkthrough_topic_staff_step_1">Solo los Usuarios abren solicitudes ordinarias desde Inicio. Los Usuarios y los Contactos de confianza pueden solicitar personal desde un chat. Puede cancelar mientras espera.</string>
     <string name="walkthrough_topic_staff_step_2">Espera mientras Olive Branch asigna a un miembro disponible (puedes cancelar la solicitud en cualquier momento).</string>
     <string name="walkthrough_topic_staff_step_3">Conversa con el personal asignado, comparte notas o planes y agrega a un amigo aceptado al ticket si lo necesitas.</string>
 
     <string name="walkthrough_topic_emergency_title">Alerta e informe PDF de emergencia</string>
-    <string name="walkthrough_topic_emergency_step_1">Usa Emergencia en Inicio o en el menú de apoyo para crear un informe cifrado y avisar a los administradores cuando tengas conexión.</string>
-    <string name="walkthrough_topic_emergency_step_2">Olive Branch reúne tu perfil, incidentes y coordenadas actuales en un PDF cifrado dentro de Documentos.</string>
-    <string name="walkthrough_topic_emergency_step_3">Con conexión, los administradores reciben una alerta de emergencia con tu informe y seguimiento en el mapa.</string>
+    <string name="walkthrough_topic_emergency_step_1">Use Emergencia o mantenga pulsada la aceituna de la cobertura durante 2 segundos para avisar a los administradores cuando haya conexión. Esto nunca contacta con los servicios de emergencia ni significa que llegue ayuda.</string>
+    <string name="walkthrough_topic_emergency_step_2">El PDF de emergencia cifrado incluye su perfil, las coordenadas disponibles y todos los incidentes guardados no eliminados, no solo los marcados como pruebas. El texto del informe está solo en inglés.</string>
+    <string name="walkthrough_topic_emergency_step_3">Con conexión, los administradores reciben una alerta de emergencia con tu informe. Ellos y el personal solo ven tu ubicación si este teléfono puede compartirla.</string>
 
     <string name="walkthrough_topic_hotlines_title">Líneas de ayuda y contactos de confianza</string>
     <string name="walkthrough_topic_hotlines_step_1">Abre Recursos de líneas de ayuda para filtrar líneas 24/7, refugios, asistencia legal y orientación por provincia y ciudad.</string>
     <string name="walkthrough_topic_hotlines_step_2">Toca el corazón para guardar servicios importantes, llama directamente o mira las ubicaciones en el mapa.</string>
-    <string name="walkthrough_topic_hotlines_step_3">En Contactos de confianza, anota detalles, marca dónde es seguro quedarse y vincula amigos del chat.</string>
+    <string name="walkthrough_topic_hotlines_step_3">Contactos y Contactos de confianza comparten una página. Guardar a alguien no lo conecta ni le avisa. Una invitación aceptada establece la conexión.</string>
 
     <string name="walkthrough_topic_activity_title">Actividad de la cuenta y registro</string>
     <string name="walkthrough_topic_activity_step_1">Abre Actividad de la cuenta para revisar cambios de ajustes, activaciones de frase secreta e intentos de PIN.</string>

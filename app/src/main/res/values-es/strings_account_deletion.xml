@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Admins: confirming an account deletion, and why the server refused one. -->
+<resources>
+    <string name="account_delete_note">Los mensajes y archivos que compartió en los chats se conservan para las otras personas. No se puede eliminar una cuenta con una emergencia abierta.</string>
+    <string name="account_delete_type">Escribe %1$s para confirmar</string>
+    <string name="account_delete_open_emergency">Esta cuenta tiene una emergencia abierta, por lo que la eliminación no terminó. Marca la emergencia como resuelta y vuelve a eliminar la cuenta.</string>
+    <string name="account_delete_last_admin">No se puede eliminar la última cuenta de administrador, y tu propia cuenta de administrador debe seguir activa.</string>
+    <string name="account_delete_admin_busy">Se está eliminando otra cuenta de administrador en este momento. Inténtalo de nuevo en dos minutos.</string>
+    <string name="account_delete_mismatch">El nombre de usuario que escribiste no coincide con esta cuenta.</string>
+    <string name="account_delete_incomplete">La cuenta no se eliminó por completo. Elimínala de nuevo para terminar.</string>
+    <string name="account_delete_gone">Esta cuenta ya no existe. Actualiza la lista.</string>
+    <string name="account_delete_protected">Esta cuenta protegida no se puede eliminar.</string>
+    <string name="account_delete_still_running">Es posible que la cuenta aún se esté eliminando. Actualiza la lista en unos minutos. Si la cuenta sigue ahí, elimínala de nuevo.</string>
+</resources>

@@ -1,7 +1,6 @@
 // Shows the user’s main safe app actions.
 package com.olive.app.ui.users.user.dashboard
 
-import com.olive.app.ui.shared.failureText
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OliveOutlinedButton as OutlinedButton
 import androidx.compose.animation.*
@@ -18,14 +17,16 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.olive.app.R
-import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.location.DeviceLocation
+import com.olive.app.ui.session.EmergencyStatus
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.camera.CameraScreen
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
+import com.olive.app.ui.users.shared.messaging.StaffWaitNotice
 import com.olive.app.ui.users.shared.messaging.newestStaffTicket
+import com.olive.app.ui.users.shared.messaging.unansweredSince
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.safetyplan.*
 import com.olive.app.ui.users.shared.walkthrough.SafeWalkthroughScreen
@@ -85,7 +86,8 @@ internal fun SafeArea(
         saved.SaveableStateProvider("$uid:${session.coverReset}:$targetPage") {
         com.olive.app.ui.shared.StartAtTop {
         when (targetPage) {
-            SafePage.Home, SafePage.Safety, SafePage.Vault, SafePage.More -> SafeHomeScreen(session, profile)
+            SafePage.Home, SafePage.Safety, SafePage.Vault, SafePage.More ->
+                StaffLocationQuestion(session) { SafeHomeScreen(session, profile) }
             SafePage.Profile -> SafeProfileScreen(session, profile)
             SafePage.Notes -> PrivateNotes(session)
             SafePage.Messages -> MessagesScreen(session, exit)
@@ -180,6 +182,11 @@ private fun StaffHelpScreen(session: SessionViewModel) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = OliveSpace.control).testTag("cancel_staff_help"),
             ) { Text(stringResource(R.string.support_cancel_staff_request)) }
         }
+        // With staff assigned, the chat itself knows whether they answered.
+        val openedAt = remember { System.currentTimeMillis() }
+        if (newest?.staffUid.isNullOrBlank() && controller.staffUid.isBlank()) {
+            StaffWaitNotice(session, newest?.let { unansweredSince(it, emptyList()) }?.takeIf { it > 0L } ?: openedAt)
+        }
         // Plain hint lines, so nothing here looks tappable.
         OliveHint(
             listOf(
@@ -189,35 +196,38 @@ private fun StaffHelpScreen(session: SessionViewModel) {
     }
 }
 
-internal data class EmergencyResult(val saved: Boolean, val message: String)
-
+/**
+ * Sends an emergency alert from the private area and opens its status.
+ *
+ * @param content Receives the send action, whether an attempt is running, the status to show in a sheet or null,
+ * and the actions that open and close that sheet.
+ */
 @Composable
 internal fun EmergencyActions(
     session: SessionViewModel,
-    content: @Composable (report: () -> Unit, busy: Boolean, result: EmergencyResult?, dismiss: () -> Unit) -> Unit,
+    content: @Composable (
+        report: () -> Unit, busy: Boolean, sheet: EmergencyStatus?, open: () -> Unit, dismiss: () -> Unit,
+    ) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val requestLocation = LocalEmergencyLocationPermissionRequest.current
-    var result by remember(session.coverAccountId, session.coverReset, session.screen) { mutableStateOf<EmergencyResult?>(null) }
+    var sheetOpen by remember(session.coverAccountId, session.coverReset, session.screen) { mutableStateOf(false) }
     var busy by remember(session.coverAccountId, session.coverReset, session.screen) { mutableStateOf(false) }
 
-    fun createEmergencyReport() {
+    fun sendAlert() {
         if (busy || session.screen != SessionScreen.Safe) return
         val profile = session.profile ?: return
         val ownerUid = session.coverAccountId ?: return
         fun stillOpen() = scope.isActive && session.screen == SessionScreen.Safe && session.coverAccountId == ownerUid
         fun startLocation() {
             if (!session.localMode) runCatching {
-                com.olive.app.location.AdminLocationService.start(context, ownerUid, profile.fullName)
+                com.olive.app.location.AdminLocationService.start(context, ownerUid, profile.fullName, emergency = true)
             }
         }
         busy = true
         startLocation()
-        session.documents.createEmergencyReport(
-            identity = AccountIdentity(ownerUid, session.coverUsername),
-            profile = profile,
-            entries = session.privateEntries,
+        session.emergencies.send(
             // The controller sends the alert before asking for this optional location.
             location = {
                 try {
@@ -231,18 +241,13 @@ internal fun EmergencyActions(
                     null
                 }
             },
-        ) { outcome ->
+        ) {
             busy = false
-            if (stillOpen()) {
-                val message = outcome.fold({ context.getString(R.string.emergency_report_saved) }) { error ->
-                    if (error is com.olive.app.data.media.MediaDeviceVerificationException)
-                        context.getString(R.string.emergency_report_device_verification_failed)
-                    else context.failureText(R.string.ft_emergency_failed, error)
-                }
-                result = EmergencyResult(outcome.isSuccess, message)
-            }
+            if (stillOpen()) sheetOpen = true
         }
     }
 
-    content(::createEmergencyReport, busy, result) { result = null }
+    // With nothing saved to show, the person still learns that no alert went out.
+    val sheet = if (sheetOpen) session.emergencies.status ?: EmergencyStatus(null) else null
+    content(::sendAlert, busy, sheet, { sheetOpen = true }) { sheetOpen = false }
 }

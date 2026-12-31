@@ -17,7 +17,7 @@
     <string name="app_permissions_location">Ubicación aproximada y precisa</string>
     <string name="app_permissions_location_why">Para encontrar ayuda cercana y localizarte en una emergencia.</string>
     <string name="app_permissions_background_location">Ubicación en segundo plano</string>
-    <string name="app_permissions_background_location_why">Para actualizar tu ubicación de emergencia con la pantalla bloqueada.</string>
+    <string name="app_permissions_background_location_why">Para actualizar la ubicación que decidiste compartir, y una alerta de emergencia, con la aplicación cerrada.</string>
     <string name="app_permissions_notifications">Notificaciones</string>
     <string name="app_permissions_notifications_why">Para avisarte cuando alguien responde o te necesita.</string>
     <string name="app_permissions_incoming_calls">Avisos de llamadas a pantalla completa</string>
@@ -59,5 +59,5 @@
     <string name="app_permissions_files">Archivos y fotos</string>
     <string name="app_permissions_files_why">El selector de Android permite a Olive acceder solo a los archivos que eliges, sin dar acceso a toda tu biblioteca.</string>
     <string name="cover_emergency_help_title">Ayuda rápida</string>
-    <string name="cover_emergency_help">En Cuenta o Ajustes de la cobertura, mantén pulsado el icono Olive durante 2 segundos para enviar una alerta e informe a los administradores. Una vibración confirma la pulsación. Dos toques abren la entrada privada.</string>
+    <string name="cover_emergency_help">En Cuenta o Ajustes de la cobertura, mantén pulsado el icono Olive durante 2 segundos para enviar una alerta e informe a los administradores. Una vibración significa que se guardó en este teléfono. «Listo» significa que se envió, no que alguien la haya visto. Esto no llama a los servicios de emergencia. Dos toques abren la entrada privada.</string>
 </resources>

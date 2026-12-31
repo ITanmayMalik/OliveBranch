@@ -49,6 +49,8 @@ import com.olive.app.R
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.messaging.isDurableChatAttachment
+import com.olive.app.ui.users.shared.messaging.LocationRequestDialog
+import com.olive.app.ui.users.shared.messaging.requestableFriend
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.user.dashboard.LocalLocationPermissionRequest
 import com.olive.app.ui.users.user.documents.BlurredDocumentPreviewSurface
@@ -85,6 +87,9 @@ internal fun AttachmentPicker(
     val documentState = session.documents.state
     val requestLocationPermission = LocalLocationPermissionRequest.current
     var locationDuration by remember { mutableStateOf(false) }
+    val askable = requestableFriend(session)
+    var askingLocation by remember { mutableStateOf(false) }
+    if (askingLocation && askable != null) LocationRequestDialog(session, askable) { askingLocation = false; onDismiss() }
     val titleFocus = remember { FocusRequester() }
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -178,6 +183,12 @@ internal fun AttachmentPicker(
                             R.string.start_sharing_location, Icons.Outlined.LocationOn, OliveTileColor.Teal,
                             "attachment_category_location",
                         ) { locationDuration = true },
+                    )
+                    if (askable != null) add(
+                        AttachmentChoice(
+                            R.string.location_request_choice, Icons.Outlined.LocationOn, OliveTileColor.Teal,
+                            "attachment_ask_location",
+                        ) { askingLocation = true },
                     )
                 }
                 // Enlarged text gets the full width for each choice.

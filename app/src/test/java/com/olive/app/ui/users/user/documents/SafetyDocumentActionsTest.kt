@@ -7,6 +7,7 @@ import com.olive.app.data.media.*
 import com.olive.app.data.safety.*
 import com.olive.app.support.SessionRuntimeFixture
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.intrinsics.startCoroutineUninterceptedOrReturn
 import org.junit.Assert.*
@@ -268,112 +269,45 @@ class SafetyDocumentActionsTest {
             t.controller.openShared("other-viewer", "missing-doc") { _, _ -> fail() }
             assertEquals("Access denied", t.controller.state.attachmentErrors["missing-doc"])
 
-            // Emergency report flows with mocked FirebaseAuth, FirebaseAppCheck, and FirebaseFunctions
+            // An emergency report is only added for the signed-in owner, and every outcome is returned.
             doReturn(t.f.application).`when`(t.f.application).applicationContext
-            val wrappedContext = t.f.application
-            val functions = mock(com.google.firebase.functions.FirebaseFunctions::class.java)
-            val callable = mock(com.google.firebase.functions.HttpsCallableReference::class.java)
-            val callableResult = com.google.firebase.functions.HttpsCallableResult::class.java
-                .getConstructor(Any::class.java).newInstance(emptyMap<String, Any>())
-            `when`(functions.getHttpsCallable("emergencyStart")).thenReturn(callable)
-            `when`(callable.call(any())).thenReturn(com.google.android.gms.tasks.Tasks.forResult(callableResult))
-
-            val auth = mock(com.google.firebase.auth.FirebaseAuth::class.java)
-            val user = mock(com.google.firebase.auth.FirebaseUser::class.java)
-            `when`(user.uid).thenReturn("owner")
-            `when`(user.getIdToken(false)).thenReturn(
-                com.google.android.gms.tasks.Tasks.forResult(mock(com.google.firebase.auth.GetTokenResult::class.java)),
-            )
-            `when`(auth.currentUser).thenReturn(user)
-
-            val appCheck = mock(com.google.firebase.appcheck.FirebaseAppCheck::class.java)
-            `when`(appCheck.getAppCheckToken(false))
-                .thenReturn(com.google.android.gms.tasks.Tasks.forException(IllegalStateException("AppCheck blocked")))
-                .thenReturn(com.google.android.gms.tasks.Tasks.forResult(mock(com.google.firebase.appcheck.AppCheckToken::class.java)))
-
             val emergencyMedia = mock(MediaTransferOperations::class.java)
             val emergencyRepo = mock(SafetyDocumentDataSource::class.java)
             `when`(emergencyRepo.listFor("owner")).thenReturn(DocumentListSnapshot(emptyList(), DocumentListSource.SERVER, 1L))
-            val emergencyController = SafetyDocumentsController(
-                context = wrappedContext,
-                scope = t.f.scope,
-                repository = emergencyRepo,
-                media = emergencyMedia,
-                emergencyFunctions = { functions },
+            fun controller(media: MediaTransferOperations?) = SafetyDocumentsController(
+                context = t.f.application, scope = t.f.scope, repository = emergencyRepo, media = media,
+                signedInUid = { "owner" },
                 renderEmergencyReport = { ctx, _, _, _, _ ->
                     File.createTempFile("emergency-", ".pdf", ctx.cacheDir).apply { writeText("pdf") }
                 },
             )
             val profile = com.olive.app.data.account.UserProfile("fixture_owner", "Owner", "", "", "2000-01-01", "English", "", "", "")
-
-            // Blank uid fails immediately
-            var blankResult: Result<Unit>? = null
-            emergencyController.createEmergencyReport(
-                AccountIdentity("", ""), profile, emptyList(), { null }, onFinished = { blankResult = it },
-            )
-            assertTrue(blankResult!!.isFailure)
-
-            mockStatic(com.google.firebase.auth.FirebaseAuth::class.java).use { authSdk ->
-                authSdk.`when`<com.google.firebase.auth.FirebaseAuth> { com.google.firebase.auth.FirebaseAuth.getInstance() }.thenReturn(auth)
-                mockStatic(com.google.firebase.appcheck.FirebaseAppCheck::class.java).use { checkSdk ->
-                    checkSdk.`when`<com.google.firebase.appcheck.FirebaseAppCheck> { com.google.firebase.appcheck.FirebaseAppCheck.getInstance() }.thenReturn(appCheck)
-                    // 1. AppCheck failure path
-                    var appCheckResult: Result<Unit>? = null
-                    emergencyController.createEmergencyReport(
-                        AccountIdentity("owner", "fixture_owner"), profile, emptyList(), { null },
-                        onFinished = { appCheckResult = it },
+            fun report(target: SafetyDocumentsController, uid: String = "owner", wanted: Boolean = true) =
+                t.f.scope.async {
+                    target.createEmergencyReport(
+                        "alert", AccountIdentity(uid, "fixture_owner"), profile, emptyList(), emptyList(), { null }, { wanted },
                     )
-                    t.f.await { appCheckResult != null }
-                    assertTrue(appCheckResult?.exceptionOrNull() is MediaDeviceVerificationException)
-
-                    // 2. Success path -> onQueued
-                    var alertSent = false
-                    var queuedResult: Result<Unit>? = null
-                    emergencyController.createEmergencyReport(
-                        AccountIdentity("owner", "fixture_owner"), profile, emptyList(), { null },
-                        onAlertSent = { alertSent = true },
-                        onFinished = { queuedResult = it },
-                    )
-                    t.f.await { alertSent && mockingDetails(emergencyMedia).invocations.any { it.method.name == "queueFile" } }
-                    val qSuccess = mockingDetails(emergencyMedia).invocations.last { it.method.name == "queueFile" }
-                    @Suppress("UNCHECKED_CAST")
-                    (qSuccess.arguments[8] as (String) -> Unit)("queued-id")
-                    t.f.await { queuedResult != null }
-                    assertEquals(true, queuedResult?.isSuccess)
-
-                    // 3. Transfer onFailure path
-                    var failedResult: Result<Unit>? = null
-                    emergencyController.createEmergencyReport(
-                        AccountIdentity("owner", "fixture_owner"), profile, emptyList(), { null },
-                        onFinished = { failedResult = it },
-                    )
-                    t.f.await { mockingDetails(emergencyMedia).invocations.count { it.method.name == "queueFile" } >= 2 }
-                    val qFailure = mockingDetails(emergencyMedia).invocations.last { it.method.name == "queueFile" }
-                    @Suppress("UNCHECKED_CAST")
-                    (qFailure.arguments[9] as (String) -> Unit)("Upload queue failure")
-                    t.f.await { failedResult != null }
-                    assertEquals(true, failedResult?.isFailure)
-
-                    // 4. Null media path
-                    var noMediaResult: Result<Unit>? = null
-                    val noMediaController = SafetyDocumentsController(
-                        context = wrappedContext,
-                        scope = t.f.scope,
-                        repository = emergencyRepo,
-                        media = null,
-                        emergencyFunctions = { functions },
-                        renderEmergencyReport = { ctx, _, _, _, _ ->
-                            File.createTempFile("emergency-", ".pdf", ctx.cacheDir).apply { writeText("pdf") }
-                        },
-                    )
-                    noMediaController.createEmergencyReport(
-                        AccountIdentity("owner", "fixture_owner"), profile, emptyList(), { null },
-                        onFinished = { noMediaResult = it },
-                    )
-                    t.f.await { noMediaResult != null }
-                    assertEquals(true, noMediaResult?.isFailure)
                 }
-            }
+            fun queued() = mockingDetails(emergencyMedia).invocations.filter { it.method.name == "queueFile" }
+
+            val target = controller(emergencyMedia)
+            assertTrue(report(target, uid = "").await().isFailure)
+            assertTrue(report(target, uid = "someone-else").await().isFailure)
+            assertTrue(report(target, wanted = false).await().isFailure)
+            assertTrue(report(controller(null)).await().isFailure)
+            assertTrue(queued().isEmpty())
+
+            val success = report(target)
+            t.f.await { queued().size == 1 }
+            @Suppress("UNCHECKED_CAST")
+            (queued().last().arguments[8] as (String) -> Unit)("queued-id")
+            assertTrue(success.await().isSuccess)
+
+            val failure = report(target)
+            t.f.await { queued().size == 2 }
+            @Suppress("UNCHECKED_CAST")
+            (queued().last().arguments[9] as (String) -> Unit)("Upload queue failure")
+            assertTrue(failure.await().isFailure)
         }
     }
 

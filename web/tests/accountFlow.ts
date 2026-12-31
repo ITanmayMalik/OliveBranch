@@ -26,8 +26,7 @@ export async function toPin(page: Page) {
   }
   await next("Location");
   await page.getByLabel("City", { exact: true }).fill("Edmonton");
-  await next("Safe entry");
-  await page.getByLabel("Trigger word or phrase", { exact: true }).fill("moon garden");
+  await next("People you trust");
   await next("Invite code");
   await next("Safety plan questionnaire");
   await next("Protect your safe area");

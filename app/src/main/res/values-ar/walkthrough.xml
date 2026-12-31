@@ -24,7 +24,7 @@
 
     <string name="walkthrough_topic_cover_title">تبويبات الإعدادات والدخول السري</string>
     <string name="walkthrough_topic_cover_step_1">اختر Daily Digest أو Olive Fitness أو Zen أو Park Out أو Morning Puzzles في الإعدادات ليظهر اسم التطبيق وأيقونته بشكل عادي على هاتفك.</string>
-    <string name="walkthrough_topic_cover_step_2">في أي واجهة فيها بحث، اكتب عبارة التفعيل السرية في شريط البحث. وفي أي واجهة، يمكنك النقر مرتين على أيقونة الزيتونة الصغيرة في صفحة الحساب أو الإعدادات. وفي Park Out وMorning Puzzles، يمكنك أيضًا الضغط على اسم مستوى أو لعبة مفتوحة لمدة ثانيتين.</string>
+    <string name="walkthrough_topic_cover_step_2">في الواجهات التي تحتوي على بحث، اكتب كلمة الدخول؛ يتم التحقق منها وحفظها على هذا الهاتف فقط. اخترها مجددًا على هاتف جديد. انقر مرتين على الزيتونة، أو على العنوان داخل مستوى Park Out أو لعبة Morning Puzzles، لفتح شاشة رمز PIN.</string>
     <string name="walkthrough_topic_cover_step_3">أدخل رمز PIN المكوّن من 4–6 أرقام أو قفل جهاز Android لفتح مساحتك الآمنة.</string>
 
     <string name="walkthrough_topic_exit_title">اختصارات الرئيسية والخروج السريع</string>
@@ -37,18 +37,18 @@
     <string name="walkthrough_topic_plan_step_3">شارك خطتك مع جهات اتصال مقبولة أو اطلب استشارة من موظفي الدعم.</string>
 
     <string name="walkthrough_topic_notes_title">الملاحظات وسجلات الوقائع</string>
-    <string name="walkthrough_topic_notes_step_1">أنشئ ملاحظة عامة أو واقعة تتضمن التاريخ والوقت والموقع والمرفقات المشفّرة.</string>
+    <string name="walkthrough_topic_notes_step_1">أنشئ ملاحظة عامة أو واقعة تتضمن التاريخ والوقت والموقع والملفات. تُشفَّر الملفات المرفقة قبل الرفع. أما النص الذي تكتبه فليس مشفّرًا من طرف إلى طرف بعد.</string>
     <string name="walkthrough_topic_notes_step_2">ثبّت السجلات المهمة في الأعلى، وصفِّ حسب النوع، وابحث بالكلمات المفتاحية.</string>
     <string name="walkthrough_topic_notes_step_3">اعرض سجل التعديلات لكل عنصر، أو شاركه مع جهة موثوقة، أو استعد العناصر من المهملات.</string>
 
     <string name="walkthrough_topic_docs_step_1">ارفع ملفات PDF أو صوراً أو فيديو أو صوتاً؛ يُشفّر كل ملف على جهازك قبل الرفع.</string>
     <string name="walkthrough_topic_docs_step_2">استخدم الكاميرا المدمجة لالتقاط المستندات مباشرة دون حفظها في معرض الهاتف العام.</string>
-    <string name="walkthrough_topic_docs_step_3">شغّل التعرّف الضوئي على النصوص (OCR) على الجهاز وشارك الملفات المحددة مع جهات الاتصال المقبولة.</string>
+    <string name="walkthrough_topic_docs_step_3">تتم معالجة نص المستندات على هذا الهاتف وحفظه مشفرًا مع الملف. لا يبقى على هذا الهاتف فقط.</string>
 
     <string name="walkthrough_topic_chat_title">الأصدقاء والرسائل والصوت والوسائط والمكالمات</string>
     <string name="walkthrough_topic_chat_step_1">اضغط إضافة شخص لإدخال رمز دعوة أو إنشاء رمز أو رابط دعوة صالح لمدة 48 ساعة.</string>
-    <string name="walkthrough_topic_chat_step_2">تبادل نصوصاً مشفّرة ورسائل صوتية داخل المحادثة فقط ومرفقات وملاحظات وخطط أمان ومواقع مباشرة.</string>
-    <string name="walkthrough_topic_chat_step_3">ابدأ مكالمة صوتية مشفّرة، أو ابحث في الرسائل، أو تراجع عن إرسال رسالة، أو افتح معلومات المحادثة.</string>
+    <string name="walkthrough_topic_chat_step_2">الرسائل مشفّرة من طرف إلى طرف، فلا يقرؤها إلا المشاركون في المحادثة. لكن خوادمنا ترى مع من تتحدث ومتى.</string>
+    <string name="walkthrough_topic_chat_step_3">المكالمات مشفرة من طرف إلى طرف. لا تزال الخوادم ترى من اتصل ومتى ومدة المكالمة. يبقى الخروج السريع متاحًا.</string>
 
     <string name="walkthrough_topic_location_title">الموقع المباشر والملاحة</string>
     <string name="walkthrough_topic_location_step_1">افتح خريطة الموقع لرؤية موقعك الحالي ودليل الأماكن المحفوظة.</string>
@@ -56,19 +56,19 @@
     <string name="walkthrough_topic_location_step_3">اختر جهة اتصال تشارك موقعها أو ابحث عن وجهة لبدء الملاحة خطوة بخطوة.</string>
 
     <string name="walkthrough_topic_staff_title">مساعدة الموظفين ومحادثات الدعم</string>
-    <string name="walkthrough_topic_staff_step_1">اطلب المساعدة من الرئيسية أو الرسائل. يمكنك الإلغاء أثناء الانتظار.</string>
+    <string name="walkthrough_topic_staff_step_1">يمكن للمستخدمين فقط فتح طلبات الدعم العادية من الصفحة الرئيسية. يمكن للمستخدمين وجهات الاتصال الآمنة طلب موظف من المحادثة. يمكنك الإلغاء أثناء الانتظار.</string>
     <string name="walkthrough_topic_staff_step_2">انتظر ريثما يعيّن Olive Branch موظفاً متاحاً (يمكنك إلغاء الطلب في أي وقت قبل التعيين).</string>
     <string name="walkthrough_topic_staff_step_3">تحدث مع الموظف المعيّن، وشارك الملاحظات أو الخطط، وأضف صديقاً مقبولاً إلى التذكرة عند الحاجة.</string>
 
     <string name="walkthrough_topic_emergency_title">تنبيه وتقرير الطوارئ PDF</string>
-    <string name="walkthrough_topic_emergency_step_1">استخدم الطوارئ في الرئيسية أو في قائمة الدعم لإنشاء تقرير مشفر وتنبيه المسؤولين عند الاتصال.</string>
-    <string name="walkthrough_topic_emergency_step_2">يجمع Olive Branch بيانات ملفك وسجلات الوقائع وإحداثياتك الحالية في ملف PDF مشفّر داخل المستندات.</string>
-    <string name="walkthrough_topic_emergency_step_3">عند الاتصال بالإنترنت، يتلقى مسؤولو المنظمة تنبيه طوارئ مع تقريرك وتتبع موقعك المباشر.</string>
+    <string name="walkthrough_topic_emergency_step_1">استخدم الطوارئ أو اضغط على زيتونة الواجهة لمدة ثانيتين لتنبيه المسؤولين عند الاتصال بالإنترنت. هذا لا يتصل أبدًا بخدمات الطوارئ ولا يعني أن المساعدة قادمة.</string>
+    <string name="walkthrough_topic_emergency_step_2">يتضمن تقرير الطوارئ المشفر بصيغة PDF ملفك الشخصي والإحداثيات المتاحة وجميع الحوادث المحفوظة غير المحذوفة، وليس فقط السجلات المحددة كأدلة. نص التقرير باللغة الإنجليزية فقط.</string>
+    <string name="walkthrough_topic_emergency_step_3">عند الاتصال بالإنترنت، يتلقى مسؤولو المنظمة تنبيه طوارئ مع تقريرك. ولا يرى المسؤولون والموظفون موقعك إلا إذا كان هذا الهاتف قادراً على مشاركته.</string>
 
     <string name="walkthrough_topic_hotlines_title">الخطوط الساخنة وجهات الاتصال الموثوقة</string>
     <string name="walkthrough_topic_hotlines_step_1">افتح موارد الخطوط الساخنة لتصفية خطوط الأزمات 24/7 والملاجئ والمساعدة القانونية والاستشارات حسب المقاطعة والمدينة.</string>
     <string name="walkthrough_topic_hotlines_step_2">اضغط على أيقونة القلب لحفظ الخدمات المهمة أو اتصل مباشرة أو اعرض مواقع الدليل على الخريطة.</string>
-    <string name="walkthrough_topic_hotlines_step_3">في جهات الاتصال الموثوقة، سجّل تفاصيل العلاقة وحدد من يمكن الإقامة لديه بأمان واربط الأصدقاء.</string>
+    <string name="walkthrough_topic_hotlines_step_3">جهات الاتصال وجهات الاتصال الآمنة في صفحة واحدة. حفظ شخص لا يربطك به ولا يرسل إليه تنبيهًا. قبول الدعوة ينشئ الاتصال.</string>
 
     <string name="walkthrough_topic_activity_title">سجل النشاط والأمان</string>
     <string name="walkthrough_topic_activity_step_1">افتح نشاط الحساب لمراجعة تعديلات الإعدادات وأحداث التفعيل ومحاولات إدخال PIN.</string>

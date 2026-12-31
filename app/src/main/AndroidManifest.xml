@@ -115,12 +115,44 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".location.LiveLocationRestartReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".data.fakecall.FakeCallAlarmReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
+        </receiver>
+        <!-- One widget per cover, off until CoverLauncher switches on the active one. -->
+        <receiver android:name=".ui.covers.widget.NewsWidget" android:exported="false" android:enabled="false"
+            android:label="@string/ui_daily_digest">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_news" />
+        </receiver>
+        <receiver android:name=".ui.covers.widget.FitnessWidget" android:exported="false" android:enabled="false"
+            android:label="@string/olive_fitness">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fitness" />
+        </receiver>
+        <receiver android:name=".ui.covers.widget.ZenWidget" android:exported="false" android:enabled="false"
+            android:label="@string/zen_app_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_zen" />
+        </receiver>
+        <receiver android:name=".ui.covers.widget.ParkWidget" android:exported="false" android:enabled="false"
+            android:label="@string/park_app_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_puzzle" />
+        </receiver>
+        <receiver android:name=".ui.covers.widget.GamesWidget" android:exported="false" android:enabled="false"
+            android:label="@string/games_app_name">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_games" />
         </receiver>
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.documents" android:exported="false"

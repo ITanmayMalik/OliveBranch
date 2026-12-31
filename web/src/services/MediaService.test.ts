@@ -268,6 +268,7 @@ it("shares an owned file with a new friend and removes an unchecked one without 
     deviceWrappedKeys: { "staff--phone": "staff-phone", "friend--phone": expect.any(String) },
     accountWrappedKeys: { friend: expect.objectContaining({ keyId: ACCOUNT_KEY_ID, epoch: 1, algorithm: "RSA-OAEP-256" }) },
     grantIndependentRecipients: ["friend"],
+    independent: true,
     revokeIndependentRecipients: ["former"],
   });
   await expect(shareBrowserDocument("document", { ...owner, uid: "other" }, [], [])).rejects.toThrow("document owner");

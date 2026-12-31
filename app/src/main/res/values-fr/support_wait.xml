@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_wait_title">Personne n’a encore répondu</string>
+    <string name="support_wait_body">Nous ne savons pas combien de temps cela prendra. Si vous souhaitez parler à quelqu’un maintenant, vous pouvez appeler l’une de ces lignes.</string>
+    <string name="support_wait_line">%1$s : %2$s</string>
+    <string name="support_wait_general_line">211 Canada</string>
+    <string name="support_wait_danger">Si vous êtes en danger en ce moment, appelez le 911.</string>
+    <string name="support_wait_call_failed">Ce téléphone n’a pas pu ouvrir le clavier d’appel. Vous pouvez composer le numéro depuis n’importe quel téléphone.</string>
+</resources>

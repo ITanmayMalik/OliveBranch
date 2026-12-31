@@ -1,6 +1,8 @@
 // Stores device activity state.
 package com.olive.app.security
 
+import com.olive.app.data.account.PHONE_LOCK_NOT_PASSED
+import com.olive.app.data.account.PHONE_LOCK_PASSED
 import org.json.JSONArray
 import org.json.JSONObject
 import android.security.keystore.KeyGenParameterSpec
@@ -110,6 +112,34 @@ internal class DeviceActivityStore(private val activityVault: EncryptedVault) {
     }
 
     /**
+     * Records that the phone lock was or was not passed after a trigger. Android does not report wrong phone PINs,
+     * so we record biometric rejections and prompts closed without unlocking. These never count as PIN attempts.
+     *
+     * @param uid Account that owns the trigger being updated.
+     */
+    fun recordDeviceLockAttempt(uid: String, id: String, unlocked: Boolean) {
+        activityVault.update { root ->
+            val events = root.optJSONObject("triggerHistory")?.optJSONArray(uid) ?: return@update
+            for (index in 0 until events.length()) {
+                val item = events.getJSONObject(index)
+                if (item.optString("id") == id) {
+                    val dismissals = item.optInt("phoneLockDismissals")
+                    // A clean first-try unlock is routine.
+                    if (unlocked && dismissals == 0) break
+                    if (!unlocked) item.put("phoneLockDismissals", dismissals + 1)
+                    item.put("phoneLockUnlocked", unlocked)
+                    // The web shows this text, so a PIN result is never replaced by it.
+                    if (item.optInt("pinAttempts") == 0) {
+                        item.put("lastResult", if (unlocked) PHONE_LOCK_PASSED else PHONE_LOCK_NOT_PASSED)
+                    }
+                    root.child("historySynced").child(uid).put("triggers/$id", false)
+                    break
+                }
+            }
+        }
+    }
+
+    /**
      * Adds a private entry event to encrypted device activity history.
      *
      * @param uid Account that owns the private entry.
@@ -210,6 +240,10 @@ internal class DeviceActivityStore(private val activityVault: EncryptedVault) {
         }
     }
 
+    /** Orders two copies of one trigger. Every recorded PIN or phone lock step raises the value. */
+    private fun triggerProgress(item: JSONObject) = item.optInt("pinAttempts") +
+        item.optInt("phoneLockDismissals") + if (item.optBoolean("phoneLockUnlocked")) 1 else 0
+
     /**
      * Merges cloud history into the encrypted phone copy.
      *
@@ -232,8 +266,7 @@ internal class DeviceActivityStore(private val activityVault: EncryptedVault) {
                     rows.getJSONObject(it).optString("id") == record.id
                 }
                 val localIsNewer = record.category == "triggers" && existing != null &&
-                        rows.getJSONObject(existing)
-                            .optInt("pinAttempts") > incoming.optInt("pinAttempts")
+                        triggerProgress(rows.getJSONObject(existing)) > triggerProgress(incoming)
                 var privateNeedsUpload = false
                 if (existing == null) rows.put(incoming)
                 else if (record.category == "triggers" && !localIsNewer) rows.put(
@@ -561,6 +594,10 @@ internal class AndroidDeviceLock(
                 val cipher = result.cryptoObject?.cipher
                     ?: runCatching { current.challenge.legacyCipher() }.getOrNull()
                 finish(current, cipher)
+            }
+
+            override fun onAuthenticationFailed() {
+                request?.biometricRejected()
             }
 
             /**

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_section_locked">此部分已加密，无法在这部手机上打开。没有任何内容被删除，显示的文字可能不是最新的。请用账户密码重新登录以打开它。</string>
+</resources>

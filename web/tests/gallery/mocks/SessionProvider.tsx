@@ -24,7 +24,7 @@ export function SessionProvider({ children }: { children: ReactNode; mode?: stri
     path, go: (next) => { setPhase("public"); setPath(next); }, phase,
     personalLink: `${location.origin}/entry#gallery-sample-link-not-a-real-token-000000`,
     hasEntryToken: true, profile: signedIn ? profile : null, history,
-    enrollment: { uid: profile.username, username: profile.username, webCover: "GAME", role: profile.role, triggerHash: "gallery", pinKey: { salt: "", box: { iv: "", data: "" } }, pinLength: 4, failures: 0 },
+    enrollment: { uid: profile.username, username: profile.username, webCover: "GAME", role: profile.role, pinKey: { salt: "", box: { iv: "", data: "" } }, pinLength: 4, failures: 0 },
     page, setPage, requestedConversation, setRequestedConversation, busy: false, message, clearMessage: () => setMessage(""),
     perform: async (work) => {
       try { await work(); } catch (error) { setMessage(error instanceof Error ? error.message : "Something went wrong."); }

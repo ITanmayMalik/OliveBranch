@@ -1,6 +1,6 @@
 // Admins: lists active and resolved emergency alerts, opens encrypted report PDFs, and displays live locations.
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, MapPin, RotateCcw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileText, MapPin, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button, Empty } from "../../components/SharedComponents";
 import {
   openEmergencyReportPdf,
@@ -8,8 +8,12 @@ import {
   type AdminLiveLocation,
   type EmergencyReport,
 } from "../../services/EmergencyResponseService";
+import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
 import type { BrowserDocument } from "../../services/MediaService";
 import { accounts } from "../../services/AccountService";
+import type { EmergencyAssignments } from "../../domain/EmergencyAssignment";
+import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
+import { AdminPlanCopy } from "./AdminPlanCopy";
 import { SafeMediaViewer } from "../shared/safe_app/SafeMediaViewer";
 import { useSession } from "../../session/SessionProvider";
 
@@ -19,12 +23,18 @@ export function AdminEmergencyResponsePanel({
   loading,
   error,
   onTrackOnMap,
+  assignments = null,
+  assignmentsFailed = false,
+  onOpenPlan,
 }: {
   alerts: EmergencyReport[];
   locations: Record<string, AdminLiveLocation>;
   loading: boolean;
   error: string;
   onTrackOnMap?: (ownerUid: string) => void;
+  assignments?: EmergencyAssignments;
+  assignmentsFailed?: boolean;
+  onOpenPlan?: (ownerUid: string) => void;
 }) {
   const session = useSession();
   const [tab, setTab] = useState<"active" | "resolved">("active");
@@ -51,8 +61,9 @@ export function AdminEmergencyResponsePanel({
   const activeAlerts = alerts.filter((item) => item.resolvedAt <= 0);
   const resolvedAlerts = alerts.filter((item) => item.resolvedAt > 0);
   const visible = tab === "active" ? activeAlerts : resolvedAlerts;
+  const now = useNow();
   const activeLiveLocations = Object.values(locations)
-    .filter((point) => point.active)
+    .filter((point) => isLiveLocation(point, now))
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   async function openPdf(alert: EmergencyReport) {
@@ -193,6 +204,10 @@ export function AdminEmergencyResponsePanel({
                   </span>
                 </div>
 
+                {!isResolved && (
+                  <AdminEmergencyAssignment alertId={alert.id} assignments={assignments} failed={assignmentsFailed} />
+                )}
+
                 <div className="admin-alert-actions">
                   <Button
                     variant={isResolved ? "outline" : ""}
@@ -217,6 +232,13 @@ export function AdminEmergencyResponsePanel({
                     </Button>
                   ) : (
                     <p className="admin-waiting">Waiting for report PDF upload…</p>
+                  )}
+
+                  {!isResolved && <AdminPlanCopy alertId={alert.id} />}
+                  {!isResolved && onOpenPlan && (
+                    <Button variant="outline" disabled={session.busy} onClick={() => onOpenPlan(alert.ownerUid)}>
+                      <ShieldCheck size={16} aria-hidden="true" /> Read safety plan
+                    </Button>
                   )}
 
                   <Button
@@ -245,7 +267,8 @@ export function AdminEmergencyResponsePanel({
                     {livePoint ? (
                       <>
                         <p>
-                          <strong>{livePoint.active ? "Live sharing active" : "Last known location"}</strong>
+                          <strong>{isLiveLocation(livePoint, now) ? "Live sharing active" : "Last known location"}</strong>
+                          {!isLiveLocation(livePoint, now) && ` · ${locationAge(livePoint.updatedAt, now)}`}
                           {" · "}
                           Updated {new Date(livePoint.updatedAt).toLocaleString()}
                         </p>

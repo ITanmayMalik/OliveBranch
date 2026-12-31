@@ -38,9 +38,8 @@ $env:OLIVE_VERSION_NAME = "v1.0.0.0"
 
 ## Publish a local build
 
-Follow [LOCAL-ANDROID-RELEASE.txt](../LOCAL-ANDROID-RELEASE.txt) to build, sign and publish
-from PowerShell. Use [release-publish.ps1.example](../release-publish.ps1.example) for Firebase
-publishing settings and keep the service account JSON in the ignored private_credentials folder.
+Build, sign and publish from your own PowerShell release notes, which are kept outside this repository.
+Keep the service account JSON in the ignored private_credentials folder.
 
 ## GitHub Actions secrets
 
@@ -80,7 +79,7 @@ then opens Android's protected package installer.
 
 ## Wear OS companion
 
-[LOCAL-WATCH-RELEASE.txt](../LOCAL-WATCH-RELEASE.txt) builds a separate signed watch APK.
+Build the watch app as a separate signed APK.
 Increase its version code for each watch update. It uses the phone release keystore so that
 the package name and signing certificate match across devices for Wear OS Data Layer sync.
 Keep the watch APK out of the phone's Firebase release feed.

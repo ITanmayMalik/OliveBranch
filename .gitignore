@@ -30,3 +30,13 @@ private_credentials/
 
 distribution/
 web/*.tsbuildinfo
+
+# Local release notes and generated files
+LOCAL-*-RELEASE.txt
+release-publish.ps1.example
+**/coverage/
+__pycache__/
+docs/lint-*.txt
+web/.env.admin
+web/.env.download
+web/.env.user

@@ -78,7 +78,6 @@ class FitnessNutritionAndManualEntryUiTest {
                 ),
             ),
         )
-        override suspend fun suggestions(query: String): List<String> = listOf("apple juice", "applesauce")
         override suspend fun lookupBarcode(barcode: String): FoodSearchResult = FoodSearchResult(needsSignIn = true)
     }
 
@@ -161,7 +160,6 @@ class FitnessNutritionAndManualEntryUiTest {
     /** Every online source refuses, as when nobody is signed in and the public source is down. */
     private class SignedOutFoodSource : FoodNutritionDataSource {
         override suspend fun search(query: String, page: Int) = FoodSearchResult(providerFailures = 2, needsSignIn = true)
-        override suspend fun suggestions(query: String): List<String> = emptyList()
         override suspend fun lookupBarcode(barcode: String) = FoodSearchResult(providerFailures = 2)
     }
 

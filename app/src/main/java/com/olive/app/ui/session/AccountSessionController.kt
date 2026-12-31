@@ -7,12 +7,16 @@ import com.olive.app.R
 import com.olive.app.BuildConfig
 import com.olive.app.data.account.AccountSyncRepository
 import com.olive.app.security.*
+import com.olive.app.location.LiveLocationCleanup
+import com.olive.app.location.StaffLocationSharing
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.AdminLocationService
+import com.olive.app.location.AlwaysLocationSharing
 import com.olive.app.notification.LocalNotificationEventHandler
 import com.olive.app.data.messaging.VoipPushTokenRegistration
 import com.olive.app.data.sync.PriorityReconciliationWorker
 import com.olive.app.data.sync.SyncCheckpointStore
+import com.olive.app.data.sync.AccountLockEvents
 import com.olive.app.data.sync.AccountRevocationEvents
 import com.olive.app.data.safety.SafetyAccessIndexStore
 import kotlinx.coroutines.Dispatchers
@@ -29,10 +33,10 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
 import com.olive.app.data.account.DeliveryAddress
+import com.olive.app.data.account.PrivateEntryLockedException
 import com.olive.app.data.account.SettingsEvent
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.MessageSendWorker
-import com.olive.app.data.network.persistentInstallationId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,7 +48,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
     private val cloudCoverSyncMutex = Mutex()
     init {
         runtime.scope.launch {
-            AccountRevocationEvents.events.collect(::closeRevokedAccount)
+            AccountRevocationEvents.events.collect { closeRevokedAccount(it, keepAlerts = false) }
+        }
+        runtime.scope.launch {
+            AccountLockEvents.events.collect { closeRevokedAccount(it, keepAlerts = true) }
         }
     }
 
@@ -52,8 +59,9 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
      * Closes revoked account.
      *
      * @param uid UID of the revoked account to close.
+     * @param keepAlerts True when the account is only locked, so a waiting SOS stays saved.
      */
-    private fun closeRevokedAccount(uid: String) = with(runtime) {
+    private fun closeRevokedAccount(uid: String, keepAlerts: Boolean) = with(runtime) {
         if (enrollment?.uid != uid) return@with
         accountSyncSubscription?.close()
         accountSyncSubscription = null
@@ -61,6 +69,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         LocalNotificationEventHandler.cancel(application)
         com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
         com.olive.app.data.checkin.CheckInReminders.forget(application)
+        if (!keepAlerts) com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
         // A revoked account keeps no call, even one still running behind the cover.
         navigation.quickExit(endCall = true)
         enrollment = null
@@ -104,8 +113,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                             MessageSendWorker.enqueuePending(runtime.application, enrollment.uid)
                         }
                         if (runtime.accounts.authenticatedUid() == enrollment.uid) {
-                            val signInDeviceId = persistentInstallationId(runtime.application, "olive_device_signin", "signin_device_id")
-                            runtime.scope.launch { runCatching { runtime.accounts.recordDeviceSignIn(signInDeviceId, registerOnly = true) } }
+                            runtime.scope.launch { runCatching { runtime.accountDevices.report(registerOnly = true) } }
                         }
                     }
                     watchAccountChanges(
@@ -232,6 +240,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                             withContext(Dispatchers.IO) { store.enrollWithoutPin(identity, cleanValue) }
                         if (epoch == token) {
                             enrollment = saved
+                            appLock.allowSetup(saved.uid)
                             archivedConversationIds = withContext(Dispatchers.IO) { store.archivedConversationIds(saved.uid) }
                             restoredClosedConversationIds = withContext(Dispatchers.IO) {
                                 store.restoredClosedConversationIds(saved.uid)
@@ -362,18 +371,22 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
     fun signOut() {
         with(runtime) {
             with(state) {
-                if ((screen != SessionScreen.Safe && screen != SessionScreen.Portal) || busy || enrollment == null) return
+                if (screen !in setOf(SessionScreen.Safe, SessionScreen.Portal, SessionScreen.Locked) || busy || enrollment == null) return
                 val uid = enrollment!!.uid
+                val userAccount = accountRole == AccountRole.USER
+                appLock.beginSignOut()
                 accountSyncSubscription?.close()
                 accountSyncSubscription = null
                 prioritySync.stop()
                 PriorityReconciliationWorker.cancel(application, uid)
+                com.olive.app.data.account.ThisDevice.setReconnectNeeded(application, null)
                 LocalNotificationEventHandler.cancel(application)
                 com.olive.app.data.fakecall.FakeCallScheduler.cancel(application)
                 com.olive.app.data.checkin.CheckInReminders.forget(application)
-                if (LiveLocationController.active(application)) LiveLocationController.stop(
-                    application
-                )
+                com.olive.app.data.emergency.EmergencyAlertWorker.forget(application)
+                // Also when its time is over, because contacts could still see the last place.
+                LiveLocationController.stop(application, uid)
+                AlwaysLocationSharing.stopAll(application, uid)
                 if (AdminLocationService.active(application)) AdminLocationService.stop(application)
                 navigation.quickExit()
                 historySyncJob?.cancel()
@@ -383,6 +396,18 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                 scope.launch {
                     // Turn an unexpected sign out failure into a readable message.
                     try {
+                        if (!localMode) runCatching {
+                            withTimeoutOrNull(3_000.milliseconds) {
+                                store.pendingHistory(uid).filter { it.category == "private_entries" }.forEach { record ->
+                                    try {
+                                        accounts.saveHistoryRecord(AccountIdentity(uid, coverUsername), record)
+                                        withContext(Dispatchers.IO) { store.markHistorySynced(uid, record) }
+                                    } catch (_: PrivateEntryLockedException) {
+                                        // Stays pending on this phone and must not hold back the others.
+                                    }
+                                }
+                            }
+                        }
                         withContext(Dispatchers.IO) {
                             // First, so a later step that fails can never leave the photo behind.
                             runCatching { com.olive.app.data.account.ProfilePhotoStore(application).remove(uid) }
@@ -393,6 +418,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                                     action = "Signed out on this device"
                                 )
                             )
+                            if (!userAccount) store.clearAppLock(uid)
                             store.forgetDevice()
                             messageOutbox.purge(uid)
                             chatCache.purge(uid)
@@ -402,19 +428,31 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                             SafetyAccessIndexStore(application).purge(uid)
                             SyncCheckpointStore(application).purge(uid)
                         }
+                        // Only a signed-in owner can remove a share, so this comes before signing out.
+                        if (!localMode) runCatching {
+                            withTimeoutOrNull(3_000.milliseconds) { LiveLocationCleanup.run(application, uid) }
+                        }
+                        if (!localMode) runCatching {
+                            StaffLocationSharing.emergencyDiscarded(application, uid)
+                            withTimeoutOrNull(3_000.milliseconds) { StaffLocationSharing.run(application, uid) }
+                        }
                         // Cloud accounts also remove their Firebase sign in record.
                         if (!localMode) runCatching {
                             withTimeoutOrNull(2_000.milliseconds) {
                                 store.pendingHistory(uid).forEach { record ->
-                                    accounts.saveHistoryRecord(
-                                        AccountIdentity(uid, coverUsername),
-                                        record
-                                    )
-                                    withContext(Dispatchers.IO) {
-                                        store.markHistorySynced(
-                                            uid,
+                                    try {
+                                        accounts.saveHistoryRecord(
+                                            AccountIdentity(uid, coverUsername),
                                             record
                                         )
+                                        withContext(Dispatchers.IO) {
+                                            store.markHistorySynced(
+                                                uid,
+                                                record
+                                            )
+                                        }
+                                    } catch (_: PrivateEntryLockedException) {
+                                        // A locked note must not stop the location cleanup below.
                                     }
                                 }
                                 locationSharingRepository?.setLiveRecipients(uid, emptyList())
@@ -460,6 +498,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     } catch (_: Exception) { // A failed quick exit must fail closed and leave the private interface locked.
                     } finally {
                         busy = false
+                        appLock.reset()
                     }
                 }
             }
@@ -503,11 +542,6 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     store.restoredClosedConversationIds(device.uid)
                 }
                 privateContactNotes = withContext(Dispatchers.IO) { store.privateContactNotes(device.uid) }
-                if (saved.role == AccountRole.SAFE_CONTACT) withContext(Dispatchers.IO) {
-                    store.removePin(
-                        device.uid
-                    )
-                }
             }
         }
     }
@@ -522,9 +556,12 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         accountSyncSubscription = null
         if (localMode) return@with
         prioritySync.start(identity.uid)
+        LiveLocationCleanup.reconcile(application, identity.uid)
+        StaffLocationSharing.reconcile(application, identity.uid)
         accountSyncSubscription = AccountSyncRepository().observe(
             identity.uid,
             onChange = {
+                accountDevices.changedElsewhere()
                 scope.launch {
                     if (enrollment?.uid != identity.uid) return@launch
                     val refreshVersion = ++accountRefreshVersion
@@ -546,15 +583,16 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                                 if (saved && coverChangeVersion == settings.coverChangeVersion) state.coverType = updatedProfile.coverType
                             }
                         }
-                        state.profile = updatedProfile.copy(coverType = state.coverType)
+                        // The secret word is not in the account. The one chosen on this phone stays.
+                        state.profile = updatedProfile.copy(
+                            coverType = state.coverType,
+                            triggerHash = enrollment?.triggerHash.orEmpty(),
+                        )
                         state.deliveryAddress = updatedProfile.address
                         state.language = updatedProfile.language
                         state.coverDob = updatedProfile.dob
                         state.coverFullName = updatedProfile.fullName
-                        enrollment = enrollment?.copy(
-                            triggerHash = updatedProfile.triggerHash,
-                            role = updatedProfile.role,
-                        )
+                        enrollment = enrollment?.copy(role = updatedProfile.role)
                         history.refreshHistory(identity.uid)
                     } catch (failure: CancellationException) {
                         throw failure

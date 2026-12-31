@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_wait_title">لم يرد أحد بعد</string>
+    <string name="support_wait_body">لا نعرف كم سيستغرق ذلك. إذا أردت التحدث مع شخص الآن، يمكنك الاتصال بأحد هذه الخطوط.</string>
+    <string name="support_wait_line">%1$s: %2$s</string>
+    <string name="support_wait_general_line">211 كندا</string>
+    <string name="support_wait_danger">إذا كنت في خطر الآن، فاتصل بالرقم 911.</string>
+    <string name="support_wait_call_failed">تعذر على هذا الهاتف فتح لوحة الاتصال. يمكنك الاتصال بالرقم من أي هاتف.</string>
+</resources>

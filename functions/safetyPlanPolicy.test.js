@@ -145,12 +145,14 @@ test("injection-like safety plan text remains plain encrypted content", () => {
   }]);
   assert.equal(result.fields.primary_destination.value, injectionText);
 });
-// Inputs: the values in this case. Expected: owners, assigned staff, and admins can edit; safe contacts cannot.
-test("owners, assigned staff, and admins can edit; safe contacts cannot", () => {
+// Inputs: the values in this case. Expected: owners, assigned staff, and assigned admins can edit; safe contacts and other admins cannot.
+test("owners, assigned staff, and assigned admins can edit; safe contacts and other admins cannot", () => {
   const plan = {staffUid:"staff",consultationRequested:true};
   assert.equal(canEdit({uid:"owner",role:"USER"},plan,"owner"),true);
   assert.equal(canEdit({uid:"staff",role:"STAFF"},plan,"owner"),true);
-  assert.equal(canEdit({uid:"admin",role:"ADMIN"},plan,"owner"),true);
+  assert.equal(canEdit({uid:"admin",role:"ADMIN"},plan,"owner"),false);
+  assert.equal(canEdit({uid:"admin",role:"ADMIN"},{...plan,adminUid:"admin"},"owner"),true);
+  assert.equal(canEdit({uid:"admin",role:"ADMIN"},{...plan,adminUid:"admin",consultationRequested:false},"owner"),false);
   for (const actor of [{uid:"other",role:"USER"},{uid:"staff",role:"USER"},{uid:"staff",role:"SAFE_CONTACT"}]) assert.equal(canEdit(actor,plan,"owner"),false);
   assert.equal(canEdit({uid:"staff",role:"STAFF"},{...plan,staffUid:""},"owner"),false);
 });

@@ -1,6 +1,6 @@
 # Olive feature inventory
 
-Source: repo root `C:\Users\Tanma\StudioProjects\FinalPres`. Paths are relative to the repo root.
+Source: current Olive Branch repository. Paths are relative to the repository root. See `docs/SAFETY-IMPLEMENTATION.md` for verified behavior and limits.
 
 ## 1. Product naming
 
@@ -19,11 +19,14 @@ All aliases target `.OliveActivity` (`app/src/main/AndroidManifest.xml` L117-151
 | --- | --- | --- |
 | `.FitnessLauncher` | yes | Olive Fitness |
 | `.NewsLauncher` | no | Daily Digest |
+| `.ZenLauncher` | no | Zen |
+| `.PuzzleLauncher` | no | Park Out |
+| `.GamesLauncher` | no | Morning Puzzles |
 | `.BranchLauncher` | no | Olive Branch (Safe Contact) |
 | `.TreeLauncher` | no | Olive Tree (Staff/Admin) |
 | `.OliveLauncher` | exported, no alias | Launcher forwarding activity |
 
-Cover UI: `app/src/main/java/com/olive/app/ui/covers/{news,fitness}`.
+Cover UI: `app/src/main/java/com/olive/app/ui/covers/{fitness,news,zen,park,games}`.
 
 **Entry mechanism:** a small olive icon (`ui/covers/DiscreetCoverEntrySettings.kt`) on every cover. A double-tap calls `beginDiscreetEntry()` (`ui/session/SessionInfrastructure.kt:196`), which asks for the app PIN or device-lock grant. A long-press on the olive (User role only) sends a cover emergency (`sendCoverEmergency`, same file L335). Exact entry-gesture settings live in the Cover & entry settings tab.
 
@@ -44,10 +47,10 @@ Cover UI: `app/src/main/java/com/olive/app/ui/covers/{news,fitness}`.
 | Hotlines directory | IMPLEMENTED | `data/safety/HotlineDirectory.kt` |
 | Feature walkthrough | IMPLEMENTED | `ui/users/shared/walkthrough/` |
 | On-device translation | REMOVED | commit `53b95a00` "Remove on-device translation"; only UI i18n remains (en, fr, es, ar, zh) |
-| Screen-capture / recent-app blanking | PARTIAL (off) | `res/values/booleans.xml:4` `screen_capture_protection_enabled=false`; `security/DeviceStore.kt:1055`; `OliveActivity.kt:497` applies `FLAG_SECURE` only when enabled |
+| Screen-capture / recent-app blanking | IMPLEMENTED (on by default) | `res/values/booleans.xml:4` `screen_capture_protection_enabled=true`; `security/DeviceStore.kt:1055`; `OliveActivity.kt:497` applies `FLAG_SECURE` only when enabled |
 | Color-blind filters | PLANNED | README "Languages and accessibility" (backlog) |
 
-Notes: no hard-coded secrets were read or copied. `FLAG_SECURE` is referenced in `OliveActivity.kt` (L80, L366, L497-498) and in androidTest checks, but it is gated by the disabled toggle above.
+Notes: no hard-coded secrets were read or copied. `FLAG_SECURE` is referenced in `OliveActivity.kt` (L80, L366, L497-498) and in androidTest checks, but it is enabled by default; device behavior still requires manual checking.
 
 ## 4. Wear OS app (`wear/`)
 
@@ -62,7 +65,7 @@ Notes: no hard-coded secrets were read or copied. `FLAG_SECURE` is referenced in
 
 - `web/`: React + TypeScript + Vite portal. Dev server: `npm run dev` in `web/` (`web/package.json`), serves at http://127.0.0.1:5173 (`web/vite.config.ts`). Production preview: `npm start` on port 4173. Setup in `web/README.md`.
 - Routes (`web/src/main.tsx` ~L111-125): `/` public Little Grove games, `/get` download page, `/account*` auth page. Site modes `user`, `download`, `admin` (`web/src/sites/SiteRouting.ts`).
-- `website/dev-guide/`: static developer docs (`index.html`, `docs/*.md`). It is a starter template with placeholder text. `website/voip-library/`: Firebase-authenticated LiveKit token API.
+- `website/dev-guide/`: static developer docs (`index.html`, `docs/*.md`). It documents the implementation and its known limits. `website/voip-library/`: Firebase-authenticated LiveKit token API.
 
 ## 6. Brand tokens
 
@@ -104,3 +107,7 @@ Logo and icon assets (best first):
 - `docs/LOAD_TESTING.md`: load-test data flow.
 - `docs/DISTRIBUTION.md` L90-99: Wear install uses `adb pair` / `adb connect` / `adb install`.
 - App Check debug token: README "Firebase App Check debug token".
+
+## Current platform limits
+
+The five Android covers are Olive Fitness (default), Daily Digest, Zen, Park Out and Morning Puzzles. Staff and Admins share Olive Tree and its icon; it is a role workspace, not a cover. The watch is fitness only and cannot send an SOS. The home screen widget is planned. Android has five UI languages; web, watch, emails and emergency PDF text are English only. The main cloud copy of private notes and incidents is still server-readable. Document text is processed on the phone and stored encrypted.

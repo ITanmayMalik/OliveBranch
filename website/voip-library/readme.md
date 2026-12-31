@@ -12,8 +12,12 @@ Run package commands from this directory.
 Install dependencies and configure Firebase Application Default Credentials
 (for example, with `GOOGLE_APPLICATION_CREDENTIALS` pointing to a service
 account file outside the repository). The service account needs Firebase
-Authentication token-verification access, Realtime Database access, and
-Firebase Cloud Messaging access.
+Authentication token-verification access, Realtime Database access,
+Firebase Cloud Messaging access, and read access to Cloud Firestore
+(`roles/datastore.viewer`). The default Firebase Admin SDK service account
+already has all of these. The server reads `conversations/{conversationId}` over
+HTTPS to check who belongs to a chat. Without that access nobody can start or
+enter a call.
 
 ### LiveKit Cloud
 
@@ -38,7 +42,7 @@ Firebase Cloud Messaging access.
    LiveKit Android SDK. Clients receive only a room-scoped token, never the
    LiveKit API secret.
 
-The API currently issues one-hour LiveKit tokens. LiveKit tokens are JWTs
+The API issues five-minute LiveKit tokens, used to enter a room. LiveKit tokens are JWTs
 signed with the API secret and carry participant identity and room grants.
 See LiveKit's [access-token documentation](https://docs.livekit.io/frontends/reference/tokens-grants/).
 
@@ -143,13 +147,22 @@ All routes except `GET /health` require a valid Firebase ID token.
 - `POST /auth/verify` returns the verified user's UID and, when available,
   email. Other routes verify the token in the same way, so this route is
   optional for clients.
-- `POST /calls/token` accepts `{"callId":"..."}` and returns `callId`,
+- Calls are end-to-end encrypted between the phones. `POST /api/calls`,
+  `/accept`, `/rejoin` and `/calls/token` must include `"encryption":1`, or they
+  fail with `426 app_update_required`. An app that cannot encrypt therefore never
+  enters a room. If the only remaining invitee uses such an app, the call ends
+  with `endReason` `app_outdated`.
+- `POST /calls/token` accepts `{"callId":"...","encryption":1}` and returns `callId`,
   `serverUrl`, `roomName`, and a LiveKit room token scoped to the verified
   Firebase UID. Only active-call members with accepted status may connect.
-- `POST /api/calls` accepts `{"name":"...","callerId":"...","participantIds":[...]}`
-  and creates the call record. `callerId` must match the verified Firebase UID;
+- `POST /api/calls` accepts `{"name":"...","callerId":"...","conversationId":"...","participantIds":[...],"callKey":"...","encryption":1}`
+  and creates the call record. `callKey` only names the key that the phones share
+  through the encrypted chat. Never send the key itself to this server. `callerId` must match the verified Firebase UID;
   every invitee must be an existing Firebase Auth user, and invitees start with
-  `pending` status. The API sends invitations after creating the call.
+  `pending` status. The caller must be a User or Safe Contact. The caller and
+  every invitee must belong to the open direct or group chat, or the call fails
+  with `403 not_chat_member`. The names shown to others come from the chat, so
+  the supplied `name` and `callerName` are ignored. The API sends invitations after creating the call.
 - `GET /api/calls` lists active calls for the authenticated caller or accepted
   participant.
 - `GET /api/calls/invitations?userId=...` lists pending invitations for the
@@ -172,17 +185,29 @@ All routes except `GET /health` require a valid Firebase ID token.
   this device's registration for the authenticated Firebase UID.
 - `GET /health` is public and reports HTTP process health only.
 
+Accepting, rejoining, getting a token and re-sending an invitation check the chat
+again, so somebody removed from it cannot come back to its calls. If the chat
+cannot be read, these and starting a call fail with `503 chat_check_failed`.
+Declining, leaving and ending never depend on that check.
+
+Every five seconds the server also checks the open call rooms. Somebody who is
+no longer in the chat has their room tokens revoked, also when they are not
+connected just then, is removed from the LiveKit room and is marked as having
+left. When they were connected, the phones still in the call then change the
+call key. A failed check or removal is tried again on the next run.
+This needs the server process to stay running.
+
 Errors use JSON in the form `{"error":{"code":"...","message":"..."}}`.
 
 ## Local integration test
 
 The route tests use Firebase and LiveKit fakes. To exercise the API against a
-local Realtime Database and Auth emulator:
+local Realtime Database, Firestore and Auth emulator:
 
 1. Start the emulators from the repository root:
 
    ```bash
-   firebase --config firebase/emulator.json emulators:start --only auth,database
+   firebase --config firebase/emulator.json emulators:start --only auth,database,firestore
    ```
 
 2. In another terminal, configure local Admin credentials (a test-project
@@ -192,6 +217,7 @@ local Realtime Database and Auth emulator:
    export GCLOUD_PROJECT=demo-olive-rules
    export FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099
    export FIREBASE_DATABASE_EMULATOR_HOST=127.0.0.1:9100
+   export FIRESTORE_EMULATOR_HOST=127.0.0.1:8180
    export FIREBASE_DATABASE_URL=https://demo-olive-rules-default-rtdb.firebaseio.com
    export GOOGLE_APPLICATION_CREDENTIALS=/path/to/test-service-account.json
    export LIVEKIT_URL=wss://your-test-project.livekit.cloud
@@ -204,19 +230,21 @@ local Realtime Database and Auth emulator:
    using different email/password pairs. Sign each in through
    `accounts:signInWithPassword` and retain the returned `idToken` values.
    Never use production users or credentials for this test.
-4. Create a call using caller A's ID token and caller A's UID:
+4. In the Firestore emulator, create `conversations/CHAT_ID` with `type` `GROUP`
+   and both UIDs in `participantIds`. Then create a call using caller A's ID
+   token and caller A's UID:
 
    ```bash
    curl -X POST http://127.0.0.1:3000/api/calls \
      -H "Authorization: Bearer $CALLER_ID_TOKEN" \
      -H "Content-Type: application/json" \
-     -d '{"name":"Local test","callerId":"CALLER_UID","participantIds":["RECIPIENT_UID"]}'
+     -d '{"name":"Local test","callerId":"CALLER_UID","conversationId":"CHAT_ID","participantIds":["RECIPIENT_UID"],"callKey":"local-test-key-0001","encryption":1}'
    ```
 
 5. Accept the returned call as caller B by posting to
    `/api/calls/CALL_ID/accept` with caller B's token and
-   `{"userId":"RECIPIENT_UID"}`. Request `/calls/token` with the same token
-   and `{"callId":"CALL_ID"}`. This checks API authorization and token
+   `{"userId":"RECIPIENT_UID","encryption":1}`. Request `/calls/token` with the same token
+   and `{"callId":"CALL_ID","encryption":1}`. This checks API authorization and token
    generation; the Android emulator reaches the local API at
    `http://10.0.2.2:3000` (`VOIP_API_BASE_URL`) and connects to the actual
    LiveKit Cloud test project.

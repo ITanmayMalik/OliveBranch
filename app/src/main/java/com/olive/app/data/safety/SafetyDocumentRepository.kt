@@ -236,21 +236,36 @@ interface SafetyDocumentDataSource {
      * @param documentId ID of the document to remove access from.
      * @param ownerUid Account that owns the document.
      * @param recipientUid Account losing access to the document.
+     * @param unsentMessageKey Set when a chat message is being unsent, as "conversationId~messageId".
      */
-    suspend fun revokeAccess(documentId: String, ownerUid: String, recipientUid: String) {
+    suspend fun revokeAccess(
+        documentId: String, ownerUid: String, recipientUid: String, unsentMessageKey: String? = null,
+    ) {
         error("Encrypted media revocation is unavailable")
     }
+
+    /**
+     * Records that these readers have the file through a shared note, so unsending takes it back with the note.
+     *
+     * @param documentId ID of the note attachment.
+     * @param ownerUid Account that owns the attachment.
+     * @param recipientUids Readers of the note who already have the attachment.
+     * @param noteId ID of the note or incident the file is attached to.
+     */
+    suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>, noteId: String) = Unit
     /**
      * Ensures every current participant in an active chat can open a previously shared document.
      *
      * @param documentId ID of the chat media document whose access is checked.
      * @param callerUid Firebase UID of the authorized caller wrapping keys for missing participants.
      * @param recipients Map of recipient UID to username.
+     * @param noteId Set when the document is attached to this shared note or incident.
      */
     suspend fun ensureChatMediaAccess(
         documentId: String,
         callerUid: String,
         recipients: Map<String, String>,
+        noteId: String? = null,
     ) = Unit
     /**
      * Deletes a safety document owned by the current user.
@@ -391,6 +406,7 @@ class SafetyDocumentRepository(
                 current.id, access.accountKeys, access.deviceKeys, access.accountKeysetKeys,
                 grantIndependentRecipients = recipients.keys.toList(),
                 revokeIndependentRecipients = revoked,
+                independent = true,
             )
             return
         }
@@ -449,6 +465,15 @@ class SafetyDocumentRepository(
         recipientUid: String,
         recipientUsername: String,
         forPlan: Boolean,
+    ) = grant(document, ownerUid, recipientUid, recipientUsername, forPlan, noteId = null)
+
+    private suspend fun grant(
+        document: SafetyDocument,
+        ownerUid: String,
+        recipientUid: String,
+        recipientUsername: String,
+        forPlan: Boolean,
+        noteId: String?,
     ) {
         require(recipientUid != ownerUid && (document.ownerUid == ownerUid || ownerUid in document.allowedUsers))
         val current = getFor(ownerUid, document.id)
@@ -482,6 +507,7 @@ class SafetyDocumentRepository(
             media.updateAccess(
                 current.id, wrapped, devices, accountWrapped,
                 grantIndependentRecipients = listOf(recipientUid),
+                noteId = noteId,
             )
             return
         }
@@ -505,7 +531,9 @@ class SafetyDocumentRepository(
      * @param ownerUid Account that owns the document.
      * @param recipientUid Account losing access to the document.
      */
-    override suspend fun revokeAccess(documentId: String, ownerUid: String, recipientUid: String) {
+    override suspend fun revokeAccess(
+        documentId: String, ownerUid: String, recipientUid: String, unsentMessageKey: String?,
+    ) {
         val document = getFor(ownerUid, documentId)
         require(document.ownerUid == ownerUid && recipientUid != ownerUid)
         if (document.objectKey.isNotBlank()) {
@@ -522,6 +550,7 @@ class SafetyDocumentRepository(
             media.updateAccess(
                 document.id, wrapped, devices, accountWrapped,
                 revokeIndependentRecipients = listOf(recipientUid),
+                unsentMessageKey = unsentMessageKey,
             )
             return
         }
@@ -538,28 +567,52 @@ class SafetyDocumentRepository(
     }
 
     /**
-     * Ensures every target chat recipient has decryption access and wrapped keys for [documentId].
+     * Lets the owner give every target chat recipient decryption access and wrapped keys for [documentId]. It does
+     * nothing for anyone else, because a recipient may never pass the file on.
      *
      * @param documentId The ID of the document.
-     * @param callerUid Signed in account making the request. It must be an allowed user of the document.
+     * @param callerUid Signed in account making the request.
      * @param recipients The accounts receiving access to the shared content.
      */
     override suspend fun ensureChatMediaAccess(
         documentId: String,
         callerUid: String,
         recipients: Map<String, String>,
+        noteId: String?,
     ) {
         var current = runCatching { getFor(callerUid, documentId) }.getOrNull() ?: return
-        if (callerUid !in current.allowedUsers) return
+        if (callerUid != current.ownerUid) return
         for ((uid, username) in recipients) {
-            if (uid == callerUid || uid == current.ownerUid || username.isBlank()) continue
+            if (uid == callerUid || username.isBlank()) continue
             if (uid !in current.allowedUsers || (current.objectKey.isNotBlank() && uid !in current.wrappedKeys)) {
                 runCatching {
-                    grantAccess(current, callerUid, uid, username, forPlan = false)
+                    grant(current, callerUid, uid, username, forPlan = false, noteId = noteId)
                     current = getFor(callerUid, documentId)
                 }
             }
         }
+    }
+
+    /**
+     * Records that these readers have the file through a shared note.
+     *
+     * @param documentId ID of the note attachment.
+     * @param ownerUid Account that owns the attachment.
+     * @param recipientUids Readers of the note who already have the attachment.
+     * @param noteId ID of the note or incident the file is attached to.
+     */
+    override suspend fun keepForNote(documentId: String, ownerUid: String, recipientUids: Set<String>, noteId: String) {
+        val current = runCatching { getFor(ownerUid, documentId) }.getOrNull() ?: return
+        if (current.ownerUid != ownerUid || current.objectKey.isBlank()) return
+        val readers = recipientUids.filter { it != ownerUid && it in current.wrappedKeys }
+        if (readers.isEmpty()) return
+        media.updateAccess(
+            current.id, current.wrappedKeys,
+            retainAuthorizedDeviceKeys(current.deviceWrappedKeys, current.wrappedKeys.keys),
+            current.accountWrappedKeys.filterKeys { it in current.wrappedKeys },
+            grantIndependentRecipients = readers,
+            noteId = noteId,
+        )
     }
 
     /**
@@ -930,231 +983,3 @@ class SafetyDocumentRepository(
 }
 
 private const val MAX_OCR_TEXT_LENGTH = 50_000
-
-
-/** Emits the encrypted local index immediately and mutates it only from server confirmed results. */
-class IndexedSafetyDocumentRepository(
-    private val remote: SafetyDocumentDataSource,
-    private val index: DocumentIndexDataSource,
-    private val deviceId: () -> String = { KeyManager.deviceId() },
-    private val clock: () -> Long = System::currentTimeMillis,
-) : SafetyDocumentDataSource {
-    /**
-     * Sets evidence.
-     *
-     * @param document Document whose evidence flag is changed.
-     * @param ownerUid Account that owns the document.
-     */
-    override suspend fun setEvidence(document: SafetyDocument, ownerUid: String, evidence: Boolean) {
-        remote.setEvidence(document, ownerUid, evidence)
-        // The acknowledged write must also survive an offline fallback before the listener catches up.
-        val cached = index.read(ownerUid)
-        if (cached.documents.any { it.id == document.id }) index.replace(
-            ownerUid,
-            cached.documents.map { if (it.id == document.id) it.copy(evidence = evidence) else it },
-            cached.lastSyncedAt ?: clock(),
-        )
-    }
-
-    /**
-     * Computes list for.
-     *
-     * @param uid Account whose documents are loaded.
-     */
-    override suspend fun listFor(uid: String): DocumentListSnapshot = try {
-        persist(uid, remote.listFor(uid))
-    } catch (failure: Exception) {
-        val local = index.read(uid)
-        if (local.documents.isEmpty()) throw failure
-        local.snapshot()
-    }
-
-    /**
-     * Starts observing for.
-     *
-     * @param uid Account whose documents are observed.
-     * @param onUpdate Called with the latest document list whenever it changes.
-     * @param onError Called with the error message when observation fails.
-     * @return Registration handle that stops observation when closed.
-     */
-    override fun observeFor(
-        uid: String,
-        onUpdate: (DocumentListSnapshot) -> Unit,
-        onError: (String) -> Unit,
-    ): ChatSubscription {
-        onUpdate(index.read(uid).snapshot())
-        return remote.observeFor(uid, { incoming ->
-            when (incoming.source) {
-                DocumentListSource.SERVER -> onUpdate(persist(uid, incoming))
-                DocumentListSource.FIRESTORE_CACHE -> {
-                    val durable = index.read(uid)
-                    val merged = (durable.documents + incoming.documents)
-                        .associateBy(SafetyDocument::id).values.sortedByDescending(SafetyDocument::createdAt)
-                    onUpdate(DocumentListSnapshot(merged, DocumentListSource.FIRESTORE_CACHE, durable.lastSyncedAt))
-                }
-                DocumentListSource.LOCAL_INDEX -> onUpdate(incoming)
-            }
-        }, { message ->
-            val local = index.read(uid)
-            if (local.documents.isEmpty()) onError(message) else onUpdate(local.snapshot())
-        })
-    }
-
-    /**
-     * Server reads never silently fall back after an authorization failure.
-     *
-     * @param uid Account requesting the document.
-     */
-    override suspend fun getFor(uid: String, id: String): SafetyDocument = remote.getFor(uid, id)
-
-    /**
-     * Finds a document in the local index if the account is still listed as a recipient.
-     *
-     * @param uid Account whose cached copy is requested.
-     */
-    override fun cachedFor(uid: String, id: String): SafetyDocument? =
-        index.read(uid).documents.firstOrNull { it.id == id && uid in it.allowedUsers }
-
-    /**
-     * Retains authenticated metadata and the current device wrapper in encrypted local storage.
-     *
-     * @param uid Account isolated encrypted-index partition.
-     * @param document Locally authenticated record to retain.
-     */
-    override fun rememberRecovered(uid: String, document: SafetyDocument) {
-        require(uid in document.allowedUsers)
-        val current = index.read(uid)
-        index.replace(
-            uid,
-            current.documents.filterNot { it.id == document.id } + document,
-            current.lastSyncedAt ?: clock(),
-            preferredDeviceKey = "$uid--${deviceId()}",
-        )
-    }
-
-    /**
-     * Shares the indexed safety document repository.
-     *
-     * @param document Document to share with the recipients.
-     * @param ownerUid Account that owns the document.
-     * @param recipients Recipient UIDs mapped to usernames that receive access.
-     */
-    override suspend fun share(document: SafetyDocument, ownerUid: String, recipients: Map<String, String>) =
-        remote.share(document, ownerUid, recipients)
-
-    /**
-     * Shares the document as a chat attachment with the given recipients.
-     *
-     * @param document Document attached to the outgoing chat message.
-     * @param recipients Recipient UIDs mapped to usernames for the chat.
-     */
-    override suspend fun shareInChat(document: SafetyDocument, outgoing: OutgoingMessage, recipients: Map<String, String>) =
-        remote.shareInChat(document, outgoing, recipients)
-
-    /**
-     * Grants access.
-     *
-     * @param document Document to share with the recipient.
-     * @param ownerUid Account that owns the document.
-     * @param recipientUid Account receiving access to the document.
-     */
-    override suspend fun grantAccess(
-        document: SafetyDocument,
-        ownerUid: String,
-        recipientUid: String,
-        recipientUsername: String,
-        forPlan: Boolean,
-    ) = remote.grantAccess(document, ownerUid, recipientUid, recipientUsername, forPlan)
-
-    /**
-     * Revokes access.
-     *
-     * @param documentId ID of the document to remove access from.
-     * @param ownerUid Account that owns the document.
-     * @param recipientUid Account losing access to the document.
-     */
-    override suspend fun revokeAccess(documentId: String, ownerUid: String, recipientUid: String) =
-        remote.revokeAccess(documentId, ownerUid, recipientUid)
-
-    /**
-     * Ensures every target chat recipient has decryption access to [documentId].
-     *
-     * @param documentId The ID of the document.
-     * @param callerUid Signed in account making the request. It must be an allowed user of the document.
-     * @param recipients The accounts receiving access to the shared content.
-     */
-    override suspend fun ensureChatMediaAccess(
-        documentId: String,
-        callerUid: String,
-        recipients: Map<String, String>,
-    ) = remote.ensureChatMediaAccess(documentId, callerUid, recipients)
-
-    /**
-     * Deletes the indexed safety document repository.
-     *
-     * @param document Document to delete from the indexed repository.
-     * @param ownerUid Account that owns the document being deleted.
-     */
-    override suspend fun delete(document: SafetyDocument, ownerUid: String) {
-        remote.delete(document, ownerUid)
-        index.remove(ownerUid, document.id)
-    }
-
-    /**
-     * Downloads the indexed safety document repository.
-     *
-     * @param context Context whose cache directory receives the decrypted copy.
-     * @param document Document to download and decrypt for viewing.
-     */
-    override suspend fun download(context: Context, document: SafetyDocument): File = remote.download(context, document)
-
-    /**
-     * Approves current account devices.
-     *
-     * @param document Document whose key copies are issued to this account's devices.
-     * @param username Username of the current account.
-     */
-    override suspend fun approveCurrentAccountDevices(document: SafetyDocument, currentUid: String, username: String) =
-        remote.approveCurrentAccountDevices(document, currentUid, username)
-
-    /**
-     * Persists the indexed safety document repository.
-     *
-     * @param uid Account whose snapshot is saved to the encrypted index.
-     * @param snapshot Document list snapshot to save for this account.
-     */
-    private fun persist(uid: String, snapshot: DocumentListSnapshot): DocumentListSnapshot {
-        if (snapshot.source != DocumentListSource.SERVER) return snapshot
-        val local = index.read(uid).documents.associateBy(SafetyDocument::id)
-        val deviceKey = "$uid--${deviceId()}"
-        val merged = snapshot.documents.map { incoming ->
-            val previous = local[incoming.id]
-            val localWrapper = previous?.deviceWrappedKeys?.get(deviceKey)
-            if (localWrapper.isNullOrBlank() || incoming.deviceWrappedKeys[deviceKey] != null) incoming
-            else incoming.copy(
-                name = previous.name,
-                mimeType = previous.mimeType,
-                ocrText = previous.ocrText,
-                ocrConfidence = previous.ocrConfidence,
-                ocrSuccessful = previous.ocrSuccessful,
-                tags = previous.tags,
-                deviceWrappedKeys = incoming.deviceWrappedKeys + (deviceKey to localWrapper),
-            )
-        }
-        val saved = index.replace(
-            uid,
-            merged,
-            snapshot.lastSyncedAt ?: clock(),
-            preferredDeviceKey = deviceKey,
-        )
-        return DocumentListSnapshot(saved.documents, DocumentListSource.SERVER, saved.lastSyncedAt)
-    }
-}
-
-/**
- * Computes snapshot for this indexed documents.
- *
- * @receiver The local document index to snapshot.
- */
-private fun IndexedDocuments.snapshot() =
-    DocumentListSnapshot(documents, DocumentListSource.LOCAL_INDEX, lastSyncedAt)

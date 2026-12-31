@@ -68,3 +68,13 @@ if (env.VITE_USE_FIREBASE_EMULATORS === "true") {
   connectFunctionsEmulator(functions, "127.0.0.1", 5001);
 }
 export const authReady = setPersistence(auth, browserSessionPersistence);
+
+// Check previous accounts on this browser independently of sign-in and emergency delivery.
+void authReady.then(async () => {
+  const { purgeDeletedPins } = await import("./KeyPins");
+  await purgeDeletedPins(async uid => {
+    const { httpsCallable } = await import("firebase/functions");
+    const state = httpsCallable<{ uid: string }, { state: string }>(functions, "accountLockState");
+    return (await state({ uid })).data.state;
+  });
+}).catch(() => undefined);

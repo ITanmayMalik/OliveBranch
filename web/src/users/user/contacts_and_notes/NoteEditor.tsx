@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ListChecks, NotebookPen, Paperclip, ShieldAlert, Upload } from "lucide-react";
 import { useSession } from "../../../session/SessionProvider";
+import { useKeptWhileLocked } from "../../../session/useKeptWhileLocked";
 import { Button, Field, Form, Modal, shakeNamedFields } from "../../../components/SharedComponents";
 import { DateField, TimeField } from "../../../components/DateField";
 import type { Entry } from "../../../domain/DomainModels";
@@ -54,7 +55,7 @@ export function NoteEditor({
   onClose: () => void;
 }) {
   const s = useSession();
-  const [draft, setDraft] = useState<Entry>({ ...entry, kind: entry.kind ?? "Note" });
+  const [draft, setDraft] = useKeptWhileLocked<Entry>(`note:${entry.id}`, { ...entry, kind: entry.kind ?? "Note" });
   const [attaching, setAttaching] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState("");

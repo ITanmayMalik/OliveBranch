@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The devices on an account. Shown only inside the open private app. -->
+<resources>
+    <string name="devices_title">您的设备</string>
+    <string name="devices_help">登录过您账户的手机和浏览器。</string>
+    <string name="devices_loading">正在加载您的设备…</string>
+    <string name="devices_load_failed">无法加载您的设备。请检查网络连接。</string>
+    <string name="devices_this">本设备</string>
+    <string name="devices_new">新</string>
+    <string name="devices_phone">手机应用</string>
+    <string name="devices_web">网页浏览器</string>
+    <string name="devices_unknown">未知设备</string>
+    <string name="devices_seen">首次使用：%1$s\n上次使用：%2$s</string>
+    <string name="devices_key_only">它可以打开您的聊天，但没有登录记录。可能是旧版应用。添加时间：%1$s</string>
+    <string name="devices_time_unknown">未知</string>
+    <string name="devices_remove">移除</string>
+    <string name="devices_remove_named">移除 %1$s</string>
+    <string name="devices_question_title">有新设备加入了您的账户</string>
+    <string name="devices_question">%1$s\n首次使用：%2$s\n\n这是您本人吗？</string>
+    <string name="devices_yes">是我本人</string>
+    <string name="devices_no_remove">不是，请移除</string>
+    <string name="devices_later">稍后再问</string>
+    <string name="devices_remove_title">要移除 %1$s 吗？</string>
+    <string name="devices_remove_effect">它将无法访问您的账户，也收不到新消息。\n\n您的其他所有手机和浏览器也必须重新登录。只有本设备保持登录。</string>
+    <string name="devices_remove_sos">在您重新登录之前，其他手机无法通过本应用发送 SOS。该手机上尚未发送的内容（包括 SOS）将会丢失。</string>
+    <string name="devices_remove_limits">被移除的设备可能仍保留已有的消息、文件和聊天密钥。账户的少数部分在该设备上最多还能打开一小时。如果它不是您的设备，请同时更改密码：知道密码的人都可以再次登录。</string>
+    <string name="devices_removed">设备已移除。如果它不是您的设备，请立即更改密码。</string>
+    <string name="devices_wrong_password">密码不正确。未作任何更改。</string>
+    <string name="devices_unfinished">移除未完成。如果设备仍在列表中，请再次移除。</string>
+    <string name="devices_signed_out_title">请在本手机上重新登录</string>
+    <string name="devices_signed_out">您在本手机上的登录已结束。当有设备从您的账户中移除时会出现这种情况。</string>
+    <string name="devices_signed_out_removed">设备已移除，但本手机未能重新登录。</string>
+    <string name="devices_signed_out_unsure">移除可能未完成，而且本手机未能重新登录。</string>
+    <string name="devices_signed_out_effect">在您登录之前，本应用可能无法从本手机发送消息或 SOS。</string>
+    <string name="devices_sign_in">登录</string>
+    <string name="devices_not_now">暂不</string>
+    <string name="devices_signed_back_in">您已重新登录。如果不是您本人移除了设备，可能有其他人知道您的密码。请立即更改密码。</string>
+</resources>

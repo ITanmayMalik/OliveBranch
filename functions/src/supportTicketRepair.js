@@ -1,10 +1,13 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Repairs server-owned ticket metadata created before numbered consultation chats.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
-const {readProfile} = require("./accountStorage");
+const {accountUsername} = require("./accountUsername");
+const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {chooseStaff} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
+const {ticketAlias, syncTicketAlias, hideOwnerInHistory} = require("./ticketAlias");
 const {
   saveSupportConversation,
   PLAN_CONSULT,
@@ -17,16 +20,17 @@ const validUsername = value => /^[a-z0-9_]{4,24}$/.test(String(value || "").trim
 const normalizedNames = value => Object.fromEntries(Object.entries(value || {})
     .map(([uid, name]) => [uid, String(name).trim().toLowerCase()]));
 
+const MIGRATE_AT_ONCE = 50;
+const ownerIsNamed = chat => {
+  const ownerUid = chat.get("ownerUid"), name = chat.get("participantUsernames")?.[ownerUid];
+  return Boolean(ownerUid && name) && name !== ticketAlias(ownerUid);
+};
+
 async function resolveMissingUsernames(participantIds, currentNames) {
   const resolved = {...currentNames};
   const missing = participantIds.filter(uid => !validUsername(resolved[uid]));
   await Promise.all(missing.map(async uid => {
-    const profile = await readProfile(uid).catch(() => null);
-    let candidate = String(profile?.username || "").trim().toLowerCase();
-    if (!validUsername(candidate)) {
-      const user = await auth.getUser(uid).catch(() => null);
-      candidate = String(user?.displayName || "").trim().toLowerCase();
-    }
+    const candidate = await accountUsername(uid);
     if (validUsername(candidate)) resolved[uid] = candidate;
   }));
   return resolved;
@@ -80,6 +84,10 @@ async function repairConversation(id) {
   if (initial.get("ownerUid")) await repairPlanTicket(initial.get("ownerUid"));
   const beforeTx = await reference.get();
   if (!beforeTx.exists) return;
+  // The history comes first. The name in the chat itself marks the ticket as done.
+  const ownerUid = beforeTx.get("ownerUid");
+  const alias = !ownerUid ? "" : ownerIsNamed(beforeTx) ?
+    await hideOwnerInHistory(reference, ownerUid) : await syncTicketAlias(ownerUid);
   const beforeIds = Array.isArray(beforeTx.get("participantIds")) ? beforeTx.get("participantIds") : [];
   const resolvedNames = await resolveMissingUsernames(beforeIds, normalizedNames(beforeTx.get("participantUsernames")));
 
@@ -105,6 +113,7 @@ async function repairConversation(id) {
     const participantUsernames = {
       ...normalizedNames(snapshot.get("participantUsernames")),
       ...Object.fromEntries(participantIds.filter(uid => resolvedNames[uid]).map(uid => [uid, resolvedNames[uid]])),
+      ...(alias ? {[ownerUid]: alias} : {}),
     };
     let staffUid = snapshot.get("staffUid") || "";
     const canReassign = readyStaffPool.length > 0 &&
@@ -185,6 +194,7 @@ async function repairConversation(id) {
       friendshipId: id,
       staffUid,
       participantIds,
+      ...chatKeyChange(snapshot.data(), participantIds),
       participantUsernames,
       lastMessage: snapshot.get("lastMessage") || "",
       lastMessageId: snapshot.get("lastMessageId") || "",
@@ -204,7 +214,7 @@ async function repairConversation(id) {
   });
 }
 
-exports.conversationPrepareKeys = onCall({invoker: "public"}, async request => {
+exports.conversationPrepareKeys = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   const id = request.data?.conversationId;
   if (typeof id !== "string" || !/^(support|plan-consult)-[A-Za-z0-9_-]{1,300}$/.test(id)) {
@@ -217,7 +227,7 @@ exports.conversationPrepareKeys = onCall({invoker: "public"}, async request => {
   return repairConversation(id);
 });
 
-exports.supportTicketsPrepare = onCall({invoker: "public"}, async request => {
+exports.supportTicketsPrepare = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   const plans = caller.role === "USER" ?
     await db.collection("safetyPlans").where("ownerUid", "==", caller.uid).get() :
@@ -231,10 +241,29 @@ exports.supportTicketsPrepare = onCall({invoker: "public"}, async request => {
   const chats = await db.collection("conversations").where("participantIds", "array-contains", caller.uid).get();
   for (const chat of chats.docs) {
     if (chat.get("type") === "SUPPORT" && (!numbered(chat.get("ticketNumber")) ||
-        !chat.get("supportOrigin") || !chat.get("supportTag"))) await repairConversation(chat.id);
+        !chat.get("supportOrigin") || !chat.get("supportTag") || ownerIsNamed(chat))) await repairConversation(chat.id);
   }
   return {ready: true};
 });
+
+/** Takes the owner's username out of tickets saved before it was hidden. Once all are done it reads one document. */
+async function hideOwnersOfOldTickets() {
+  const progress = db.collection("maintenance").doc("ticketOwnerNames");
+  if ((await progress.get()).get("done")) return;
+  const tickets = await db.collection("conversations").where("type", "==", "SUPPORT").get();
+  const named = tickets.docs.filter(ownerIsNamed);
+  let failed = 0;
+  for (const ticket of named.slice(0, MIGRATE_AT_ONCE)) {
+    await repairConversation(ticket.id).catch(error => {
+      failed++;
+      console.error(JSON.stringify({event: "ticket_name_failed", code: error?.code || error?.name || "unknown"}));
+    });
+  }
+  if (!failed && named.length <= MIGRATE_AT_ONCE) await progress.set({done: true, at: Date.now()});
+}
+
+exports.ticketOwnerNamesSweep = onSchedule(
+    {schedule: "every 5 minutes", maxInstances: 1, timeoutSeconds: 540, memory: "512MiB"}, hideOwnersOfOldTickets);
 
 Object.defineProperty(exports, "repairPlanTicket", {value: repairPlanTicket});
 Object.defineProperty(exports, "repairConversation", {value: repairConversation});

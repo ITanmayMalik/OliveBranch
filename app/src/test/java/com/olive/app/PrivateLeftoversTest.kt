@@ -11,8 +11,9 @@ class PrivateLeftoversTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test
-    fun startupDeletesLeftoverCapturesAndOpenedDocumentsOnly() {
-        val private = listOf("captured-media", "profile-photo-capture", "opened-documents").map {
+    fun startupDeletesLeftoverCapturesDocumentsAndReportsOnly() {
+        val folders = listOf("captured-media", "profile-photo-capture", "opened-documents", "emergency-reports")
+        val private = folders.map {
             File(folder.newFolder(it), "left.bin").apply { writeText("private") }
         }
         val other = File(folder.newFolder("other"), "keep.bin").apply { writeText("keep") }

@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">Aucune tentative échouée enregistrée.</string>
     <string name="incorrect_pin">NIP incorrect</string>
     <string name="safe_home">Accueil sécurisé</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Enregistrez vos contacts de confiance ici pour leur envoyer des messages ou les appeler en toute sécurité.</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">Enregistrez vos contacts de confiance ici pour leur envoyer des messages ou les appeler.</string>
     <string name="edit">Modifier</string>
     <string name="remove">Supprimer</string>
     <string name="no_contacts_yet_adding_one_is_optional">Aucun contact pour le moment. L’ajout est facultatif.</string>
@@ -294,7 +294,6 @@
     <string name="use_device_location">Utiliser l\'emplacement de l\'appareil</string>
 
 
-    <string name="delete_managed_account_warning">Cela supprime définitivement le compte %1$s de l\'authentification Firebase et supprime les données de son compte.</string>
 
     <string name="camera_permission_required">L\'autorisation de l\'appareil photo est requise pour prendre des photos à Olive Branch.</string>
     <string name="grant_camera_permission">Accorder l\'autorisation à la caméra</string>
@@ -302,7 +301,7 @@
     <string name="take_again">Reprendre</string>
     <string name="support_chat_contact">Contact de confiance dans la discussion de soutien</string>
     <string name="support_chat_contact_help">Choisissez un contact de confiance qui a déjà accès à ce plan de sécurité.</string>
-    <string name="organization_live_map">Carte de localisation en direct</string>
+    <string name="organization_live_map">Carte des positions</string>
     <string name="organization_location_feed_empty">Aucune position d’utilisateur n’a encore été signalée.</string>
     <string name="support_conversations">Conversations de soutien</string>
     <string name="assigned_users_count">Utilisateurs assignés : %1$d</string>
@@ -401,7 +400,7 @@
     <string name="chat_no_contacts_to_add">Tous les contacts admissibles sont déjà dans cette discussion. Ajoutez un autre ami pour l’inviter ici.</string>
     <string name="chat_remove_person">Retirer %1$s de ce groupe</string>
     <string name="chat_request_staff_title">Soutien du personnel</string>
-    <string name="chat_request_staff_description">Créer une discussion de soutien séparée avec toutes les personnes déjà présentes.</string>
+    <string name="chat_request_staff_description">Créer une discussion de soutien séparée entre vous et un membre du personnel. Les autres personnes ne sont pas ajoutées.</string>
     <string name="chat_request_staff_button">Demander du personnel</string>
     <string name="chat_action_requires_sign_in">Connectez-vous en ligne pour ajouter des personnes ou demander du soutien.</string>
     <string name="chat_organization_member">Équipe de soutien Olive</string>
@@ -490,7 +489,7 @@
     <string name="email_consent_required">Veuillez cocher la case acceptant les communications par courriel ou effacer le champ du courriel.</string>
     <string name="email_notifications_label">Notifications par courriel</string>
     <string name="email_invalid_message">Entrez une adresse courriel valide.</string>
-    <string name="password_recovery_help">Utilisez le mot de passe de votre compte Olive Branch pour restaurer vos discussions et fichiers chiffrés sur un nouvel appareil. Les clés de récupération restent sur votre appareil ; Firebase Authentication vérifie séparément votre mot de passe de connexion.</string>
+    <string name="password_recovery_help">Le mot de passe de votre compte restaure aussi vos discussions et fichiers chiffrés sur un nouvel appareil. Toute personne qui le connaît peut faire de même. Le service de connexion reçoit ce mot de passe quand vous vous connectez : ce n’est donc pas un système « à divulgation nulle ». Choisissez un mot de passe solide et ne le partagez pas.</string>
     <string name="password_recovery_warning">Une fois activée, la récupération par mot de passe reste activée en permanence afin de protéger votre accès aux données chiffrées entre appareils.</string>
     <string name="password_recovery_dialog_prompt">Entrez le mot de passe de votre compte Olive Branch pour activer la récupération du compte.</string>
     <string name="password_recovery_add">Configurer le mot de passe de récupération</string>
@@ -552,4 +551,6 @@
     <string name="camera_zoom_unavailable">Le zoom de la caméra est indisponible</string>
     <string name="camera_photo_failed">Échec de la capture photo</string>
     <string name="camera_video_failed">Échec de la capture vidéo</string>
+    <string name="chat_keys_changed_warning">Les clés de chiffrement de cette discussion ont changé de façon inattendue. Quelqu’un les a peut-être modifiées. Vous pouvez toujours envoyer des messages.</string>
+    <string name="chat_new_device_warning">Un nouvel appareil non confirmé a été ajouté à un compte de cette discussion. Il peut lire les messages échangés ici.</string>
 </resources>

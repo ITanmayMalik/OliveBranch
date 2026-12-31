@@ -123,6 +123,7 @@ internal fun NewsMasthead(
     refreshEnabled: Boolean,
     modifier: Modifier = Modifier,
     edition: (@Composable () -> Unit)? = null,
+    sos: Modifier = Modifier,
 ) {
     val uiText = rememberResourceText()
     val news = NewsStyle.colors
@@ -156,6 +157,7 @@ internal fun NewsMasthead(
                             uiText(R.string.ui_daily_digest),
                             color = news.ink,
                             style = if (largeText) NewsType.section else NewsType.masthead,
+                            modifier = sos,
                         )
                     }
                     if (onRefresh != null) NewsRefreshButton(onRefresh, refreshEnabled)

@@ -299,7 +299,7 @@ internal data class AccountKeysetEnvelope(
 /**
  * Ciphertext envelope for one ARK protected by an OPAQUE export key.
  *
- * This provides zero knowledge password recovery failsafe. Only this opaque value
+ * This provides OPAQUE password recovery envelope. Firebase Authentication still receives the sign-in password. Only this recovery envelope
  * crosses Firebase. The export key, derived KEK, and raw ARK remain strictly client side
  * and are zeroed immediately after use.
  */

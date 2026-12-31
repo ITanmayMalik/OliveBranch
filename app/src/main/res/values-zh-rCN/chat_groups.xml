@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_add_starts_group">这会新建一个群聊，成员包括你、%1$s 和你添加的人。此聊天中的消息仍然只有你和 %1$s 能看到。</string>
+    <string name="chat_add_shows_history">你添加的人可以阅读此聊天中之前的消息。</string>
+</resources>

@@ -22,6 +22,7 @@ vi.mock("./LocalDataStore", () => ({
     },
   }),
 }));
+vi.mock("firebase/functions", () => ({httpsCallable: () => async () => ({data: {}})}));
 vi.mock("firebase/firestore", () => ({
   collection: (...parts: unknown[]) => parts.join("/"),
   doc: (...parts: unknown[]) => parts.join("/"),

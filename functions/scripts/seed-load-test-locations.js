@@ -31,6 +31,8 @@ const database = getDatabase(app);
   for (const [index, account] of users.entries()) {
     const active = index < activeCount;
     const user = await auth.getUserByEmail(signInEmail(account.username, account.role));
+    // Without consent the server removes a point within a minute.
+    await database.ref(`staffLocationConsent/${user.uid}`).set({version: 1, agreedAt: Date.now()});
     await database.ref(`adminLiveLocations/${user.uid}`).set({
       name: account.fullName,
       latitude: account.latitude,

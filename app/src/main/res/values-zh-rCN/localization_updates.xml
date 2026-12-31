@@ -3,7 +3,7 @@
     <string name="account_history_load_failed">无法读取保存在此手机上的数据。请关闭此页面后重新打开。如果问题仍然存在，请重启手机。</string>
     <string name="chat_attachment_sender">来自 %s</string>
     <string name="dob_spoken_range">%1$s 年至 %2$s 年</string>
-    <string name="emergency_admin_notification">紧急警报。打开紧急响应以查看报告和实时地图。</string>
+    <string name="emergency_admin_notification">紧急警报。打开紧急响应以查看报告和地图。</string>
     <string name="emergency_alerts_load_failed">无法刷新紧急请求。请检查网络连接。</string>
     <string name="emergency_report_device_verification_failed">应用验证失败。请重新打开应用后重试。调试版本必须注册到 Firebase App Check。</string>
     <string name="emergency_response_active">进行中</string>
@@ -15,7 +15,7 @@
     <string name="emergency_response_resolve">标记为已解决</string>
     <string name="emergency_response_resolved">已解决</string>
     <string name="emergency_response_title">紧急响应</string>
-    <string name="emergency_response_track">追踪实时位置</string>
+    <string name="emergency_response_track">在地图上查看位置</string>
     <string name="emergency_response_waiting_pdf">报告等待上传</string>
     <string name="hotline_available_247">全天候服务</string>
     <string name="hotline_filter_247">仅全天候服务</string>

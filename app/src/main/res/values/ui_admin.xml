@@ -7,8 +7,8 @@
     <string name="admin_checking_emergencies">Checking for alerts…</string>
     <string name="admin_review_now">Review now</string>
     <string name="admin_all_roles">All roles</string>
-    <string name="admin_next_step">Next: check their live location, then open the report.</string>
-    <string name="admin_next_step_location">Next: check their live location.</string>
+    <string name="admin_next_step">Next: check their latest location, then open the report.</string>
+    <string name="admin_next_step_location">Next: check their latest location.</string>
     <plurals name="admin_open_emergencies">
         <item quantity="one">%d open emergency</item>
         <item quantity="other">%d open emergencies</item>

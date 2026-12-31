@@ -4,6 +4,7 @@ package com.olive.app.security
 import android.content.Context
 import android.content.SharedPreferences
 import com.olive.app.R
+import com.olive.app.data.account.keepingPrivate
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.news.NewsArticle
 import org.json.JSONArray
@@ -29,10 +30,14 @@ import com.olive.app.data.messaging.PrivateContactNote
 
 
 // This is the private locker on the phone. PIN verifier, cached profile, and failed-attempt history all stay encrypted.
-class DeviceStore(
+class DeviceStore internal constructor(
     private val vault: EncryptedVault,
     activityVault: EncryptedVault,
+    private val clock: PinClock,
 ) {
+    constructor(vault: EncryptedVault, activityVault: EncryptedVault, context: Context? = null) :
+        this(vault, activityVault, PhonePinClock(context?.applicationContext))
+
     private val histories = DeviceActivityStore(activityVault)
 
     /**
@@ -203,7 +208,7 @@ class DeviceStore(
     }
 
     /**
-     * Safe contacts, staff, and admins use account login only, so their local session never stores a device PIN.
+     * Safe contacts, staff, and admins start without a lock. [saveAppLock] adds one before anything private opens.
      *
      * @param identity Account identity enrolled without an app PIN.
      * @param profile Profile saved for this account without an app PIN.
@@ -231,19 +236,62 @@ class DeviceStore(
             root.optJSONObject("enrollments")?.optJSONObject(uid)?.apply {
                 remove("pinVerifier")
                 remove("pinLength")
-                remove("lockedUntil")
-                remove("pinLockouts")
+                PinLockout.clear(this)
                 put("failures", 0)
             }
         }
     }
 
     /**
-     * Verify only the active User enrollment and count failures here. SessionAccess handles routing after the result.
+     * Saves the app lock of a safe contact, staff member or admin, replacing any earlier one. Users have their own
+     * private entry settings. The caller must already have proof that this is the account owner.
+     *
+     * @param pin New app PIN, or null when the phone's own lock is used.
+     * @param grant Sealed proof from the phone's own lock, or null when a PIN is used.
+     */
+    internal fun saveAppLock(uid: String, pin: String?, grant: JSONObject?): DeviceEnrollment {
+        require((pin == null) != (grant == null))
+        require(pin == null || InputPolicy.validPin(pin))
+        val verifier = pin?.let(SecretVerifier::createPin)
+        var updated: DeviceEnrollment? = null
+        vault.update { root ->
+            check(root.optString("activeUid") == uid)
+            val entry = root.getJSONObject("enrollments").getJSONObject(uid)
+            check(AccountRole.fromStored(entry.optString("role")) != AccountRole.USER)
+            removeAppLock(entry)
+            if (pin != null) entry.put("pinVerifier", verifier).put("pinLength", pin.length)
+            else entry.put("deviceLockGrant", grant).put("entryMethod", SafeEntryMethod.DEVICE_LOCK.name)
+            updated = enrollment(uid, entry)
+        }
+        return checkNotNull(updated)
+    }
+
+    /** Forgets the app lock of a safe contact, staff member or admin who is signing out. */
+    internal fun clearAppLock(uid: String) {
+        vault.update { root ->
+            root.optJSONObject("enrollments")?.optJSONObject(uid)
+                ?.takeIf { AccountRole.fromStored(it.optString("role")) != AccountRole.USER }
+                ?.let(::removeAppLock)
+        }
+    }
+
+    private fun removeAppLock(entry: JSONObject) {
+        listOf("pinVerifier", "pinLength", "deviceLockGrant", "entryMethod").forEach(entry::remove)
+        PinLockout.clear(entry)
+        entry.put("failures", 0)
+    }
+
+    /** Returns how long PIN entry stays blocked after too many wrong tries, in milliseconds. */
+    internal fun pinWait(uid: String, now: Long = System.currentTimeMillis()): Long =
+        vault.read().optJSONObject("enrollments")?.optJSONObject(uid)?.let { PinLockout.left(it, clock, now) } ?: 0L
+
+    /**
+     * Verify only the active enrollment and count failures here. SessionAccess handles routing for Users after the
+     * result, and SessionAppLock for every other role.
      *
      * @param uid Account whose PIN is checked.
      * @param pin PIN the user entered for verification.
-     * @param now Time used to check whether the PIN lockout has ended.
+     * @param now Time saved with a wrong try. It only affects a wait that an older version of the app started.
      */
     fun verify(uid: String, pin: String, now: Long = System.currentTimeMillis()): PinResult {
         require(InputPolicy.validPin(pin))
@@ -251,9 +299,10 @@ class DeviceStore(
         vault.update { root ->
             require(root.optString("activeUid") == uid) { "PIN account is no longer active" }
             val saved = root.getJSONObject("enrollments").getJSONObject(uid)
-            require(AccountRole.fromStored(saved.optString("role")) == AccountRole.USER) { "This account does not use a PIN" }
             check(enrollment(uid, saved).allowsAppPin())
-            if (saved.optLong("lockedUntil") > now) {
+            val left = PinLockout.left(saved, clock, now)
+            if (left > 0L) {
+                PinLockout.keep(saved, left, clock)
                 result = PinResult.Rejected(5)
                 return@update
             }
@@ -267,13 +316,8 @@ class DeviceStore(
             saved.put("failures", if (next.failures >= 5) 0 else next.failures)
             if (accepted) {
                 saved.put("pinLength", pin.length)
-                saved.remove("lockedUntil")
-                saved.remove("pinLockouts")
-            } else if (next.failures >= 5) {
-                val previousLockouts = saved.optInt("pinLockouts").coerceIn(0, 5)
-                saved.put("lockedUntil", now + (30_000L shl previousLockouts).coerceAtMost(900_000L))
-                saved.put("pinLockouts", (previousLockouts + 1).coerceAtMost(5))
-            }
+                PinLockout.clear(saved)
+            } else if (next.failures >= 5) PinLockout.start(saved, clock)
             // Record the failed attempt without storing the PIN that was entered.
             if (!accepted) {
                 val logs = root.child("attempts")
@@ -321,7 +365,10 @@ class DeviceStore(
         audit: SettingsEvent? = null
     ) {
         vault.update { root ->
-            root.child("profiles").put(uid, profile.toJson())
+            // Details this phone already opened are kept, so an SOS report still has them offline.
+            val previous = root.optJSONObject("profiles")?.optJSONObject(uid)
+                ?.let { runCatching { UserProfile.fromJson(it) }.getOrNull() }
+            root.child("profiles").put(uid, profile.keepingPrivate(previous).toJson())
             root.child("pendingSync").put(uid, pending)
         }
         audit?.let { recordSettings(uid, it) }
@@ -367,6 +414,31 @@ class DeviceStore(
             root.child("pendingSync").put(uid, pending)
         }
         audit?.let { recordSettings(uid, it) }
+    }
+
+    /**
+     * Returns the check value of the secret word chosen on this phone, or nothing on a phone that never had one.
+     *
+     * @param uid Account whose saved word is read.
+     */
+    internal fun savedTrigger(uid: String): String =
+        vault.read().optJSONObject("enrollments")?.optJSONObject(uid)?.optString("triggerHash").orEmpty()
+
+    /**
+     * Replaces the check value of the same secret word with a stronger one.
+     *
+     * @return False when the word was changed in the meantime. Nothing is saved then.
+     */
+    internal fun replaceTrigger(uid: String, old: String, fresh: String): Boolean {
+        var saved = false
+        vault.update { root ->
+            val entry = root.optJSONObject("enrollments")?.optJSONObject(uid) ?: return@update
+            if (entry.optString("triggerHash") != old) return@update
+            entry.put("triggerHash", fresh)
+            root.optJSONObject("profiles")?.optJSONObject(uid)?.put("triggerHash", fresh)
+            saved = true
+        }
+        return saved
     }
 
     /**
@@ -557,6 +629,10 @@ class DeviceStore(
     fun recordTriggerAttempt(uid: String, id: String, accepted: Boolean) =
         histories.recordTriggerAttempt(uid, id, accepted)
 
+    /** Records whether the phone lock was passed after a trigger. */
+    fun recordDeviceLockAttempt(uid: String, id: String, unlocked: Boolean) =
+        histories.recordDeviceLockAttempt(uid, id, unlocked)
+
     /**
      * Encrypts and saves one private note or incident entry.
      *
@@ -700,6 +776,16 @@ object InputPolicy {
     fun validUsername(value: String) =
         username(value).matches(Regex("[a-z0-9_]{8,24}")) && usernameHasLetter(value)
 
+    /** New staff and admin usernames start with this, and nobody else's may. The server enforces it. */
+    const val ORGANIZATION_USERNAME_PREFIX = "org_"
+
+    /**
+     * Says whether a username is reserved for staff and admin accounts.
+     *
+     * @return True when the normalized username starts with the organization prefix.
+     */
+    fun reservedUsername(value: String) = username(value).startsWith(ORGANIZATION_USERNAME_PREFIX)
+
     /**
      * Existing accounts created under the former four-character minimum remain able to sign in.
      *
@@ -800,8 +886,12 @@ object InputPolicy {
     fun matchesTrigger(value: String, stored: String): Boolean {
         if (!validTrigger(value) || stored.isBlank()) return false
         return if (':' in stored) SecretVerifier.matches(normalizeTrigger(value), stored)
-        else unsaltedTriggerHash(value) == stored || legacyTriggerHash(value) == stored
+        else sameDigest(unsaltedTriggerHash(value), stored) or sameDigest(legacyTriggerHash(value), stored)
     }
+
+    /** Takes the same time wherever the first difference is. */
+    private fun sameDigest(first: String, second: String) =
+        MessageDigest.isEqual(first.toByteArray(Charsets.UTF_8), second.toByteArray(Charsets.UTF_8))
 
     /**
      * Normalizes trigger.
@@ -917,6 +1007,9 @@ enum class SafeEntryMethod {
  * @return True when allows app PIN.
  */
 internal fun DeviceEnrollment.allowsAppPin(): Boolean = hasAppPin
+
+/** Whether a safe contact, staff member or admin has already set up the app lock on this phone. */
+internal fun DeviceEnrollment.hasAppLock(): Boolean = hasAppPin || entryMethod == SafeEntryMethod.DEVICE_LOCK
 
 // Defines PIN and device lock settings.
 

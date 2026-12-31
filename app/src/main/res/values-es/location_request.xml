@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_until_on">Compartiendo con %1$s hasta %2$s</string>
+    <string name="location_until_silent">Se comparte con %1$s hasta %2$s, pero no se ha enviado nada últimamente</string>
+    <string name="location_ended">%1$s todavía puede ver tu última ubicación conocida</string>
+    <string name="location_short_ended">Ve tu última ubicación</string>
+    <string name="location_request_message">¿Puedes compartir tu ubicación conmigo? Tú decides. No se comparte nada si no lo eliges en la aplicación para Android.</string>
+    <string name="location_request_choice">Pedir la ubicación</string>
+    <string name="location_request_ask">¿Pedir su ubicación a %1$s?</string>
+    <string name="location_request_ask_body">Esa persona decide si comparte y durante cuánto tiempo. Si comparte, aparecerá en tu mapa. Hasta entonces solo verás Solicitud enviada.</string>
+    <string name="location_request_already_asked">Ya la pediste en las últimas 24 horas. Si comparte, aparecerá en tu mapa.</string>
+    <string name="location_request_send">Pedir</string>
+    <string name="location_request_sent">Solicitud enviada</string>
+    <string name="location_request_sent_body">Si comparte su ubicación, aparecerá en tu mapa.</string>
+    <string name="location_request_title">%1$s ha pedido tu ubicación</string>
+    <string name="location_request_body">No se comparte nada si tú no lo eliges. «Ahora no» no envía nada, y solo este teléfono lo recuerda.</string>
+    <string name="location_request_timed">Compartir durante un tiempo</string>
+    <string name="location_request_not_now">Ahora no</string>
+    <string name="location_request_starting">Empezando a compartir…</string>
+    <string name="location_request_already">Ya se comparte con %1$s. Puedes cambiarlo en la página de ubicación.</string>
+    <string name="location_request_answered">Has respondido a esta solicitud. Tu respuesta se guarda solo en este teléfono.</string>
+    <string name="location_request_closed">Esta solicitud ya no está abierta. Todavía puedes compartir desde la página de ubicación.</string>
+    <string name="location_short_until">Compartiendo hasta %1$s</string>
+</resources>

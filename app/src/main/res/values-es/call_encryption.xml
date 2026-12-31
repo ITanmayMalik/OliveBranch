@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_not_protected">Esta llamada no se pudo cifrar, así que se detuvo. Abre el chat e inténtalo de nuevo.</string>
+    <string name="call_update_app">Actualiza la aplicación para hacer o contestar llamadas.</string>
+    <string name="call_other_app_outdated">La llamada no se pudo conectar porque la otra persona tiene que actualizar su aplicación.</string>
+    <string name="call_microphone_lost">La conexión se interrumpió y tu micrófono está apagado. Actívalo para que te oigan.</string>
+</resources>

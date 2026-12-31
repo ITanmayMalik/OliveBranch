@@ -641,6 +641,7 @@ private fun feedFailure(error: DatabaseError): Throwable {
 /** Listens to the organization location feed after Firebase verifies the account role. */
 internal class AdminLocationRepository(
     private val databaseProvider: () -> FirebaseDatabase = LocationDatabase::instance,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     /**
      * Keeps the admin map updated whenever a user's phone publishes a new location.
@@ -701,7 +702,7 @@ internal class AdminLocationRepository(
             live = active,
             accuracy = accuracy,
             lastKnown = !active,
-        )
+        ).withFreshness(now())
     }
 
     private companion object {

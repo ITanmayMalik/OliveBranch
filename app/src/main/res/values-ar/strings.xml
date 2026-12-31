@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">لم يتم تسجيل أية محاولات فاشلة.</string>
     <string name="incorrect_pin">رقم التعريف الشخصي غير صحيح</string>
     <string name="safe_home">منزل آمن</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">احفظ الأشخاص الموثوق بهم هنا حتى تتمكن من مراسلتهم أو الاتصال بهم بأمان.</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">احفظ الأشخاص الموثوق بهم هنا حتى تتمكن من مراسلتهم أو الاتصال بهم.</string>
     <string name="edit">تحرير</string>
     <string name="remove">إزالة</string>
     <string name="no_contacts_yet_adding_one_is_optional">لا توجد اتصالات حتى الآن. إضافة واحدة أمر اختياري.</string>
@@ -294,7 +294,6 @@
     <string name="use_device_location">استخدام موقع الجهاز</string>
 
 
-    <string name="delete_managed_account_warning">يؤدي هذا إلى إزالة حساب %1$s نهائيًا من مصادقة Firebase وحذف بيانات الحساب الخاصة به.</string>
 
     <string name="camera_permission_required">مطلوب إذن الكاميرا لالتقاط الصور في غصن الزيتون.</string>
     <string name="grant_camera_permission">منح إذن الكاميرا</string>
@@ -302,7 +301,7 @@
     <string name="take_again">خذ مرة أخرى</string>
     <string name="support_chat_contact">جهة الاتصال الآمنة في محادثة الدعم</string>
     <string name="support_chat_contact_help">اختر جهة اتصال آمنة لديها إذن مسبق للوصول إلى خطة الأمان.</string>
-    <string name="organization_live_map">خريطة الموقع المباشر</string>
+    <string name="organization_live_map">خريطة المواقع</string>
     <string name="organization_location_feed_empty">لم يتم الإبلاغ عن أي موقع مستخدم حتى الآن.</string>
     <string name="support_conversations">محادثات الدعم</string>
     <string name="assigned_users_count">المستخدمون المعيّنون: %1$d</string>
@@ -407,7 +406,7 @@
     <string name="chat_no_contacts_to_add">جميع جهات الاتصال المؤهلة موجودة بالفعل في هذه المحادثة. أضف صديقًا آخر لدعوته إلى هنا.</string>
     <string name="chat_remove_person">إزالة %1$s من هذه المجموعة</string>
     <string name="chat_request_staff_title">دعم الموظفين</string>
-    <string name="chat_request_staff_description">أنشئ محادثة دعم منفصلة تضم جميع الأشخاص الموجودين في هذه المحادثة.</string>
+    <string name="chat_request_staff_description">أنشئ محادثة دعم منفصلة بينك وبين أحد الموظفين. لن تتم إضافة الآخرين في هذه المحادثة.</string>
     <string name="chat_request_staff_button">طلب موظف</string>
     <string name="chat_action_requires_sign_in">سجّل الدخول عبر الإنترنت لإضافة أشخاص أو طلب دعم الموظفين.</string>
     <string name="chat_organization_member">فريق دعم Olive</string>
@@ -499,7 +498,7 @@
     <string name="email_consent_required">يرجى تحديد مربع الموافقة على تلقي الرسائل عبر البريد الإلكتروني، أو مسح حقل البريد الإلكتروني.</string>
     <string name="email_notifications_label">إشعارات البريد الإلكتروني</string>
     <string name="email_invalid_message">أدخل عنوان بريد إلكتروني صالحاً.</string>
-    <string name="password_recovery_help">استخدم كلمة مرور حسابك في Olive Branch لاستعادة المحادثات والملفات المشفرة على جهاز جديد. تبقى مفاتيح الاسترداد على جهازك؛ وتتحقق Firebase Authentication بشكل منفصل من كلمة مرور تسجيل الدخول.</string>
+    <string name="password_recovery_help">كلمة مرور حسابك تستعيد أيضًا محادثاتك وملفاتك المشفرة على جهاز جديد. ويمكن لأي شخص يعرفها أن يفعل ذلك. تتلقى خدمة تسجيل الدخول كلمة المرور هذه عند دخولك، لذلك فهذا ليس نظام «معرفة صفرية». اختر كلمة مرور قوية ولا تشاركها.</string>
     <string name="password_recovery_warning">بمجرد التفعيل، يبقى استرداد كلمة المرور مفعّلاً بشكل دائم لحماية وصولك إلى البيانات المشفرة على الأجهزة الجديدة.</string>
     <string name="password_recovery_dialog_prompt">أدخل كلمة مرور حسابك في Olive Branch لتفعيل استرداد الحساب.</string>
     <string name="password_recovery_add">إعداد كلمة مرور الاسترداد</string>
@@ -561,4 +560,6 @@
     <string name="camera_zoom_unavailable">تكبير الكاميرا غير متاح</string>
     <string name="camera_photo_failed">فشل التقاط الصورة</string>
     <string name="camera_video_failed">فشل تسجيل الفيديو</string>
+    <string name="chat_keys_changed_warning">تغيّرت مفاتيح تشفير هذه المحادثة بشكل غير متوقع. ربما عبث بها شخص ما. لا يزال بإمكانك إرسال الرسائل.</string>
+    <string name="chat_new_device_warning">أُضيف جهاز جديد غير مؤكَّد إلى أحد الحسابات في هذه المحادثة. يمكنه قراءة الرسائل هنا.</string>
 </resources>

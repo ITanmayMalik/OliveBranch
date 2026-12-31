@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_section_locked">هذا القسم مشفّر ولا يمكن فتحه على هذا الهاتف. لم يُحذف أي شيء، وقد لا يكون النص المعروض محدّثًا. سجّل الدخول مرة أخرى بكلمة مرور حسابك لفتحه.</string>
+</resources>

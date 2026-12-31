@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_wait_title">Todavía no ha respondido nadie</string>
+    <string name="support_wait_body">No sabemos cuánto tardará. Si quieres hablar con alguien ahora, puedes llamar a una de estas líneas.</string>
+    <string name="support_wait_line">%1$s: %2$s</string>
+    <string name="support_wait_general_line">211 Canadá</string>
+    <string name="support_wait_danger">Si estás en peligro en este momento, llama al 911.</string>
+    <string name="support_wait_call_failed">Este teléfono no pudo abrir el marcador. Puedes llamar al número desde cualquier teléfono.</string>
+</resources>

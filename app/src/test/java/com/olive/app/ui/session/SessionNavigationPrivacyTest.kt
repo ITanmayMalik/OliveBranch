@@ -36,7 +36,7 @@ class SessionNavigationPrivacyTest {
             assertNull(r.state.message)
             assertTrue(r.safePageHistory.isEmpty())
             assertEquals(SafePage.Home, r.state.page)
-            assertEquals(when(role) { AccountRole.USER -> SessionScreen.Cover; AccountRole.SAFE_CONTACT -> SessionScreen.Safe; else -> SessionScreen.Portal }, r.state.screen)
+            assertEquals(when(role) { AccountRole.USER -> SessionScreen.Cover; else -> SessionScreen.Locked }, r.state.screen)
         }
     }
 

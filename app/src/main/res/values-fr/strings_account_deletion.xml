@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Admins: confirming an account deletion, and why the server refused one. -->
+<resources>
+    <string name="account_delete_note">Les messages et les fichiers partagés dans les discussions restent visibles pour les autres personnes. Un compte avec une urgence ouverte ne peut pas être supprimé.</string>
+    <string name="account_delete_type">Tapez %1$s pour confirmer</string>
+    <string name="account_delete_open_emergency">Ce compte a une urgence ouverte, donc la suppression n\'est pas terminée. Marquez l\'urgence comme résolue, puis supprimez de nouveau le compte.</string>
+    <string name="account_delete_last_admin">Le dernier compte administrateur ne peut pas être supprimé, et votre propre compte administrateur doit encore être actif.</string>
+    <string name="account_delete_admin_busy">Un autre compte administrateur est en cours de suppression. Réessayez dans deux minutes.</string>
+    <string name="account_delete_mismatch">Le nom d\'utilisateur saisi ne correspond pas à ce compte.</string>
+    <string name="account_delete_incomplete">Le compte n\'a pas été complètement supprimé. Supprimez-le de nouveau pour terminer.</string>
+    <string name="account_delete_gone">Ce compte n\'existe plus. Actualisez la liste.</string>
+    <string name="account_delete_protected">Ce compte protégé ne peut pas être supprimé.</string>
+    <string name="account_delete_still_running">La suppression du compte est peut-être encore en cours. Actualisez la liste dans quelques minutes. Si le compte y est toujours, supprimez-le de nouveau.</string>
+</resources>

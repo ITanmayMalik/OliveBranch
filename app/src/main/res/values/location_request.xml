@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_until_on">Sharing with %1$s until %2$s</string>
+    <string name="location_until_silent">Sharing with %1$s is on until %2$s, but nothing was sent lately</string>
+    <string name="location_ended">%1$s can still see your last known place</string>
+    <string name="location_short_ended">Sees your last place</string>
+    <string name="location_request_message">Can you share your location with me? You decide. Nothing is shared unless you choose it in the Android app.</string>
+    <string name="location_request_choice">Ask for location</string>
+    <string name="location_request_ask">Ask %1$s for their location?</string>
+    <string name="location_request_ask_body">They decide if and for how long they share. If they share, it shows on your map. Until then you only see Requested.</string>
+    <string name="location_request_already_asked">You already asked in the last 24 hours. If they share, it shows on your map.</string>
+    <string name="location_request_send">Ask</string>
+    <string name="location_request_sent">Requested</string>
+    <string name="location_request_sent_body">If they share their location, it shows on your map.</string>
+    <string name="location_request_title">%1$s asked for your location</string>
+    <string name="location_request_body">Nothing is shared unless you choose it. Not now sends nothing, and only this phone remembers it.</string>
+    <string name="location_request_timed">Share for a set time</string>
+    <string name="location_request_not_now">Not now</string>
+    <string name="location_request_starting">Starting to share…</string>
+    <string name="location_request_already">Sharing with %1$s is already on. You can change it on the location page.</string>
+    <string name="location_request_answered">You answered this request. Your answer is saved only on this phone.</string>
+    <string name="location_request_closed">This request is no longer open. You can still share from the location page.</string>
+    <string name="location_short_until">Sharing until %1$s</string>
+</resources>

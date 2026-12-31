@@ -150,9 +150,7 @@ test("account settings validate new credentials and rotate only a confirmed entr
   await page.getByRole("button", { name: "Change PIN", exact: true }).click();
   await expect(page.getByText("Browser PIN updated.")).toBeVisible();
   await page.locator("summary", { hasText: "Android cover trigger" }).click();
-  await page.getByLabel("New trigger phrase", { exact: true }).fill("synthetic fitness cover");
-  await page.getByRole("button", { name: "Save trigger" }).click();
-  await expect(page.getByText("Cover trigger updated.")).toBeVisible();
+  await expect(page.getByText("The secret word is kept only on the phone where you chose it.")).toBeVisible();
 });
 
 test("browser PIN supports a short PIN on a narrow screen", async ({ page }) => {

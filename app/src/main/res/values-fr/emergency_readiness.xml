@@ -3,7 +3,7 @@
     <string name="emergency_readiness_title">Préparation aux urgences</string>
     <string name="emergency_readiness_location">Autorisez la localisation pour inclure vos coordonnées dans un rapport d’urgence et aider les intervenants à vous trouver.</string>
     <string name="emergency_readiness_device_location">Activez la localisation de l’appareil pour ajouter votre position au rapport d’urgence.</string>
-    <string name="emergency_readiness_background">Autorisez la localisation en arrière-plan pour que les administrateurs puissent continuer à voir votre position si vous quittez l’application.</string>
+    <string name="emergency_readiness_background">Autorisez la localisation en arrière-plan pour que le personnel et les administrateurs puissent continuer à voir votre position si vous quittez l’application, comme vous l’avez accepté.</string>
     <string name="emergency_readiness_notifications">Activez les notifications pour voir l’avis lorsque le partage de position est actif.</string>
     <string name="emergency_readiness_allow_location">Autoriser la localisation</string>
     <string name="emergency_readiness_enable_location">Activer la localisation</string>

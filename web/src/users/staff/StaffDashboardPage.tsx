@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Button } from "../../components/SharedComponents";
+import { useKeptWhileLocked } from "../../session/useKeptWhileLocked";
 import { useSession } from "../../session/SessionProvider";
 import { accounts, cloudMode } from "../../services/AccountService";
 import { register } from "../../services/MessagingService";
@@ -16,7 +17,7 @@ import {
   type AdminLiveLocation,
 } from "../../services/EmergencyResponseService";
 import {
-  loadPlan,
+  openPlanSection,
   observeSafetyAccess,
   setStaffAvailability,
   staffConsultations,
@@ -25,7 +26,7 @@ import {
 import { ConsultationWorkspace } from "./ConsultationWorkspace";
 import { StaffShiftCard } from "./StaffShiftCard";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
-import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
+import { StaffAccountSettingsPanel } from "../shared/StaffAccountSettingsPanel";
 import {
   OrganizationWorkspace,
   WorkspaceShortcuts,
@@ -86,7 +87,7 @@ export default function StaffPortal() {
   const [liveLocations, setLiveLocations] = useState<Record<string, AdminLiveLocation>>({});
   const [locationsLoading, setLocationsLoading] = useState(cloudMode);
   const [locationsError, setLocationsError] = useState("");
-  const [view, setView] = useState<StaffView>("home");
+  const [view, setView] = useKeptWhileLocked<StaffView>("staff-view", "home");
 
   // Reload staff tickets when the signed-in session changes.
   const identity = accounts.identity;
@@ -206,7 +207,7 @@ export default function StaffPortal() {
             busy={session.busy}
             onChange={setPlan}
             onOpen={(ownerUid) =>
-              void session.perform(async () => setPlan(await loadPlan(ownerUid)))
+              void session.perform(async () => setPlan(await openPlanSection(ownerUid, "primary_documents")))
             }
             onCompleted={() =>
               setConsultations((current) =>
@@ -224,7 +225,7 @@ export default function StaffPortal() {
           error={locationsError}
         />
       )}
-      {view === "settings" && <OrganizationSettingsPanel />}
+      {view === "settings" && <StaffAccountSettingsPanel />}
     </OrganizationWorkspace>
   );
 }

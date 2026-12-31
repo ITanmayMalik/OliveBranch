@@ -72,7 +72,7 @@ The fake screens in `index.html` and `tour-app.css` were hand-built from reading
   - The admin location feed is protected by role rules, not end-to-end encrypted.
   - Safety plans are not end-to-end encrypted.
   - Group chat has no re-keying.
-  - The PIN and trigger word never leave the device.
+  - The PIN and trigger word stay on the phone. A new phone asks for a trigger again. Firebase Authentication still receives the sign-in password.
   - Account recovery uses OPAQUE (say "opaque").
 - "Recovery key" is wrong. The feature is a **recovery password**, which is the account password. It only works if she turned on "Set up recovery password" earlier on her phone. The web sign-in shows "Unlock encrypted access". It also has Quick Exit and Sign out. Do not claim nothing is left on the laptop.
 - Language is taken from the device locale. It is not a field in onboarding.

@@ -62,7 +62,7 @@ class VoipManagerTest {
         assertEquals(2, attempts)
         attempts = 0
         assertThrows(java.net.SocketTimeoutException::class.java) {
-            runBlocking { manager.startCall("Group", "owner", listOf("friend"), conversationId = "group") }
+            runBlocking { manager.startCall("Group", "owner", listOf("friend"), conversationId = "group", callKey = "test-call-key") }
         }
         assertEquals(1, attempts)
     }
@@ -83,6 +83,7 @@ class VoipManagerTest {
             listOf("user-2", "user-3"),
             callerName = "Alice",
             conversationId = "conversation-1",
+            callKey = "test-call-key",
         )
 
         assertEquals("call-1", call.callId)
@@ -114,6 +115,7 @@ class VoipManagerTest {
             "caller-1",
             listOf("user-2", "user-3"),
             conversationId = "conversation-1",
+            callKey = "test-call-key",
         )
 
         assertEquals(listOf("user-3"), call.undeliveredInviteeIds)
@@ -363,6 +365,7 @@ class VoipManagerTest {
                         callerId,
                         participants,
                         conversationId = "conversation-1",
+                        callKey = "test-call-key",
                     )
                 }
             }

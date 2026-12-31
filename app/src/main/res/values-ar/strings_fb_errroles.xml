@@ -3,7 +3,7 @@
     <string name="err_org_profile_finish">تعذر إكمال ملفك الشخصي.</string>
     <string name="err_org_profile_save">تعذر حفظ ملفك الشخصي.</string>
     <string name="err_account_create">تعذر إنشاء الحساب.</string>
-    <string name="err_username_taken">اسم المستخدم هذا مستخدم بالفعل. اختر اسمًا آخر.</string>
+    <string name="err_username_taken">اختر اسم مستخدم آخر.</string>
     <string name="err_account_delete">تعذر حذف الحساب.</string>
     <string name="err_accounts_load">تعذر تحميل الحسابات.</string>
     <string name="err_staff_load">تعذر تحميل الموظفين.</string>

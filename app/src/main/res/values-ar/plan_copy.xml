@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_copy_open">الخطة المرسلة مع نداء الاستغاثة</string>
+    <string name="plan_copy_close">إغلاق</string>
+    <string name="plan_copy_sent">أُرسلت في %1$s. يمكن للشخص أن يرى أنك فتحتها.</string>
+    <string name="plan_copy_missing">غير موجود في هذه النسخة لأن هاتفه لم يستطع فتحه: %1$s</string>
+    <string name="plan_copy_other_version">%1$s، نسخة أخرى</string>
+    <string name="plan_copy_unavailable">تعذّر فتح نسخة الخطة. ربما لم تصل بعد، أو أن الوصول المشفّر مقفل. حاول مرة أخرى.</string>
+</resources>

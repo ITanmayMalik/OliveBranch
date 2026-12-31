@@ -91,6 +91,8 @@ internal data class SessionMessagingState(
     val messagingBusy: Boolean = false,
     val messagingNeedsReconnect: Boolean = false,
     val conversationLoadFailed: Boolean = false,
+    val chatKeyWarning: Boolean = false,
+    val chatDeviceWarning: Boolean = false,
 )
 
 internal data class SessionDashboardState(
@@ -135,7 +137,14 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
 
     var screen: SessionScreen
         get() = navigationSnapshot.screen
-        set(value) = updateNavigation { it.copy(screen = if (value == SessionScreen.Safe && !canEnterSafe()) SessionScreen.Cover else value) }
+        set(value) = updateNavigation { it.copy(screen = allowedScreen(value)) }
+
+    /** Private screens need an unlocked session. A User falls back to the cover, everyone else to the app lock. */
+    private fun allowedScreen(value: SessionScreen) = when {
+        value != SessionScreen.Safe && value != SessionScreen.Portal || canEnterSafe() -> value
+        accountRole == AccountRole.USER -> SessionScreen.Cover
+        else -> SessionScreen.Locked
+    }
     var pinChallengeVersion: Int
         get() = navigationSnapshot.pinChallengeVersion
         set(value) = updateNavigation { it.copy(pinChallengeVersion = value) }
@@ -337,6 +346,12 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
     var conversationLoadFailed: Boolean
         get() = messagingSnapshot.conversationLoadFailed
         set(value) = updateMessaging { it.copy(conversationLoadFailed = value) }
+    var chatKeyWarning: Boolean
+        get() = messagingSnapshot.chatKeyWarning
+        set(value) = updateMessaging { it.copy(chatKeyWarning = value) }
+    var chatDeviceWarning: Boolean
+        get() = messagingSnapshot.chatDeviceWarning
+        set(value) = updateMessaging { it.copy(chatDeviceWarning = value) }
 
     private val dashboardFlow = MutableStateFlow(SessionDashboardState())
     val dashboardState = dashboardFlow.asStateFlow()
@@ -380,6 +395,8 @@ internal class SessionState(private val canEnterSafe: () -> Boolean) {
             activeConversation = null,
             chatMessages = emptyList(),
             conversationLoadFailed = false,
+            chatKeyWarning = false,
+            chatDeviceWarning = false,
             messagingBusy = false,
             messagingNeedsReconnect = false,
         )

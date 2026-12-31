@@ -28,9 +28,18 @@ import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { friendlyError, newEvent, type Page } from "../../../domain/DomainModels";
 import { accounts } from "../../../services/AccountService";
 import { ProfileAvatar } from "../auth/ProfilePhoto";
-import { observePlan } from "../../../services/SafetyPlanService";
+import { observeEmergencyRead, observePlan, type PlanAccessEntry } from "../../../services/SafetyPlanService";
 import { register } from "../../../services/MessagingService";
-import { submitEmergencyAlert } from "../../../services/EmergencyResponseService";
+import {
+  attachEmergencyMaterial,
+  claimEmergencyLog,
+  discardEmergency,
+  observeEmergency,
+  retryEmergency,
+  sendEmergency,
+  type EmergencyMaterial,
+  type SosStatus,
+} from "../../../services/PendingEmergency";
 import Activity from "./ActivityHistoryPage";
 import Home from "./SafeAppDashboard";
 import { PageGuide } from "./PageGuide";
@@ -110,9 +119,14 @@ export default function SafeApp() {
   const [activeTourStepId, setActiveTourStepId] = useState<string | null>(null);
   const [completedAt, setCompletedAt] = useState(0);
   const [dismissedAt, setDismissedAt] = useState(0);
+  const [emergencyRead, setEmergencyRead] = useState<PlanAccessEntry | null>(null);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [emergencyBusy, setEmergencyBusy] = useState(false);
-  const [result, setResult] = useState<{ status: "saved" | "unsaved" | "failed" | "preview"; message: string } | null>(null);
+  const [sos, setSos] = useState<SosStatus | null>(null);
+  const [resultOpen, setResultOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [hiddenSos, setHiddenSos] = useState("");
+  const material = useRef<EmergencyMaterial>(null!);
   const currentAccount = useRef(uid || p.username);
   const openDocuments = useRef(false);
   const resultPanel = useRef<HTMLDivElement>(null);
@@ -120,13 +134,31 @@ export default function SafeApp() {
     currentAccount.current = uid || p.username;
     return () => { currentAccount.current = ""; };
   }, [uid, p.username]);
+  material.current = {
+    identity: identity ?? { uid: p.username, username: p.username, role: p.role },
+    profile: p,
+    entries: s.history.private_entries,
+    stillOpen: () => currentAccount.current === (uid || p.username),
+  };
+  const sosOwner = material.current.identity.uid;
   useEffect(() => {
-    if (result) resultPanel.current?.querySelector("button")?.focus();
+    if (!s.cloudMode || p.role !== "USER") return;
+    const stop = observeEmergency(sosOwner, setSos);
+    const detach = attachEmergencyMaterial(sosOwner, () => material.current);
+    return () => { stop(); detach(); };
+  }, [sosOwner, p.role, s.cloudMode]);
+  useEffect(() => {
+    if (sos?.alert !== "sent" || !material.current.stillOpen() || !claimEmergencyLog(sos.id)) return;
+    void Promise.resolve().then(() => s.record("triggers", newEvent("Sent emergency alert"))).catch(() => undefined);
+  }, [sos?.id, sos?.alert]);
+  const showResult = resultOpen && Boolean(notice || sos);
+  useEffect(() => {
+    if (showResult) resultPanel.current?.querySelector("button")?.focus();
     else if (openDocuments.current) {
       openDocuments.current = false;
       heading.current?.focus();
     }
-  }, [result]);
+  }, [showResult]);
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" });
     if (previousPage.current !== s.page) heading.current?.focus({ preventScroll: true });
@@ -147,6 +179,27 @@ export default function SafeApp() {
     }).catch(() => undefined);
     return () => { active = false; stop?.(); };
   }, [uid, p.role, s.cloudMode]);
+  // Shown until the person dismisses it, also after signing in again.
+  const emergencyReadKey = `olive-notice-seen:${uid}`;
+  useEffect(() => {
+    setEmergencyRead(null);
+    if (!uid || p.role !== "USER" || !s.cloudMode) return;
+    let active = true;
+    let stop: (() => void) | undefined;
+    void observeEmergencyRead(uid, (entry) => {
+      let seen = 0;
+      try { seen = Number(window.localStorage.getItem(emergencyReadKey)) || 0; } catch { /* Show it again. */ }
+      if (active && entry.at > seen) setEmergencyRead(entry);
+    }).then((cleanup) => {
+      if (active) stop = cleanup;
+      else cleanup();
+    }).catch(() => undefined);
+    return () => { active = false; stop?.(); };
+  }, [uid, p.role, s.cloudMode]);
+  const dismissEmergencyRead = () => {
+    try { window.localStorage.setItem(emergencyReadKey, String(emergencyRead?.at ?? 0)); } catch { /* Shown next time. */ }
+    setEmergencyRead(null);
+  };
   const isSafeContact = p.role === "SAFE_CONTACT";
   const groups = isSafeContact ? contactNavigation : navigation;
   const CurrentPage = pages[s.page];
@@ -204,38 +257,67 @@ export default function SafeApp() {
 
   const handleConfirmEmergency = async () => {
     if (emergencyBusy) return;
-    setResult(null);
+    setResultOpen(false);
+    setNotice("");
+    setHiddenSos("");
     setEmergencyBusy(true);
     setEmergencyOpen(false);
-    const stillOpen = () => currentAccount.current === (uid || p.username);
+    const { stillOpen } = material.current;
     try {
-      const activeIdentity = identity ?? {
-        uid: p.username,
-        username: p.username,
-        role: p.role,
-      };
-      const { pdfAttached } = await submitEmergencyAlert({
-        identity: activeIdentity,
-        profile: p,
-        entries: s.history.private_entries,
-        cloudMode: s.cloudMode,
-        stillOpen,
-      });
-      if (!stillOpen()) return;
       if (!s.cloudMode) {
-        setResult({ status: "preview", message: "Local preview. No alert was sent." });
+        setNotice("Local preview. No alert was sent.");
+        setResultOpen(true);
         return;
       }
-      setResult(pdfAttached
-        ? { status: "saved", message: "Administrators were alerted. The PDF is in Documents." }
-        : { status: "unsaved", message: "Administrators were alerted, but the PDF was not saved." });
-      void Promise.resolve().then(() => s.record("triggers", newEvent("Sent emergency alert"))).catch(() => undefined);
+      const status = await sendEmergency(material.current);
+      if (!stillOpen()) return;
+      setSos(status);
+      setResultOpen(true);
     } catch (error) {
-      if (stillOpen()) setResult({ status: "failed", message: friendlyError(error) });
+      if (!stillOpen()) return;
+      setNotice(friendlyError(error));
+      setResultOpen(true);
     } finally {
       setEmergencyBusy(false);
     }
   };
+  const closeResult = () => setResultOpen(false);
+  const unsent = sos && sos.alert !== "sent";
+  const noAdmins = sos?.alert === "sent" && sos.adminCount === 0;
+  const sosTitle = !sos ? "Emergency alert not sent"
+    : sos.alert === "sent" ? (noAdmins ? "Emergency alert saved" : "Emergency alert sent")
+      : sos.unconfirmed ? "Emergency alert not confirmed"
+        : sos.alert === "waiting" ? "Emergency alert not sent yet" : "Emergency alert not sent";
+  const sosMessage = !sos ? notice
+    : sos.alert === "sent" ? (noAdmins
+      ? "Your alert was saved, but there is no administrator to receive it. Contact emergency services or someone you trust."
+      : sos.adminCount === undefined ? "Alert sent to Olive Branch."
+        : "Alert sent to administrators. This doesn't mean anyone has seen it yet.")
+      : sos.alert === "refused" ? "Not sent. Olive Branch refused this alert."
+        : sos.alert === "waiting" ? (sos.unconfirmed ? "Not confirmed yet. Trying again." : "Not sent yet. Trying again.")
+          : sos.unconfirmed ? "Not confirmed. It has been more than 30 minutes, so it will not be sent again automatically."
+            : "Not sent. It has been more than 30 minutes, so it will not be sent automatically.";
+  const sosSteps = sos && (
+    <>
+      <p>{sos.location === "sent" ? "Location sent once. It will not update."
+        : sos.location === "pending" ? "Location not sent yet." : "Location not sent."}</p>
+      <p>{sos.pdf === "sent" ? "PDF saved in Documents."
+        : sos.pdf === "pending" ? "PDF not saved yet." : "PDF not saved."}</p>
+      <p>This does not call 911 or emergency services.</p>
+    </>
+  );
+  const sosActions = sos && (unsent || noAdmins) && (
+    <>
+      <a className="button outline" href="tel:911"><PhoneCall size={16} aria-hidden="true" /> Call 911</a>
+      {unsent && sos.alert !== "refused" && (
+        <Button onClick={() => void retryEmergency(sosOwner)}>{sos.alert === "expired" ? "Send now" : "Try again"}</Button>
+      )}
+      {(sos.alert === "expired" || sos.alert === "refused") && (
+        <Button variant="quiet" onClick={() => { setResultOpen(false); void discardEmergency(sosOwner); }}>Discard</Button>
+      )}
+    </>
+  );
+  const sosKey = sos ? `${sos.id}:${sos.alert}:${sos.location}:${sos.pdf}` : "";
 
   return (
     <WalkthroughActionContext.Provider
@@ -323,6 +405,26 @@ export default function SafeApp() {
               <button className="text-link" onClick={() => setDismissedAt(completedAt)}>Dismiss</button>
             </div>
           )}
+          {emergencyRead && (
+            <div className="status-banner" role="status">
+              An administrator{emergencyRead.name ? ` (${emergencyRead.name})` : ""} read your safety plan during an
+              emergency on {new Date(emergencyRead.at).toLocaleString()}. Reason: {emergencyRead.reason}{" "}
+              {s.page !== "SafetyPlan" && (
+                <button className="text-link" onClick={() => navigate("SafetyPlan")}>Open safety plan</button>
+              )}{" "}
+              <button className="text-link" onClick={dismissEmergencyRead}>Dismiss</button>
+            </div>
+          )}
+          {sos && !showResult && !emergencyBusy && hiddenSos !== sosKey && (
+            <div className="status-banner status-error" role="status">
+              <div className="emergency-result">
+                <p>{sosMessage}</p>
+                {sosSteps}
+                {sosActions}
+              </div>
+              {!unsent && <button className="text-link" onClick={() => setHiddenSos(sosKey)}>Dismiss</button>}
+            </div>
+          )}
           {s.message && (
             <div className="status-banner" role="status">
               {s.message}
@@ -380,20 +482,26 @@ export default function SafeApp() {
           </div>
         </Modal>
       )}
-      {result && (
-        <Modal title={result.status === "saved" ? "Emergency PDF saved"
-          : result.status === "unsaved" ? "Emergency PDF not saved" : "Emergency alert not sent"} onClose={() => setResult(null)}>
+      {showResult && (
+        <Modal title={sosTitle} onClose={closeResult}>
           <div className="emergency-result" ref={resultPanel}>
-            <p>{result.message}</p>
-            {result.status === "saved" && (
+            <div className="emergency-result" role="status">
+              <p>{sosMessage}</p>
+              {sosSteps}
+            </div>
+            {sos?.alert === "sent" && sos.pdf === "sent" && (
               <Button onClick={() => {
                 openDocuments.current = true;
-                setResult(null);
+                setHiddenSos(sosKey);
+                closeResult();
                 navigate("Documents");
               }}>Open Documents</Button>
             )}
-            {result.status === "failed" && <Button onClick={handleConfirmEmergency}>Try again</Button>}
-            <Button variant="quiet" onClick={() => setResult(null)}>OK</Button>
+            {sosActions}
+            <Button variant="quiet" onClick={() => {
+              if (!unsent) setHiddenSos(sosKey);
+              closeResult();
+            }}>OK</Button>
           </div>
         </Modal>
       )}
@@ -401,8 +509,8 @@ export default function SafeApp() {
         <Modal title="Send emergency alert?" onClose={() => setEmergencyOpen(false)}>
           <div className="emergency-confirm-modal" data-testid="user-emergency-confirm-modal">
             <p>
-              Alert Olive Branch administrators and save a private PDF in Documents.
-              Your location is shared if you allow it. This does not call 911.
+              Send an alert to admins only and save a private PDF in Documents. The English report includes all saved, non-deleted incidents, not just records marked as evidence.
+              Your location is sent once if you allow it. Admins and staff can see it. This does not call 911 or emergency services.
             </p>
             <div className="emergency-confirm-actions">
               <Button variant="emergency" onClick={() => void handleConfirmEmergency()}>

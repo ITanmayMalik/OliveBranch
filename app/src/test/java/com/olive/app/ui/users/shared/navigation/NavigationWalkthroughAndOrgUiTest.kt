@@ -29,7 +29,7 @@ import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.admin.AdminAccounts
 import com.olive.app.ui.users.shared.auth.Credentials
 import com.olive.app.ui.users.shared.organization.OrganizationProfileSetup
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import com.olive.app.ui.users.shared.walkthrough.SafeWalkthroughScreen
 import com.olive.app.ui.users.shared.walkthrough.WalkthroughCoachmarkOverlay
 import com.olive.app.ui.users.shared.walkthrough.WalkthroughVisits
@@ -93,7 +93,7 @@ class NavigationWalkthroughAndOrgUiTest {
     }
 
     @Test
-    fun organizationSettingsAdminAccountsConsultationsAndCredentialsWork() {
+    fun staffAccountSettingsAdminAccountsConsultationsAndCredentialsWork() {
         createUiTestSession(role = AccountRole.ADMIN, screen = SessionScreen.Portal, localMode = true).use { handle ->
             handle.session.runtime.state.profile = UserProfile(
                 username = "admin_1",
@@ -112,7 +112,7 @@ class NavigationWalkthroughAndOrgUiTest {
             compose.setContent {
                 OliveUiTestHost {
                     when (stage) {
-                        0 -> OrganizationSettings(handle.session, onBack = {})
+                        0 -> StaffAccountSettings(handle.session, onBack = {})
                         1 -> OrganizationProfileSetup(handle.session)
                         2 -> AdminAccounts(handle.session, onBack = {}, onCreate = {}, onDelete = {})
                         3 -> SafetyConsultations(handle.session, onBack = {})

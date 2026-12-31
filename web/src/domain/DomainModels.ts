@@ -38,6 +38,7 @@ export interface Profile {
   language: string;
   situation: string;
   region: string;
+  /** Always empty here. The word that opens the Android app from a cover stays on the phone where it was chosen. */
   triggerHash: string;
   contacts: Contact[];
   address: Address;
@@ -50,6 +51,10 @@ export interface Profile {
   phone: string;
   // Answers that shape the safety plan. The phone app reads the same names.
   safetyIntake?: SafetyIntake;
+  // Private fields encrypted on a device (ProfilePrivacy.ts).
+  encryptedPrivate?: Record<string, unknown>;
+  // Never stored: some of those fields could not be opened here, so their blanks do not mean empty.
+  privateLocked?: boolean;
 }
 export interface SafetyIntake {
   completed: boolean;
@@ -90,6 +95,7 @@ export interface Event {
   action?: string;
   source?: string;
   pinAttempts?: number;
+  phoneLockDismissals?: number;
   lastResult?: string;
   changes?: { field: string; before: string; after: string }[];
   error?: string;
@@ -111,17 +117,27 @@ export interface Envelope {
 export interface WrappedKey {
   salt: string;
   box: Envelope;
+  /** Set for a PIN: a second lock around the box, whose key this browser can use but never give out. */
+  guard?: CryptoKey;
 }
+/** A blocked PIN leaves only the owner ID for locked emergency entry. */
+export type BrowserEntry = Enrollment | { uid: string; pinKey?: never; pinLength?: never; lockLeft?: never; lockedUntil?: never; webCover?: "GAME" };
 export interface Enrollment {
   uid: string;
   username: string;
   webCover: "GAME";
   role: Role;
-  triggerHash: string;
   pinKey: WrappedKey;
+  /** Names the server's half of this PIN. Absent in local demo accounts and in PINs saved by earlier versions. */
+  pinServer?: { id: string; salt: string };
   pinLength?: number;
   failures: number;
+  /** Saved by earlier versions, as a date that changing the clock could pass. */
   lockedUntil?: number;
+  /** How much of a PIN wait is left, which wait it is, and the website's time when that was noted. */
+  lockLeft?: number;
+  lockId?: string;
+  lockServer?: { at: number; left: number };
   pinLockouts?: number;
   pinAttempt?: number;
 }
@@ -184,6 +200,9 @@ export const normalizeUsername = (v: string) => v.trim().toLowerCase();
 // Account sign-in: Validates a username. It requires 8–24 lowercase letters, numbers, or underscores and at least one letter.
 export const validUsername = (v: string) =>
   /^(?=.*[a-z])[a-z0-9_]{8,24}$/.test(normalizeUsername(v));
+// Account sign-in: New staff and admin usernames start with this, and nobody else's may. The server enforces it.
+export const ORGANIZATION_USERNAME_PREFIX = "org_";
+export const reservedUsername = (v: string) => normalizeUsername(v).startsWith(ORGANIZATION_USERNAME_PREFIX);
 // Account sign-in: Validates a password. It checks the length and requires a letter, number, and special character.
 export const validPassword = (v: string) =>
   v.length >= 8 &&

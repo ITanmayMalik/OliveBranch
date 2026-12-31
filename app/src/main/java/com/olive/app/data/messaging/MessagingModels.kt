@@ -95,6 +95,10 @@ data class ChatConversation(
     // Written only by the server. Zero means the assigned staff member is on duty.
     val staffClockedOutAt: Long = 0L,
     val staffHandoverChoice: String = "",
+    val createdAt: Long = 0L,
+    val keyGeneration: Long = 0L,
+    val roomKeyGeneration: Long = 0L,
+    val keyHistory: String = "",
 ) {
     /**
      * Gives support staff an anonymous, stable label without exposing the user's account name.

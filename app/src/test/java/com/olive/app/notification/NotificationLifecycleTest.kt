@@ -142,5 +142,23 @@ class NotificationLifecycleTest {
         LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency","recipientId" to "other","emergencyId" to "foreign"))
         assertEquals(2,notifications.allNotifications.size)
         assertTrue(manager.notificationChannels.any { it.id==OliveNotificationManager.CHANNEL_SAFE_UPDATES })
+        LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency","recipientId" to "owner","emergencyId" to "second"))
+        assertEquals(3,notifications.allNotifications.size)
+        val alerts=notifications.allNotifications.filter { it.channelId==OliveNotificationManager.CHANNEL_PRIORITY_UPDATES }
+        assertEquals(2,alerts.size)
+        assertEquals(2,manager.activeNotifications.map { it.tag }.filter { it.startsWith("emergency:owner:") }.distinct().size)
+
+        // A later round of the same emergency uses the same tag, so it must be allowed to ring again.
+        LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency","recipientId" to "owner","emergencyId" to "second"))
+        val again=notifications.getNotification("emergency:owner:second",0)
+        assertEquals(0,again.flags and android.app.Notification.FLAG_ONLY_ALERT_ONCE)
+
+        LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency_check_up","recipientId" to "other","emergencyId" to "second"))
+        assertNull(notifications.getNotification("emergency-check:owner:second",0))
+        LocalNotificationEventHandler.onFcmMessageReceived(f.application,mapOf("type" to "emergency_check_up","recipientId" to "owner","emergencyId" to "second"))
+        val check=notifications.getNotification("emergency-check:owner:second",0)
+        assertEquals(OliveNotificationManager.CHANNEL_PRIORITY_UPDATES,check.channelId)
+        assertEquals(android.app.Notification.VISIBILITY_PRIVATE,check.visibility)
+        assertNotNull(check.publicVersion)
     }
 }

@@ -1,6 +1,9 @@
 // Tests wrapped keys and document metadata for approved viewers.
 package com.olive.app.data
 
+import com.google.firebase.firestore.Transaction
+import com.olive.app.data.account.AccountIdentity
+import com.olive.app.data.messaging.SecureChatRepository
 import com.olive.app.data.account.PrivateEntry
 import com.olive.app.data.account.PrivateEntryKind
 import com.olive.app.data.safety.SecureDocumentRepository
@@ -15,11 +18,39 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.*
 import org.robolectric.RobolectricTestRunner
 import java.security.KeyPairGenerator
 
 @RunWith(RobolectricTestRunner::class)
 class SecureDocumentRepositoryTest {
+    @Test
+    fun noteGrantCommitsOnlyWithItsMessageAndCurrentRecipients() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val store = FirestoreTestDriver()
+            val notes = SecureDocumentRepository(store.db)
+            val chat = SecureChatRepository(store.db) { }
+            val key = KeyManager.getOrCreatePublicKey()
+            val entry = PrivateEntry(id = "note", title = "Synthetic", body = "Test")
+            var grant: ((Transaction, String) -> Unit)? = null
+            notes.saveMultiRecipientEntry(entry, "owner", mapOf("owner" to key, "peer" to key),
+                deferShare = { grant = it })
+            val sender = AccountIdentity("owner", "owner_name")
+            val room = EncryptionUtils.generateSymmetricKey()
+            store.records["conversations/chat"] = mapOf("participantIds" to listOf("owner", "other"))
+            val failed = runCatching { chat.send("chat", sender, "SHARED_NOTE:note:Test", room, grant) }
+            assertTrue(failed.isFailure)
+            assertFalse(store.records.containsKey("privateEntries/note"))
+            assertFalse(store.records.keys.any { it.startsWith("noteShareOwners/") })
+            store.records["conversations/chat"] = mapOf("participantIds" to listOf("owner", "peer"))
+            chat.send("chat", sender, "SHARED_NOTE:note:Test", room, grant)
+            val id = store.records.getValue("conversations/chat")["lastMessageId"]
+            assertTrue(store.records.containsKey("conversations/chat/messages/$id"))
+            assertEquals("note", store.records.getValue("noteShareOwners/owner/messages/chat~$id")["entryId"])
+            assertEquals(listOf("peer"), store.records.getValue("noteShareOwners/owner/entries/note")["chatReaders"])
+        }
+    }
+
 
     // Inputs: the values shown below. Expected: test envelope encryption math and json mapping.
     @Test
@@ -78,6 +109,74 @@ class SecureDocumentRepositoryTest {
             val missingDocument = runCatching { repository.loadAndDecryptEntry("missing", "owner") }.exceptionOrNull()
             assertEquals("Document not found.", missingDocument?.message)
         }
+    }
+
+    @Test
+    fun onlyTheOwnerBringsNewChatMembersIntoASharedEntry() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val database = FirestoreTestDriver()
+            val repository = SecureDocumentRepository(database.db)
+            val key = KeyManager.getOrCreatePublicKey()
+            repository.saveMultiRecipientEntry(
+                PrivateEntry(id = "note", title = "Title", body = "Body"), "owner", mapOf("owner" to key, "reader" to key),
+            )
+            val original = database.records.getValue("privateEntries/note")
+            for (uid in listOf("owner", "reader")) {
+                val keyset = AccountKeysetEnvelope.create(uid, AccountRecoveryKey.generate())
+                database.records["accountKeyDirectories/$uid"] = mapOf(
+                    "ownerUid" to uid, "keyId" to keyset.keyId, "epoch" to keyset.epoch,
+                    "algorithm" to "RSA-OAEP-256", "publicKey" to keyset.publicKeyBase64,
+                )
+            }
+
+            // A reader's phone saves its own recovery copy and nothing for anybody else.
+            repository.ensureRecipientsHaveAccess("note", "reader", mapOf("owner" to key, "added" to key))
+            val afterReader = database.records.getValue("privateEntries/note")
+            assertEquals(original["allowedUsers"], afterReader["allowedUsers"])
+            assertEquals(original["wrappedKeys"], afterReader["wrappedKeys"])
+            assertEquals(setOf("reader"), (afterReader["accountWrappedKeys"] as Map<*, *>).keys)
+
+            repository.ensureRecipientsHaveAccess("note", "owner", mapOf("reader" to key, "added" to key))
+            val afterOwner = database.records.getValue("privateEntries/note")
+            assertEquals(listOf("owner", "reader", "added"), afterOwner["allowedUsers"])
+            assertEquals(setOf("owner", "reader"), (afterOwner["accountWrappedKeys"] as Map<*, *>).keys)
+        }
+    }
+
+    @Test
+    fun revokingAReaderRemovesEveryKeyCopyMadeForThem() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val database = FirestoreTestDriver()
+            val people = listOf("owner", "reader", "other")
+            database.records["privateEntries/note"] = mapOf(
+                "id" to "note", "ownerUid" to "owner", "ciphertext" to "encrypted", "createdAt" to 1L,
+                "wrappedKeys" to people.associateWith { "key" }, "allowedUsers" to people,
+                "deviceWrappedKeys" to people.associate { "$it--phone" to "key" },
+                "accountWrappedKeys" to people.associateWith { mapOf("wrappedKey" to "key") },
+            )
+            SecureDocumentRepository(database.db).revokeAccessToEntry("note", "reader")
+            val saved = database.records.getValue("privateEntries/note")
+            val left = setOf("owner", "other")
+            assertEquals(left.toList(), saved["allowedUsers"])
+            assertEquals(left, (saved["wrappedKeys"] as Map<*, *>).keys)
+            assertEquals(left, (saved["accountWrappedKeys"] as Map<*, *>).keys)
+            assertEquals(setOf("owner--phone", "other--phone"), (saved["deviceWrappedKeys"] as Map<*, *>).keys)
+            assertEquals("encrypted", saved["ciphertext"])
+        }
+    }
+
+    @Test
+    fun revokingAnEntryWhoseCloudRecordIsGoneIsAlreadyDone() = runBlocking<Unit> {
+        val firestore = mock(com.google.firebase.firestore.FirebaseFirestore::class.java, RETURNS_DEEP_STUBS)
+        fun answer(code: com.google.firebase.firestore.FirebaseFirestoreException.Code) =
+            `when`(firestore.collection("privateEntries").document("note").get()).thenReturn(
+                com.google.android.gms.tasks.Tasks.forException(com.google.firebase.firestore.FirebaseFirestoreException("no", code)),
+            )
+        answer(com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED)
+        SecureDocumentRepository(firestore).revokeAccessToEntry("note", "reader")
+        // Without an answer nobody knows, so the person is told that it failed.
+        answer(com.google.firebase.firestore.FirebaseFirestoreException.Code.UNAVAILABLE)
+        assertTrue(runCatching { SecureDocumentRepository(firestore).revokeAccessToEntry("note", "reader") }.isFailure)
     }
 
     @Test

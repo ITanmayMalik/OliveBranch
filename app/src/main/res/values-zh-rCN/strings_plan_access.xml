@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_access_open">查看谁打开过此计划</string>
+    <string name="plan_access_title">谁打开过此计划</string>
+    <string name="plan_access_who">只有您批准的安全联系人才能打开此计划。负责您咨询的工作人员和管理员可以打开并修改它。在 SOS 紧急情况下，其他管理员也可能阅读它：可能是您的设备随警报发送的副本，也可能是说明原因后查看计划本身。</string>
+    <string name="plan_access_intro">工作人员或管理员每次打开或修改您的计划都会列在这里。安全联系人不会列出。任何人都不能更改此列表。</string>
+    <string name="plan_access_empty">列表中没有工作人员或管理员打开过此计划。</string>
+    <string name="plan_access_load_error">无法加载列表。请检查网络连接。</string>
+    <string name="plan_access_older">显示更早的记录</string>
+    <string name="plan_access_retry">重试</string>
+    <string name="plan_access_staff">工作人员</string>
+    <string name="plan_access_admin">管理员</string>
+    <string name="plan_access_read">已打开：%1$s</string>
+    <string name="plan_access_edit">已修改：%1$s</string>
+    <string name="plan_access_edit_times">已修改：%1$s（次数：%2$d）</string>
+    <string name="plan_access_emergency">在紧急情况下阅读：%1$s</string>
+    <string name="plan_access_document">打开了文件，位于：%1$s</string>
+    <string name="plan_access_whole">整个计划</string>
+    <string name="plan_access_section">%1$s（%2$s）</string>
+    <string name="plan_access_reason">原因：%1$s</string>
+    <string name="plan_access_notice">一位管理员（%1$s）于 %2$s 在紧急情况下阅读了您的安全计划。原因：%3$s</string>
+    <string name="plan_access_dismiss">关闭</string>
+    <string name="plan_access_read_plan">阅读安全计划</string>
+    <string name="plan_access_reason_title">阅读此安全计划</string>
+    <string name="plan_access_reason_text">您未被分配到此计划。在紧急情况未结束时，您可以阅读 30 分钟，但不能修改。此人会看到您的姓名、原因以及您打开的每个部分。</string>
+    <string name="plan_access_reason_label">原因（10 到 300 个字符）</string>
+    <string name="plan_access_reason_submit">阅读计划</string>
+    <string name="plan_access_viewer">此人可以看到您的姓名以及您打开或修改的每个部分。</string>
+    <string name="plan_access_viewer_emergency">紧急阅读，仅可阅读，截止时间 %1$s。此人可以看到您的姓名、原因以及您打开的每个部分。</string>
+    <string name="plan_access_no_emergency">您未被分配到此计划。只有此人有未结束的紧急情况时，您才能阅读。</string>
+    <string name="plan_access_no_plan">此人尚未保存安全计划。</string>
+</resources>

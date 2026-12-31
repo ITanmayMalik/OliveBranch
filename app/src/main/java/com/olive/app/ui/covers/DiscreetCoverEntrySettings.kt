@@ -37,26 +37,19 @@ import android.media.AudioAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.widget.Toast
-import com.olive.app.data.account.AccountIdentity
-import com.olive.app.data.location.DeviceLocation
+import androidx.annotation.StringRes
 import com.olive.app.location.AdminLocationService
 import com.olive.app.ui.users.shared.navigation.SessionScreen
-import com.olive.app.ui.users.user.documents.EmergencyReportLocation
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
 import com.olive.app.R
-import com.olive.app.data.errors.errorWithReason
 import com.olive.app.security.InputPolicy
 import com.olive.app.ui.shared.AddressFields
 import com.olive.app.ui.shared.OliveGreen
+import com.olive.app.ui.session.CoverSendNotice
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 
 
@@ -66,15 +59,16 @@ import com.olive.app.ui.users.shared.navigation.SessionViewModel
  * @param enabled Whether the olive responds to taps and holds.
  * @param onOpen Called when the user double-taps the olive or activates it with TalkBack.
  * @param modifier Compose modifier applied to the root layout.
- * @param onEmergency Called after a two second hold to send an emergency report.
- * @param onEmergencyFeedback Called to give feedback when the emergency action starts, in place of the default vibration.
+ * @param onEmergency Called after a two second hold, even while [enabled] is false. It must call the function it receives once
+ * the request is saved, and only then does the phone vibrate.
+ * @param onEmergencyFeedback Called to confirm the saved request, in place of the default vibration.
  */
 @Composable
 internal fun DiscreetCoverEntry(
     enabled: Boolean,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
-    onEmergency: (() -> Unit)? = null,
+    onEmergency: ((onSaved: () -> Unit) -> Unit)? = null,
     onEmergencyFeedback: (() -> Unit)? = null,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -83,10 +77,12 @@ internal fun DiscreetCoverEntry(
     val holdConfiguration = remember(platformConfiguration) {
         object : ViewConfiguration by platformConfiguration { override val longPressTimeoutMillis = 2_000L }
     }
+    // The vibration tells the person the request is safe on this phone, so it must not come first.
     val emergencyAction = onEmergency?.let { action -> {
-        if (onEmergencyFeedback != null) onEmergencyFeedback()
-        else if (!performEmergencyVibration(context)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        action()
+        action {
+            if (onEmergencyFeedback != null) onEmergencyFeedback()
+            else if (!performEmergencyVibration(context)) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
     } }
     val oliveLabel = stringResource(R.string.olive_icon)
     CompositionLocalProvider(LocalViewConfiguration provides holdConfiguration) {
@@ -97,14 +93,15 @@ internal fun DiscreetCoverEntry(
                 .testTag("discreet_cover_olive")
                 .semantics {
                     contentDescription = oliveLabel
-                    if (enabled && emergencyAction != null) onLongClick { emergencyAction(); true }
+                    if (emergencyAction != null) onLongClick { emergencyAction(); true }
                     if (enabled) onClick {
                         onOpen()
                         true
                     }
                 }
                 .pointerInput(enabled, onOpen, emergencyAction) {
-                    if (enabled) detectTapGestures(onDoubleTap = { onOpen() },
+                    if (enabled || emergencyAction != null) detectTapGestures(
+                        onDoubleTap = if (enabled) { _: Offset -> onOpen() } else null,
                         onLongPress = emergencyAction?.let { action -> { _: Offset -> action() } })
                 }
         ) {
@@ -322,10 +319,14 @@ internal object CoverLauncher {
                 CoverType.GAMES -> "GamesLauncher"
             }
         }
-        val changes = aliases.map { name ->
-            val component = ComponentName(context.packageName, "${context.packageName}.$name")
+        // Only the active cover's widget is offered, so the widget list never names another app.
+        val widget = if (role == AccountRole.USER) com.olive.app.ui.covers.widget.coverWidget(selected) else null
+        val wanted = aliases.map { "${context.packageName}.$it" to (it == target) } +
+            CoverType.entries.map { com.olive.app.ui.covers.widget.coverWidget(it) }.map { it.name to (it == widget) }
+        val changes = wanted.map { (name, on) ->
+            val component = ComponentName(context.packageName, name)
             val state =
-                if (name == target) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             component to state
         }.filter { (component, state) -> manager.getComponentEnabledSetting(component) != state }
         if (changes.isEmpty()) return
@@ -351,81 +352,59 @@ internal object CoverLauncher {
     }
 }
 
+/** What the cover shows for each outcome. Nothing here may say what was being sent. */
+@get:StringRes
+internal val CoverSendNotice.text: Int
+    get() = when (this) {
+        CoverSendNotice.DONE -> R.string.friend_invite_done
+        CoverSendNotice.WAITING -> R.string.cover_send_waiting
+        CoverSendNotice.NOBODY -> R.string.cover_send_nobody
+        CoverSendNotice.NOT_SENT -> R.string.err_cover_send
+    }
+
 /**
- * Send an explicitly requested report without unlocking or exposing the Safe App on the cover.
+ * Sends an explicitly requested alert without unlocking or exposing the Safe App on the cover.
  *
  * @receiver The active session that supplies the emergency action.
+ * @param onSaved Called once the phone has stored the request, which is when the hold may be confirmed.
  */
-internal fun SessionViewModel.sendCoverEmergency() {
-    val uid = coverAccountId ?: return
-    if (accountRole != AccountRole.USER || screen != SessionScreen.Cover || busy || coverEmergencyInFlight) return
-    coverEmergencyInFlight = true
-    val token = runtime.epoch
-    /**
-     * Finishes the target.
-     *
-     * @param result Outcome of the emergency report send.
-     */
-    fun finish(result: Result<Unit>) {
-        coverEmergencyInFlight = false
-        if (coverAccountId == uid && runtime.epoch == token && result.isFailure) {
-            // Shown over a cover app, so it must not say what was being sent.
-            val text = runtime.application.errorWithReason(R.string.err_cover_send, result.exceptionOrNull())
-            Toast.makeText(runtime.application, text, Toast.LENGTH_LONG).show()
-        }
+internal fun SessionViewModel.sendCoverEmergency(onSaved: () -> Unit) {
+    val uid = coverAccountId
+    if (uid == null || accountRole != AccountRole.USER || screen != SessionScreen.Cover || busy) {
+        return emergencies.showOnCover(CoverSendNotice.NOT_SENT)
     }
-    runtime.scope.launch {
-        try {
-            val (savedProfile, entries) = withContext(Dispatchers.IO) {
-                runtime.store.profile(uid) to runtime.store.privateEntries(uid)
-            }
-            if (coverAccountId != uid || runtime.epoch != token) {
-                coverEmergencyInFlight = false
-                return@launch
-            }
-            if (!localMode) runCatching { AdminLocationService.start(runtime.application, uid, savedProfile.fullName) }
-            documents.createEmergencyReport(AccountIdentity(uid, savedProfile.username), savedProfile, entries,
-                location = {
-                    DeviceLocation.currentCoordinates(runtime.application)?.let {
-                        EmergencyReportLocation(it.latitude, it.longitude, it.accuracy, it.timestamp)
-                    }
-                },
-                onAlertSent = {
-                    if (coverAccountId == uid && runtime.epoch == token) {
-                        val confirmation = uid to android.os.SystemClock.elapsedRealtime()
-                        coverEmergencyConfirmation = confirmation
-                        runtime.scope.launch {
-                            kotlinx.coroutines.delay(3_500)
-                            if (coverEmergencyConfirmation == confirmation) coverEmergencyConfirmation = null
-                        }
-                    }
-                },
-                onFinished = ::finish,
-            )
-        } catch (cancelled: CancellationException) {
-            coverEmergencyInFlight = false
-            throw cancelled
-        } catch (failure: Exception) {
-            finish(Result.failure(failure))
-        }
-    }
+    emergencies.send(
+        onSaved = {
+            onSaved()
+            runCatching { AdminLocationService.start(runtime.application, uid, coverFullName, emergency = true) }
+        },
+        // The report is never mentioned here. Its status waits in the private area.
+        onAlert = emergencies::followOnCover,
+    )
 }
 
 /**
  * Amplitude is a hardware request. Devices without amplitude control use their default strength.
  *
  * @param context Context used to access the vibrator service.
+ * @param usage Audio usage, which decides whether Android allows it in the background.
+ * @param pattern Off and on times for several pulses, or null for the usual single one.
  * @return True when perform emergency vibration.
  */
 @Suppress("DEPRECATION")
-internal fun performEmergencyVibration(context: Context): Boolean {
+internal fun performEmergencyVibration(
+    context: Context,
+    usage: Int = AudioAttributes.USAGE_ASSISTANCE_SONIFICATION,
+    pattern: LongArray? = null,
+): Boolean {
     val vibrator = if (Build.VERSION.SDK_INT >= 31)
         context.getSystemService(VibratorManager::class.java)?.defaultVibrator
     else context.getSystemService(Vibrator::class.java)
     if (vibrator == null || !vibrator.hasVibrator()) return false
     val amplitude = if (vibrator.hasAmplitudeControl()) 179 else VibrationEffect.DEFAULT_AMPLITUDE
-    val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+    val attributes = AudioAttributes.Builder().setUsage(usage)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-    vibrator.vibrate(VibrationEffect.createOneShot(120, amplitude), attributes)
+    val effect = if (pattern == null) VibrationEffect.createOneShot(120, amplitude) else VibrationEffect.createWaveform(pattern, -1)
+    vibrator.vibrate(effect, attributes)
     return true
 }

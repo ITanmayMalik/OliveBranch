@@ -1,8 +1,9 @@
 name: CI
 
 on:
-  # if every push did the tests it will eat up our github action minutes really quickly
-  #push:
+  # Standard runners are free while the repository is public.
+  push:
+    branches: [main, "fix/**"]
   pull_request:
 
 permissions:
@@ -33,6 +34,11 @@ jobs:
 
       - name: Run Android unit tests and create coverage report
         run: ./gradlew :app:createDebugUnitTestCoverageReport --stacktrace
+
+      # Gradle prints only the line number of a failed test, so show the assertion and its stack.
+      - name: Show failed Android unit tests
+        if: failure()
+        run: grep -h -A25 -E '<(failure|error) ' app/build/test-results/testDebugUnitTest/*.xml || true
 
       - name: Enforce Android line coverage threshold
         run: python3 scripts/check_coverage.py jacoco app/build/reports/coverage/test/debug/report.xml 10 --name Android
@@ -99,6 +105,10 @@ jobs:
       - name: Prepare JUnit report directory
         run: mkdir -p ../build/reports
 
+      - name: Install server packages the upload contract test loads
+        run: npm ci
+        working-directory: functions
+
       - name: Run web unit tests with coverage
         run: npm run test:coverage
 
@@ -151,7 +161,6 @@ jobs:
 
   android-build-and-lint:
     name: Android build, UI-test APK, lint, and architecture
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -171,9 +180,15 @@ jobs:
       - name: Build APKs, run lint, and check architecture
         run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :checkArchitecture --stacktrace
 
+      # Gradle only prints the first lint error, so list all of them when the build fails.
+      - name: Show Android lint errors
+        if: failure()
+        run: |
+          report="$(find app/build -name 'lint-results-debug.txt' | head -n 1)"
+          if [[ -n "$report" ]]; then grep -A4 ': Error:' "$report" || true; fi
+
   web-browser:
     name: Web production build, browser, and accessibility tests
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -203,7 +218,6 @@ jobs:
 
   functions-audit:
     name: Cloud Functions production dependency audit
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -222,7 +236,6 @@ jobs:
 
   firebase-rules:
     name: Firebase rules emulator tests
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:

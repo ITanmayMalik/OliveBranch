@@ -97,12 +97,15 @@ internal fun PrivateFrame(
         LocalSettingsUp provides register,
         LocalPrivateBottomClearance provides clearance,
     ) {
-        EmergencyActions(session) { report, busy, result, dismiss ->
+        EmergencyActions(session) { report, busy, sheet, openStatus, dismiss ->
             // The secondary features belong to Home only; other screens keep to their own actions.
             val hasMenu = page == SafePage.Home
             val menuOpen = quickMenuOpen && hasMenu
             val footer: @Composable (SafePage) -> Unit = { shown ->
-                if (shown != SafePage.Location) PrivateStatus(session)
+                if (shown != SafePage.Location) Column {
+                    EmergencyStatusStrip(session.emergencies.status, openStatus)
+                    PrivateStatus(session)
+                }
             }
             // During a page change the old page keeps its own bar and space until it is gone.
             val chrome: @Composable (SafePage, @Composable () -> Unit) -> Unit = { shown, content ->
@@ -178,35 +181,9 @@ internal fun PrivateFrame(
                     )
                 }
             }
-            if (result != null && session.screen == SessionScreen.Safe) {
-                EmergencyResultSheet(result, dismiss, session)
+            if (sheet != null && session.screen == SessionScreen.Safe) {
+                EmergencyStatusSheet(session, sheet, busy, report, dismiss)
             }
-        }
-    }
-}
-
-@Composable
-internal fun EmergencyResultSheet(result: EmergencyResult, dismiss: () -> Unit, session: SessionViewModel) {
-    OliveSheet(
-        onDismiss = dismiss,
-        title = stringResource(if (result.saved) R.string.fb_pdf_saved else R.string.fb_pdf_failed),
-        quickExit = LocalQuickExit.current,
-    ) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-            Text(result.message)
-            if (result.saved && session.page != SafePage.Documents) {
-                OliveButton(
-                    onClick = {
-                        dismiss()
-                        session.navigation.openSafePage(SafePage.Documents)
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("emergency_open_documents"),
-                ) { Text(stringResource(R.string.fb_open_documents)) }
-            }
-            OliveOutlinedButton(
-                onClick = dismiss,
-                modifier = Modifier.fillMaxWidth().testTag("emergency_result_ok"),
-            ) { Text(stringResource(R.string.ok)) }
         }
     }
 }
@@ -339,7 +316,7 @@ private fun PageTopBar(title: String, endReserve: Dp, onBack: () -> Unit) {
 
 @Composable
 private fun EmergencyTopButton(busy: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val emergency = stringResource(if (busy) R.string.emergency_report_creating else R.string.support_emergency)
+    val emergency = stringResource(if (busy) R.string.emergency_status_sending else R.string.support_emergency)
     val source = rememberOliveInteraction()
     val pressed by source.collectIsPressedAsState()
     Surface(

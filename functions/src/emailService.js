@@ -101,6 +101,10 @@ function buildEmail({ subject, heading, paragraphs = [], footerNote = "", brand 
 // Fitness is the default cover, so it also brands missing or unknown cover types.
 const DEFAULT_COVER_BRAND = "Olive Fitness";
 const COVER_BRAND_BY_TYPE = new Map([["NEWS", "Daily Digest"], ["FITNESS", DEFAULT_COVER_BRAND], ["ZEN", "Zen"], ["PUZZLE", "Park Out"], ["GAMES", "Morning Puzzles"]]);
+const SIGN_IN_NOTICE = [
+  "Your account was used to sign in on another device.",
+  "If this was not you, open the app when it is safe and change your password in Settings.",
+];
 const COVER_BRANDS = new Set(COVER_BRAND_BY_TYPE.values());
 
 async function sendEmail({ to, subject, text: textBody, html, coverBrand }) {
@@ -162,7 +166,30 @@ function isAlreadyExistsError(error) {
     /already exists/i.test(String(error?.message || ""));
 }
 
-async function sendEmailOnce(dedupKey, meta, mail) {
+// Longer than any function that sends mail can run (540 seconds), so an older claim belongs to a run that died.
+const SENDING_LEASE_MS = 10 * 60_000;
+// The check-in and emergency sweeps give up after a few tries a minute apart, so they cannot wait that long. One SMTP
+// send ends or times out well within this.
+const SWEPT_LEASE_MS = 90_000;
+
+// Takes over a send that never finished. Only one of several runs can win the transaction.
+async function reclaimStaleSend(ref, leaseMs) {
+  return db.runTransaction(async (transaction) => {
+    const saved = (await transaction.get(ref)).data();
+    if (saved && saved.status !== "sending") return "duplicate";
+    const claimedAt = Number(saved?.claimedAt) || saved?.createdAt?.toMillis?.() || 0;
+    if (saved && Date.now() - claimedAt < leaseMs) return "in_progress";
+    transaction.set(ref, {status: "sending", claimedAt: Date.now()}, {merge: true});
+    return "claimed";
+  });
+}
+
+// For callers that are not retried on their own: true when an earlier send started and never finished.
+async function hasUnfinishedSend(dedupKey) {
+  return (await db.collection("emailNotificationLogs").doc(logDocId(dedupKey)).get()).get("status") === "sending";
+}
+
+async function sendEmailOnce(dedupKey, meta, mail, {leaseMs = SENDING_LEASE_MS} = {}) {
   const eventType = text(meta?.eventType, 80);
   const recipient = text(mail?.to, 254).toLowerCase();
   if (!validEmail(recipient)) {
@@ -176,21 +203,27 @@ async function sendEmailOnce(dedupKey, meta, mail) {
       eventType,
       dedupKey: String(dedupKey).slice(0, 200),
       status: "sending",
+      claimedAt: Date.now(),
       createdAt: FieldValue.serverTimestamp(),
     });
   } catch (error) {
-    if (isAlreadyExistsError(error)) {
+    if (!isAlreadyExistsError(error)) throw error;
+    const state = await reclaimStaleSend(ref, leaseMs);
+    if (state === "duplicate") {
       console.info(JSON.stringify({ eventType, status: "skipped", reason: "duplicate" }));
       return { sent: false, reason: "duplicate" };
     }
-    throw error;
+    // Reporting success here would end the retries of a run whose first attempt may have died.
+    if (state === "in_progress") {
+      throw Object.assign(new Error("This email is still being sent"), {code: "email-in-progress"});
+    }
   }
   try {
     // Derive disguise from trusted account data; never trust a requested sender label.
     const user = meta?.uid ? await auth.getUser(meta.uid) : null;
     if (user && roleFromUser(user) === "USER") {
       const profile = await readProfile(meta.uid);
-      mail = {...mail, ...buildCoverEmail(profile?.coverType, eventType, mail.text)};
+      mail = {...mail, ...buildCoverEmail(profile?.coverType, eventType)};
     }
     const result = await sendEmail(mail);
     if (!result.sent) {
@@ -207,32 +240,32 @@ async function sendEmailOnce(dedupKey, meta, mail) {
   }
 }
 
-function buildCoverEmail(coverType, eventType, originalText = "") {
+function buildCoverEmail(coverType, eventType) {
   const brand = COVER_BRAND_BY_TYPE.get(coverType) || DEFAULT_COVER_BRAND;
   const security = eventType === "cross_device_signin";
   const update = eventType === "app_update";
-  const deviceType = /Device type: (App \(Android\)|Web)/.exec(originalText)?.[1];
-  const timestamp = /Time: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC)/.exec(originalText)?.[1];
-  const heading = security ? "New device signed in" : update ? "App update available" : "You have an update";
+  const heading = security ? "Sign-in notice" : update ? "App update available" : "You have an update";
   const paragraphs = security
-    ? [`A new device signed in to your ${brand} account.`, ...(deviceType ? [`Device type: ${deviceType}`] : []),
-      ...(timestamp ? [`Time: ${timestamp}`] : []), "If this was not you, open the app and change your password in Settings."]
+    ? SIGN_IN_NOTICE
     : update ? ["A new app version is available. Open the app to check for updates."]
       : ["Open the app to view your latest updates."];
   return {...buildEmail({subject: `${brand}: ${heading}`, heading, paragraphs, brand,
     footerNote: "You receive these emails because you enabled account email notifications. Manage your preferences in the app."}), coverBrand: brand};
 }
 
-async function claimCooldown(cooldownKey, windowMs, now = Date.now()) {
+// `holder` names the change that claimed the window, so that a retry of the same change is let through.
+async function claimCooldown(cooldownKey, windowMs, now = Date.now(), holder = "") {
   const ref = db.collection("emailCooldowns").doc(String(cooldownKey));
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(ref);
     const lastSentAt = Number(snapshot.exists ? snapshot.get("lastSentAt") : 0) || 0;
+    if (holder && snapshot.get("holder") === holder) return true;
     if (lastSentAt > 0 && now - lastSentAt < windowMs) {
       return false;
     }
     transaction.set(ref, {
       lastSentAt: now,
+      holder,
       updatedAt: FieldValue.serverTimestamp(),
     }, { merge: true });
     return true;
@@ -241,9 +274,12 @@ async function claimCooldown(cooldownKey, windowMs, now = Date.now()) {
 
 module.exports = {
   EMAIL_SECRETS,
+  SIGN_IN_NOTICE,
+  SWEPT_LEASE_MS,
   buildEmail,
   sendEmail,
   sendEmailOnce,
+  hasUnfinishedSend,
   resolveEmailRecipient,
   claimCooldown,
   _test: {

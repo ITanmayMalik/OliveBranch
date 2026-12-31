@@ -32,7 +32,7 @@ class LiveKitCallVideoPrivacyTest {
         val publication = mock(LocalTrackPublication::class.java)
         val track = mock(LocalVideoTrack::class.java)
         val states = mutableListOf<VoipVideoState>()
-        val video = LiveKitCallVideo(context) { room }.also { it.listener = { state -> states += state } }
+        val video = LiveKitCallVideo(context, { room }, { ProtectedMedia(participant, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined)) }).also { it.listener = { state -> states += state } }
 
         init {
             `when`(room.localParticipant).thenReturn(participant)

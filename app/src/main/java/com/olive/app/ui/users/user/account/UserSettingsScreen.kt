@@ -45,6 +45,7 @@ import com.olive.app.security.InputPolicy
 import com.olive.app.ui.shared.AddressFields
 import com.olive.app.ui.shared.AppVersionFooter
 import com.olive.app.ui.shared.BirthdayPicker
+import com.olive.app.ui.shared.Muted
 import com.olive.app.ui.shared.OliveButton as Button
 import com.olive.app.ui.shared.OlivePrivateLayout
 import com.olive.app.ui.shared.OliveRow
@@ -354,6 +355,7 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                             }
                         }
                         SettingsCategory.Password -> {
+                            com.olive.app.ui.users.shared.auth.ChangeAppLockButton(session)
                             SettingsSection(uiText(R.string.change_account_password), targetId = "settings_card_password") {
                                 Text(stringResource(R.string.your_username_cannot_be_changed))
                                 val currentPasswordError = when {
@@ -450,6 +452,8 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                 }
                                 PasswordRecoverySyncSection(session)
                             }
+                            if (!session.localMode) SettingsSection(uiText(R.string.devices_title)) { AccountDevicesSection(session) }
+                            if (session.runtime.connections.available) SettingsSection(uiText(R.string.connection_blocked_title)) { BlockedPeopleSection(session) }
                             if (userRole) {
                                 Column(Modifier.bringIntoViewRequester(pinSetupPlace)) {
                                     SettingsSection(uiText(R.string.entry_pin_setup), targetId = "settings_card_entry_pin") {
@@ -464,6 +468,12 @@ internal fun SettingsEditor(session: SessionViewModel, profile: UserProfile) {
                                         else -> null
                                     }
                                     val triggerShakeTrigger = triggerShake + sessionErrorVersion
+                                    Text(
+                                        stringResource(R.string.trigger_word_phone_only),
+                                        modifier = Modifier.testTag("settings_trigger_phone_only"),
+                                        color = Muted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                     Text(stringResource(if (session.account.usesDeviceLock) R.string.entry_verify_trigger else R.string.enter_your_current_device_pin_to_change_the_trigger_word_incorrect_attempts_count_toward_the_five_attempt_limit))
                                     Field(
                                         uiText(R.string.new_trigger_word_or_phrase),

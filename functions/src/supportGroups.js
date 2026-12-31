@@ -1,11 +1,15 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Users, safe contacts, and staff: creates their private support conversation.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
+const {accountUsername} = require("./accountUsername");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
+const {blocksBetween} = require("./connectionState");
+const {syncTicketAlias} = require("./ticketAlias");
 const crypto = require("node:crypto");
 
 const PLAN_CONSULT = "PLAN_CONSULT";
@@ -17,11 +21,12 @@ function supportConversationId(ownerUid, origin = SUPPORT, ticketId = crypto.ran
   return `${origin === PLAN_CONSULT ? "plan-consult" : "support"}-${ownerUid}-${ticketId}`;
 }
 
-// Loads display usernames for every participant stored in a support conversation.
-async function participantNames(participantIds) {
-  const profiles = await Promise.all(participantIds.map(readProfile));
+// Loads display usernames for every participant stored in a support conversation. Its owner stays anonymous.
+async function participantNames(participantIds, ownerUid) {
+  const alias = await syncTicketAlias(ownerUid);
+  const usernames = await Promise.all(participantIds.map(accountUsername));
   return Object.fromEntries(participantIds.map((uid, index) => [
-    uid, (profiles[index]?.username || uid).trim().toLowerCase(),
+    uid, uid === ownerUid ? alias : (usernames[index] || uid),
   ]));
 }
 
@@ -57,12 +62,11 @@ async function eligibleStaffCandidates({strictKeyReady = false} = {}) {
   const profiles = await Promise.all(staff.map(user => readProfile(user.uid)));
   const result = staff.flatMap((user, index) => {
     const profile = profiles[index];
-    return staffEligible(user, profile) ? [{
-      uid: user.uid,
-      name: profile.fullName,
-      username: String(profile.username || user.displayName || "").trim().toLowerCase(),
-    }] : [];
+    return staffEligible(user, profile) ? [{uid: user.uid}] : [];
   });
+  await Promise.all(result.map(async staff => {
+    staff.name = staff.username = await accountUsername(staff.uid);
+  }));
   return filterKeyReadyCandidates(result, {strict: strictKeyReady});
 }
 
@@ -89,9 +93,22 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
   if (!plan?.ownerUid) return;
   const origin = plan.supportOrigin === PLAN_CONSULT ? PLAN_CONSULT : SUPPORT;
   const conversationId = plan.conversationId || supportConversationId(plan.ownerUid, origin);
+  const reference = db.collection("conversations").doc(conversationId);
+  // Keep membership and key cleanup atomic, including callers without an existing transaction.
+  if (!writeContext) return db.runTransaction(async transaction => saveSupportConversation(
+      {...plan, conversationId}, safeContactUid, reopen,
+      {transaction, snapshot: await transaction.get(reference)}));
+  const current = writeContext.snapshot;
+  const previous = current.data() || {};
+  const previousParticipants = previous.participantIds || [];
+  const previousContact = plan.supportSafeContactUid;
+  // Chat Info friends belong to the conversation; a plan refresh must not drop them.
+  const personalParticipants = current.exists ? previousParticipants.filter(uid =>
+    ![previous.ownerUid, previous.staffUid, previous.adminUid, previousContact].includes(uid)) :
+    (Array.isArray(plan.personalParticipantUids) ? plan.personalParticipantUids : []);
   const participantIds = [...new Set([
     plan.ownerUid,
-    ...(Array.isArray(plan.personalParticipantUids) ? plan.personalParticipantUids : []),
+    ...personalParticipants,
     plan.staffUid,
     safeContactUid,
     plan.adminUid,
@@ -99,19 +116,16 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
   if (plan.staffUid && participantIds.length < 2) {
     throw new HttpsError("failed-precondition", "A support chat needs at least two people.");
   }
-  const participantUsernames = await participantNames(participantIds);
-  const reference = db.collection("conversations").doc(conversationId);
-  const current = writeContext ? writeContext.snapshot : await reference.get();
+  const participantUsernames = await participantNames(participantIds, plan.ownerUid);
   // Completed tickets stay immutable. A later request must receive a new ID and ticket number.
   if (current.exists && current.get("closedAt")) {
     throw new HttpsError("failed-precondition", "Create a new ticket instead of reopening a completed chat.");
   }
-  const previousParticipants = current.data()?.participantIds || [];
-  const participantRemoved = previousParticipants.some(uid => !participantIds.includes(uid));
+  const removedParticipants = previousParticipants.filter(uid => !participantIds.includes(uid));
   const value = {
     type: "SUPPORT", ownerUid: plan.ownerUid, staffUid: plan.staffUid || "", adminUid: plan.adminUid || "",
     supportOrigin: origin, supportTag: plan.adminUid ? NEEDS_ADMIN : origin,
-    friendshipId: conversationId, participantIds, participantUsernames,
+    friendshipId: conversationId, participantIds, participantUsernames, ...chatKeyChange(previous, participantIds),
     updatedAt: FieldValue.serverTimestamp(), lastMessage: current.data()?.lastMessage || "",
     lastMessageId: current.data()?.lastMessageId || "", lastSenderUid: current.data()?.lastSenderUid || "",
   };
@@ -126,16 +140,21 @@ async function saveSupportConversation(plan, safeContactUid = "", reopen = false
     value.staffClockedOutAt = FieldValue.delete();
     value.staffHandoverChoice = FieldValue.delete();
   }
-  // Existing active requests may safely retry. Closed records were rejected above.
-  // Adding someone preserves the old room key so prior messages stay readable.
-  // Removing someone clears it so they cannot read messages sent afterward.
-  if (participantRemoved) {
-    value.roomKeys = FieldValue.delete();
-    value.participantPublicKeys = FieldValue.delete();
-    value.accountRoomKeys = FieldValue.delete();
+  // Revoke only departing members' envelopes. Rotating this single history key loses old messages.
+  const departingDevices = [];
+  for (const uid of removedParticipants) {
+    const keys = await writeContext.transaction.get(reference.collection("deviceKeys").where("uid", "==", uid));
+    departingDevices.push(...keys.docs);
   }
-  if (writeContext) writeContext.transaction.set(reference, value, {merge: true});
-  else await reference.set(value, {merge: true});
+  for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
+    if (removedParticipants.some(uid => Object.hasOwn(previous[field] || {}, uid))) {
+      value[field] = Object.fromEntries(Object.entries(previous[field]).filter(([uid]) => !removedParticipants.includes(uid)));
+    }
+  }
+  // update replaces each whole map; set(merge) would retain the removed member's nested entries.
+  if (current.exists) writeContext.transaction.update(reference, value);
+  else writeContext.transaction.set(reference, value);
+  for (const key of departingDevices) writeContext.transaction.delete(key.ref);
 }
 
 // Archives one support conversation for every participant without deleting its messages.
@@ -162,7 +181,7 @@ function canCloseSupportConversation(conversation, caller) {
 }
 
 // Lets a user add one approved safe contact to an active plan consultation.
-exports.safetySupportContact = onCall({invoker: "public"}, async (request) => {
+exports.safetySupportContact = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "USER") throw new HttpsError("permission-denied", "Owner only.");
   const safeContactUid = typeof request.data?.safeContactUid === "string" ? request.data.safeContactUid : "";
@@ -200,7 +219,7 @@ exports.safetySupportContact = onCall({invoker: "public"}, async (request) => {
 });
 
 /** Adds one administrator to an assigned staff member's existing support conversation. */
-exports.safetySupportAdmin = onCall({invoker: "public"}, async (request) => {
+exports.safetySupportAdmin = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (caller.role !== "STAFF") throw new HttpsError("permission-denied", "Assigned staff only.");
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
@@ -213,12 +232,8 @@ exports.safetySupportAdmin = onCall({invoker: "public"}, async (request) => {
   // Builds the list from trusted admin claims and completed profiles.
   for (const user of await listEveryUser()) {
     if (user.disabled || user.customClaims?.role !== "ADMIN") continue;
-    const profile = await readProfile(user.uid);
-    rawCandidates.push({
-      uid: user.uid,
-      name: profile?.fullName || user.displayName || "Administrator",
-      username: String(profile?.username || user.displayName || "").trim().toLowerCase(),
-    });
+    const username = await accountUsername(user.uid);
+    rawCandidates.push({uid: user.uid, name: username || "Administrator", username});
   }
   if (!rawCandidates.length) throw new HttpsError("failed-precondition", "No administrator is available.");
   const candidates = await filterKeyReadyCandidates(rawCandidates);
@@ -263,8 +278,72 @@ function recordMembershipEvent(transaction, reference, action, actorUid, partici
   });
 }
 
-/** Adds one accepted trusted contact without replacing the conversation or its encrypted history. */
-exports.conversationAddParticipant = onCall({invoker: "public"}, async (request) => {
+// One person's repeated request to add the same contact to a one to one chat always tries the same IDs in order.
+function groupFromDirectId(directId, callerUid, participantUid, attempt) {
+  const request = JSON.stringify([directId, callerUid, participantUid, attempt]);
+  return `group-${crypto.createHash("sha256").update(request).digest("hex").slice(0, 40)}`;
+}
+
+/**
+ * Starts a new group with both people of a one to one chat and one more contact.
+ * The old chat is only read, so its messages and its key stay with the two people who wrote it. The members' own
+ * devices make a new key when the group is first opened.
+ */
+async function createGroupFromDirect(reference, caller, participantUid, targetName) {
+  return db.runTransaction(async transaction => {
+    const direct = (await transaction.get(reference)).data();
+    const pair = Array.isArray(direct?.participantIds) ? direct.participantIds : [];
+    if (!pair.includes(caller.uid)) {
+      throw new HttpsError("permission-denied", "Only a conversation member can add someone.");
+    }
+    if (direct.closedAt || pair.length !== 2 || pair.includes(participantUid) ||
+        !["DIRECT", undefined].includes(direct.type)) {
+      throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
+    }
+    // Nobody can be pulled into a group by a person they are no longer connected to.
+    const otherUid = pair.find(uid => uid !== caller.uid);
+    const connected = await transaction.get(db.collection("friendLists").doc(caller.uid).collection("friends")
+        .where("friendUid", "==", otherUid).limit(1));
+    // The new person's connection may have ended since the first check.
+    const added = await transaction.get(db.collection("friendLists").doc(caller.uid).collection("friends")
+        .where("friendUid", "==", participantUid).limit(1));
+    if (connected.empty || added.empty) throw new HttpsError("permission-denied", "Only an accepted contact can join.");
+    // Nobody is put in a chat with a person who blocked them.
+    const blocks = await Promise.all(pair.map(uid => blocksBetween(uid, participantUid, transaction)));
+    if (blocks.some(block => block.byFirst || block.bySecond)) {
+      throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
+    }
+
+    const participantIds = [...pair, participantUid];
+    // A second tap finds the group made by the first one. A group whose members changed since is left alone.
+    let group, saved, attempt = 0;
+    do {
+      group = db.collection("conversations").doc(groupFromDirectId(reference.id, caller.uid, participantUid, attempt++));
+      saved = await transaction.get(group);
+      if (saved.exists && !saved.get("closedAt") && saved.get("participantIds").length === participantIds.length &&
+          participantIds.every(uid => saved.get("participantIds").includes(uid))) return group.id;
+    } while (saved.exists);
+
+    const participantUsernames = Object.fromEntries(participantIds.map(uid => [
+      uid, uid === participantUid ? targetName || uid : direct.participantUsernames?.[uid] || uid,
+    ]));
+    transaction.create(group, {
+      type: "GROUP", ownerUid: caller.uid, friendshipId: group.id, participantIds, participantUsernames,
+      createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
+      lastMessage: "", lastMessageId: "", lastSenderUid: "",
+    });
+    for (const uid of [otherUid, participantUid]) {
+      recordMembershipEvent(transaction, group, "ADDED", caller.uid, uid, participantUsernames);
+    }
+    return group.id;
+  });
+}
+
+/**
+ * Adds one accepted trusted contact. A group or ticket keeps its ID and history. A one to one chat is never opened to
+ * a third person: a new group is started instead, and its ID is returned.
+ */
+exports.conversationAddParticipant = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
   const participantUid = typeof request.data?.participantUid === "string" ? request.data.participantUid : "";
@@ -304,7 +383,10 @@ exports.conversationAddParticipant = onCall({invoker: "public"}, async (request)
     throw new HttpsError("permission-denied", "Organization accounts cannot change personal group members.");
   }
 
-  const targetName = String(targetProfile?.username || friend.docs[0].get("friendUsername") || "").trim().toLowerCase();
+  const targetName = (await accountUsername(participantUid) || String(friend.docs[0].get("friendUsername") || "")).trim().toLowerCase();
+  if (!["SUPPORT", "GROUP"].includes(conversation.type)) {
+    return {conversationId: await createGroupFromDirect(reference, caller, participantUid, targetName), participantUid};
+  }
   await db.runTransaction(async transaction => {
     const current = (await transaction.get(reference)).data();
     if (!Array.isArray(current?.participantIds) || !current.participantIds.includes(caller.uid)) {
@@ -314,17 +396,20 @@ exports.conversationAddParticipant = onCall({invoker: "public"}, async (request)
     if (current.closedAt) {
       throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
     }
+    // The connection may have ended since the first check, and nobody is put in a chat with a person who blocked them.
+    if (!(await transaction.get(friend.docs[0].ref)).exists) throw new HttpsError("permission-denied", "Only an accepted contact can join.");
+    const blocks = await Promise.all(current.participantIds.map(uid => blocksBetween(uid, participantUid, transaction)));
+    if (blocks.some(block => block.byFirst || block.bySecond)) {
+      throw new HttpsError("failed-precondition", "This conversation cannot add another person.");
+    }
     const updatedNames = {...current.participantUsernames, [participantUid]: targetName || participantUid};
     const update = {
       participantIds: [...current.participantIds, participantUid],
       participantUsernames: updatedNames,
       updatedAt: FieldValue.serverTimestamp(),
     };
-    // The person who first expands a direct chat becomes the permanent group owner.
-    if (current.type !== "SUPPORT") {
-      update.type = "GROUP";
-      if (current.type !== "GROUP" || !current.ownerUid) update.ownerUid = caller.uid;
-    }
+    // Some of the oldest groups were saved without an owner.
+    if (current.type === "GROUP" && !current.ownerUid) update.ownerUid = caller.uid;
     transaction.update(reference, update);
     recordMembershipEvent(transaction, reference, "ADDED", caller.uid, participantUid, updatedNames);
   });
@@ -361,7 +446,7 @@ async function validateTicketRemoval(transaction, reference, conversation, calle
 }
 
 /** Removes a member using the authorization rules for the conversation type. */
-exports.conversationRemoveParticipant = onCall({invoker: "public"}, async (request) => {
+exports.conversationRemoveParticipant = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
   const participantUid = typeof request.data?.participantUid === "string" ? request.data.participantUid : "";
@@ -382,7 +467,7 @@ exports.conversationRemoveParticipant = onCall({invoker: "public"}, async (reque
       conversation.participantUsernames?.[uid] || uid,
     ]));
     const update = {
-      participantIds: updatedIds,
+      participantIds: updatedIds, ...chatKeyChange(conversation, updatedIds),
       participantUsernames: updatedNames,
       updatedAt: FieldValue.serverTimestamp(),
     };
@@ -415,7 +500,7 @@ function groupLeaveUpdate(conversation, caller) {
   const participantIds = conversation.participantIds.filter(uid => uid !== caller.uid);
   const participantUsernames = Object.fromEntries(participantIds.map(uid => [uid, conversation.participantUsernames?.[uid] || uid]));
   const update = {
-    participantIds, participantUsernames,
+    participantIds, participantUsernames, ...chatKeyChange(conversation, participantIds),
     ownerUid: participantIds.includes(conversation.ownerUid) ? conversation.ownerUid : (participantIds[0] || ""),
   };
   for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) {
@@ -427,7 +512,7 @@ function groupLeaveUpdate(conversation, caller) {
   return update;
 }
 
-exports.conversationLeave = onCall({invoker: "public"}, async (request) => {
+exports.conversationLeave = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = request.data?.conversationId;
   if (typeof conversationId !== "string" || !conversationId || conversationId.includes("/")) {
@@ -450,8 +535,11 @@ exports.conversationLeave = onCall({invoker: "public"}, async (request) => {
   return {conversationId};
 });
 
-/** Turns a personal chat into a separate support ticket without changing the original chat. */
-exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) => {
+/**
+ * Turns a personal chat into a separate support ticket without changing the original chat. Only the ticket records
+ * where it came from, so nothing shows the other members that somebody asked for staff.
+ */
+exports.conversationRequestStaff = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!["USER", "SAFE_CONTACT"].includes(caller.role)) {
     throw new HttpsError("permission-denied", "Only personal accounts can request staff for a chat.");
@@ -489,7 +577,8 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
   const staffCandidates = await eligibleStaffCandidates();
   if (!staffCandidates.length) throw new HttpsError("failed-precondition", "No staff member is available.");
   const conversationId = supportConversationId(caller.uid, SUPPORT);
-  const names = await participantNames([...personalParticipantUids, ...staffCandidates.map(({uid}) => uid)]);
+  // Only the person asking joins the ticket. Nobody else in the chat is shown to staff unless somebody adds them.
+  const names = await participantNames([caller.uid, ...staffCandidates.map(({uid}) => uid)], caller.uid);
   const selected = await db.runTransaction(async transaction => {
     const settings = [];
     for (const staff of staffCandidates) {
@@ -499,7 +588,7 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
     const staff = chooseStaff(settings);
     if (!staff) throw new HttpsError("failed-precondition", "No staff member is available.");
     const ticketNumber = await reserveSupportTicketNumber(transaction);
-    const participantIds = [...personalParticipantUids, staff.uid];
+    const participantIds = [caller.uid, staff.uid];
     transaction.set(staff.reference, {activeCount: (staff.activeCount || 0) + 1}, {merge: true});
     transaction.set(db.collection("conversations").doc(conversationId), {
       type: "SUPPORT",
@@ -520,17 +609,13 @@ exports.conversationRequestStaff = onCall({invoker: "public"}, async (request) =
       lastSenderUid: "",
       ticketNumber,
     });
-    transaction.update(sourceReference, {
-      supportConversationId: conversationId,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
     return staff;
   });
   return {conversationId, staffUid: selected.uid};
 });
 
 /** Archives a support conversation for everyone when its assigned staff member or administrator closes it. */
-exports.staffSupportClose = onCall({invoker: "public"}, async (request) => {
+exports.staffSupportClose = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!["STAFF", "ADMIN"].includes(caller.role)) {
     throw new HttpsError("permission-denied", "Organization support accounts only.");
@@ -560,9 +645,11 @@ exports.staffSupportClose = onCall({invoker: "public"}, async (request) => {
       }
       return;
     }
+    // A ticket made from a chat has no request record, and closing it never touches that chat in a way members see.
+    const fromChat = conversation.supportOrigin !== PLAN_CONSULT && conversation.requestSource === "GROUP_CHAT";
     const sourceReference = conversation.supportOrigin === PLAN_CONSULT ?
       planReference(conversation.ownerUid) :
-      conversation.requestSource === "GROUP_CHAT" && conversation.sourceConversationId ?
+      fromChat && conversation.sourceConversationId ?
         db.collection("conversations").doc(conversation.sourceConversationId) :
         db.collection("supportRequests").doc(conversation.sourceConversationId || conversation.ownerUid);
     const staffReference = conversation.staffUid ? db.collection("safetyStaff").doc(conversation.staffUid) : null;
@@ -582,8 +669,7 @@ exports.staffSupportClose = onCall({invoker: "public"}, async (request) => {
     if (sourceSnapshot.exists) {
       const source = sourceSnapshot.data();
       const sourceConversationId = conversation.supportOrigin === PLAN_CONSULT ?
-        source.consultationConversationId : conversation.requestSource === "GROUP_CHAT" ?
-          source.supportConversationId : source.conversationId;
+        source.consultationConversationId : fromChat ? source.supportConversationId : source.conversationId;
       if (sourceConversationId === conversationId) {
         if (conversation.supportOrigin === PLAN_CONSULT) {
           transaction.set(sourceReference, {
@@ -593,10 +679,9 @@ exports.staffSupportClose = onCall({invoker: "public"}, async (request) => {
             ...(planCompleted ? {plansCompletedAt: Date.now()} : {}),
             updatedAt: Date.now(),
           }, {merge: true});
-        } else if (conversation.requestSource === "GROUP_CHAT") {
-          transaction.set(sourceReference, {
-            supportConversationId: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp(),
-          }, {merge: true});
+        } else if (fromChat) {
+          // Older versions wrote the link on the chat. Remove it without moving the chat in anyone's inbox.
+          transaction.set(sourceReference, {supportConversationId: FieldValue.delete()}, {merge: true});
         } else {
           transaction.set(sourceReference, {requested: false, updatedAt: Date.now()}, {merge: true});
         }

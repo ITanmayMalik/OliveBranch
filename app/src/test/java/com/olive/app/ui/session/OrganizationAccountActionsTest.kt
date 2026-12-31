@@ -20,6 +20,8 @@ class OrganizationAccountActionsTest {
             `when`(f.admin.accounts()).thenAnswer { Thread.sleep(20); listOf(staff) }
             `when`(f.admin.staffAccounts()).thenAnswer { Thread.sleep(20); listOf(staff) }
             `when`(f.admin.summary()).thenAnswer { Thread.sleep(20); totals }
+            // False means the account was erased at once rather than locked for later erasure.
+            `when`(f.admin.delete("staff", "staff_fixture")).thenReturn(false)
         }
     }
 
@@ -48,12 +50,15 @@ class OrganizationAccountActionsTest {
             val invalid = AdminAccountDraft("short", "Secret!1234", AccountRole.STAFF)
             f.runtime.organization.createManagedAccount(invalid)
             assertTrue(f.runtime.state.message.orEmpty().contains("username"))
-            f.runtime.organization.createManagedAccount(invalid.copy(username = "staff_fixture", password = "staff_fixture!123"))
+            f.runtime.organization.createManagedAccount(invalid.copy(username = "org_fixture", password = "org_fixture!123"))
             assertEquals("password_excludes_username", f.runtime.state.message)
-            f.runtime.organization.createManagedAccount(invalid.copy(username = "staff_fixture", password = "bad"))
+            f.runtime.organization.createManagedAccount(invalid.copy(username = "org_fixture", password = "bad"))
             assertTrue(f.runtime.state.message.orEmpty().contains("special_character"))
             verifyNoInteractions(f.admin)
-            val valid = invalid.copy(username = "staff_fixture")
+            f.runtime.organization.createManagedAccount(invalid.copy(username = "staff_fixture"))
+            assertEquals("err_username_prefix_required", f.runtime.state.message)
+            verifyNoInteractions(f.admin)
+            val valid = invalid.copy(username = "org_fixture")
             f.runtime.organization.createManagedAccount(valid)
             f.await { !f.runtime.state.busy }
             verify(f.admin).create(valid)
@@ -65,11 +70,14 @@ class OrganizationAccountActionsTest {
     @Test
     fun protectedAccountsCannotBeDeletedAndDeletionRefreshesTheDirectory() = runBlocking<Unit> {
         fixture().use { f ->
-            f.runtime.organization.deleteManagedAccount(staff.copy(protected = true))
-            verify(f.admin, never()).delete("staff")
-            f.runtime.organization.deleteManagedAccount(staff)
+            f.runtime.organization.deleteManagedAccount(staff.copy(protected = true), "staff_fixture")
+            f.runtime.organization.deleteManagedAccount(staff, "another_name")
+            f.runtime.organization.deleteManagedAccount(staff, "")
+            assertFalse(f.runtime.state.busy)
+            verifyNoInteractions(f.admin)
+            f.runtime.organization.deleteManagedAccount(staff, "staff_fixture")
             f.await { !f.runtime.state.busy }
-            verify(f.admin).delete("staff")
+            verify(f.admin).delete("staff", "staff_fixture")
             assertEquals(listOf(staff), f.runtime.state.adminAccounts)
             assertEquals(totals, f.runtime.state.adminCounts)
         }
@@ -78,7 +86,7 @@ class OrganizationAccountActionsTest {
     @Test
     fun deleteManagedAccountTimeoutUsesGenericTimeoutMessageInsteadOfAccountExists() = runBlocking<Unit> {
         fixture().use { f ->
-            f.runtime.organization.deleteManagedAccount(staff)
+            f.runtime.organization.deleteManagedAccount(staff, "staff_fixture")
             f.await { !f.runtime.state.busy }
             verify(f.admin).accounts()
             verify(f.admin).summary()
@@ -127,6 +135,9 @@ class OrganizationAccountActionsTest {
                 .thenReturn(completed)
             session.organization.saveOrganizationProfile(" Fixture Staff ", "2000-01-01", " fixture@example.test ", " 5550100 ")
             fixture.await { !session.state.busy }
+            assertEquals(SessionScreen.Locked, session.state.screen)
+            session.appLock.savePin("4826", "4826")
+            fixture.await { !session.appLock.busy }
             assertEquals(SessionScreen.Portal, session.state.screen)
             assertEquals(identity.uid, session.enrollment?.uid)
             assertEquals(completed, session.state.profile)

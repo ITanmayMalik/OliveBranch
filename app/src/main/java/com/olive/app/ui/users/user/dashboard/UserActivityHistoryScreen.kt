@@ -1,6 +1,8 @@
 // Lists their private account activity.
 package com.olive.app.ui.users.user.dashboard
 
+import com.olive.app.location.StaffLocationChoice
+import com.olive.app.location.StaffLocationSharing
 import com.olive.app.ui.shared.OlivePill
 import com.olive.app.ui.shared.OliveTextButton as TextButton
 import com.olive.app.ui.shared.*
@@ -264,6 +266,11 @@ internal fun ActivityHistory(session: SessionViewModel) {
                 itemsIndexed(shown, key = { _, event -> event.id }) { index, event ->
                     ActivityTimelineRow(activityRowPlace(times, index), event.timestamp, "trigger_history_row") {
                         Text(event.source, fontWeight = FontWeight.SemiBold)
+                        if (event.phoneLockDismissals > 0) Text(
+                            stringResource(R.string.phone_lock_closed, event.phoneLockDismissals) +
+                                if (event.phoneLockUnlocked) " · ${stringResource(R.string.accepted)}" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                         if (event.pinAttempts > 0) Text(
                             "${stringResource(R.string.pin_attempts)}: ${event.pinAttempts} · ${
                                 // Translates the stored result of the last PIN attempt.
@@ -370,7 +377,9 @@ private fun SeeMoreButton(onClick: () -> Unit) {
 private enum class ReadinessIssue(val explanation: Int, val action: Int, val icon: ImageVector) {
     Location(R.string.emergency_readiness_location, R.string.emergency_readiness_allow_location, Icons.Outlined.LocationOn),
     DeviceLocation(R.string.emergency_readiness_device_location, R.string.emergency_readiness_enable_location, Icons.Outlined.MyLocation),
+    Approximate(R.string.sos_location_approximate, R.string.app_permissions_open_android, Icons.Outlined.MyLocation),
     Background(R.string.emergency_readiness_background, R.string.emergency_readiness_allow_background, Icons.Outlined.Explore),
+    EmergencyBackground(R.string.sos_location_in_use, R.string.emergency_readiness_allow_background, Icons.Outlined.Explore),
     AppNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings, Icons.Outlined.Notifications),
     TrackingNotifications(R.string.emergency_readiness_notifications, R.string.emergency_readiness_notification_settings, Icons.Outlined.Notifications),
 }
@@ -380,7 +389,7 @@ private enum class ReadinessIssue(val explanation: Int, val action: Int, val ico
  *
  * @receiver The Android context used to read permission and system settings.
  */
-private fun Context.emergencyReadinessIssues(localMode: Boolean): List<ReadinessIssue> = buildList {
+private fun Context.emergencyReadinessIssues(accountId: String, localMode: Boolean): List<ReadinessIssue> = buildList {
     /**
      * Computes granted.
      */
@@ -395,10 +404,13 @@ private fun Context.emergencyReadinessIssues(localMode: Boolean): List<Readiness
     }
 
     if (!localMode) {
+        if (hasLocation && !granted(Manifest.permission.ACCESS_FINE_LOCATION)) add(ReadinessIssue.Approximate)
         if (hasLocation && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             !granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         ) {
-            add(ReadinessIssue.Background)
+            // Without that agreement, location at all times only helps after an emergency alert, so only that is said.
+            val agreed = StaffLocationSharing.state(this@emergencyReadinessIssues, accountId).choice == StaffLocationChoice.ON
+            add(if (agreed) ReadinessIssue.Background else ReadinessIssue.EmergencyBackground)
         }
         val channel = getSystemService(NotificationManager::class.java)
             ?.getNotificationChannel(OliveNotificationManager.CHANNEL_LOCATION)
@@ -414,7 +426,7 @@ private fun Context.emergencyReadinessIssues(localMode: Boolean): List<Readiness
  * Renders the emergency readiness card composable.
  */
 @Composable
-internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
+internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean, askBackground: Boolean = true) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val requestLocation = LocalLocationPermissionRequest.current
@@ -434,7 +446,7 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
      */
     fun check() {
         issues = if (System.currentTimeMillis() < remindAt) emptyList()
-        else context.emergencyReadinessIssues(localMode)
+        else context.emergencyReadinessIssues(accountId, localMode)
     }
     LaunchedEffect(context, lifecycle, accountId, localMode) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -444,7 +456,9 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
             }
         }
     }
-    if (issues.isEmpty()) return
+    val shown = if (askBackground) issues
+        else issues - setOf(ReadinessIssue.Background, ReadinessIssue.EmergencyBackground)
+    if (shown.isEmpty()) return
 
     /**
      * Opens settings.
@@ -481,13 +495,13 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
                 )
                 Text(stringResource(R.string.resources_readiness_intro), style = MaterialTheme.typography.bodySmall, color = Muted)
             }
-            issues.forEach { issue ->
+            shown.forEach { issue ->
                 HorizontalDivider(thickness = 0.5.dp, color = OliveHairline)
                 Row(horizontalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
                     OliveIconBadge(issue.icon, OliveTileColor.Sky, 42.dp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
                         Text(stringResource(issue.explanation), style = MaterialTheme.typography.bodyMedium)
-                        if (issue == ReadinessIssue.Background && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        if (issue in setOf(ReadinessIssue.Background, ReadinessIssue.EmergencyBackground) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                             Text(
                                 stringResource(
                                     R.string.emergency_readiness_location_settings_path,
@@ -502,7 +516,9 @@ internal fun EmergencyReadinessCard(accountId: String, localMode: Boolean) {
                                 settingsError = false
                                 when (issue) {
                                     ReadinessIssue.Location -> requestAccess(requestLocation)
-                                    ReadinessIssue.Background -> requestBackground?.let { requestAccess(it) } ?: check()
+                                    ReadinessIssue.Approximate -> openSettings(appInfoIntent(context))
+                                    ReadinessIssue.Background, ReadinessIssue.EmergencyBackground ->
+                                        requestBackground?.let { requestAccess(it) } ?: check()
                                     ReadinessIssue.DeviceLocation -> openSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                                     ReadinessIssue.AppNotifications -> openSettings(
                                         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

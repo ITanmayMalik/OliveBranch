@@ -126,7 +126,7 @@
 <string name="no_failed_attempts_recorded">没有失败的尝试记录。</string>
     <string name="incorrect_pin">PIN 码不正确</string>
     <string name="safe_home">安全回家</string>
-    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">在这里保存可信联系人，以便安全地发送消息或拨打电话。</string>
+    <string name="save_trusted_people_here_olive_does_not_send_messages_or_make_calls">在这里保存可信联系人，以便发送消息或拨打电话。</string>
     <string name="edit">编辑</string>
     <string name="remove">删除</string>
     <string name="no_contacts_yet_adding_one_is_optional">还没有联系方式。添加一项是可选的。</string>
@@ -294,7 +294,6 @@
     <string name="use_device_location">使用设备位置</string>
 
 
-    <string name="delete_managed_account_warning">这将从 Firebase 身份验证中永久删除 %1$s 帐户并删除其帐户数据。</string>
 
     <string name="camera_permission_required">在橄榄枝拍照需获得相机许可。</string>
     <string name="grant_camera_permission">授予相机权限</string>
@@ -302,7 +301,7 @@
     <string name="take_again">再看一遍</string>
     <string name="support_chat_contact">支持聊天中的安全联系人</string>
     <string name="support_chat_contact_help">选择一位已经可以查看此安全计划的安全联系人。</string>
-    <string name="organization_live_map">实时位置地图</string>
+    <string name="organization_live_map">位置地图</string>
     <string name="organization_location_feed_empty">尚未收到任何用户位置。</string>
     <string name="support_conversations">支持对话</string>
     <string name="assigned_users_count">已分配用户：%1$d</string>
@@ -397,7 +396,7 @@
     <string name="chat_no_contacts_to_add">所有可添加的联系人都已在此聊天中。请先添加新好友，再邀请对方加入。</string>
     <string name="chat_remove_person">将 %1$s 移出此群聊</string>
     <string name="chat_request_staff_title">工作人员支持</string>
-    <string name="chat_request_staff_description">创建一个单独的支持聊天，并保留此聊天中的所有人员。</string>
+    <string name="chat_request_staff_description">创建一个只有您和工作人员的单独支持聊天。此聊天中的其他人不会被加入。</string>
     <string name="chat_request_staff_button">请求工作人员</string>
     <string name="chat_action_requires_sign_in">请联网登录后再添加人员或请求工作人员。</string>
     <string name="chat_organization_member">Olive 支持团队</string>
@@ -484,7 +483,7 @@
     <string name="email_consent_required">请勾选同意接收电子邮件通信，或清空邮箱栏。</string>
     <string name="email_notifications_label">电子邮件通知</string>
     <string name="email_invalid_message">请输入有效的电子邮箱地址。</string>
-    <string name="password_recovery_help">使用您的 Olive Branch 账户密码在新设备上恢复加密聊天和文件。恢复密钥保留在您的设备上；Firebase Authentication 会单独验证您的登录密码。</string>
+    <string name="password_recovery_help">您的账户密码还可以在新设备上恢复加密聊天和文件。任何知道密码的人都能这样做。您登录时，登录服务会收到此密码，因此这不是“零知识”系统。请选择强密码，不要告诉他人。</string>
     <string name="password_recovery_warning">一旦启用，密码恢复将保持永久开启，以便您在更换设备时随时恢复对加密数据的访问权限。</string>
     <string name="password_recovery_dialog_prompt">输入您的 Olive Branch 账户密码以启用账户恢复。</string>
     <string name="password_recovery_add">设置恢复密码</string>
@@ -546,4 +545,6 @@
     <string name="camera_zoom_unavailable">相机缩放不可用</string>
     <string name="camera_photo_failed">拍照失败</string>
     <string name="camera_video_failed">视频录制失败</string>
+    <string name="chat_keys_changed_warning">此聊天的加密密钥发生了意外更改，可能有人动过手脚。您仍然可以发送消息。</string>
+    <string name="chat_new_device_warning">此聊天中的某个账户添加了一台尚未确认的新设备。该设备可以读取这里的消息。</string>
 </resources>

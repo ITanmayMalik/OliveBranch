@@ -72,9 +72,10 @@ class SessionHistoryRefreshTest {
             val runtime = fixture.runtime
             val identity = AccountIdentity("owner", "fixture_owner")
             val profile = UserProfile("fixture_owner", "Remote fixture owner", "", "", "2000-01-01", "English", "", "Calgary",
-                "synthetic-hash", coverType = CoverType.NEWS, address = DeliveryAddress(city = "Calgary"))
+                "", coverType = CoverType.NEWS, address = DeliveryAddress(city = "Calgary"))
             // A signed-in device has a saved profile before cloud invalidations arrive.
             runtime.store.cacheProfile(identity.uid, profile.copy(coverType = CoverType.FITNESS))
+            runtime.enrollment = DeviceEnrollment("owner", "word-on-this-phone")
             val note = PrivateEntry(title = "Synced fixture entry", body = "Synthetic history")
             val db = FirestoreTestDriver()
             val marker = "accountSync/owner"
@@ -87,10 +88,11 @@ class SessionHistoryRefreshTest {
                 runtime.accountSession.watchAccountChanges(identity)
                 db.emit(marker)
                 fixture.await { runtime.state.privateEntries.any { it.id == note.id } }
-                assertEquals(profile, runtime.state.profile)
+                // The secret word is only on the phone, so a change made elsewhere can never remove it.
+                assertEquals(profile.copy(triggerHash = "word-on-this-phone"), runtime.state.profile)
                 assertEquals("Calgary", runtime.state.deliveryAddress.city)
                 assertEquals(CoverType.NEWS, runtime.state.coverType)
-                assertEquals("synthetic-hash", runtime.enrollment?.triggerHash)
+                assertEquals("word-on-this-phone", runtime.enrollment?.triggerHash)
                 db.fail(marker, FirebaseFirestoreException("Synthetic sync failure", FirebaseFirestoreException.Code.UNAVAILABLE))
                 assertEquals("err_refresh_account error_reason_unavailable", runtime.state.message)
                 runtime.enrollment = DeviceEnrollment("new-owner", "")

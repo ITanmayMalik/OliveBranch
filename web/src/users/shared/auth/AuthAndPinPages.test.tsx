@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionContext } from "../../../session/SessionContext";
-import { emptyProfile } from "../../../domain/DomainModels";
+import { emptyProfile, type Enrollment } from "../../../domain/DomainModels";
 import { createMockSession, installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
 
 const mocks = vi.hoisted(() => ({
@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   },
   pinLockRemainingMs: vi.fn(async () => 0),
   cloudMode: true,
-  triggerHash: vi.fn(async (phrase: string) => `hash:${phrase}`),
   claimFriendInvite: vi.fn(async (_code: string) => ({ username: "friend_one" })),
 }));
 
@@ -27,7 +26,6 @@ vi.mock("../../../services/AccountService", () => ({
       return mocks.identity;
     },
   },
-  triggerHash: (...args: [string]) => mocks.triggerHash(...args),
 }));
 
 vi.mock("../../../services/FriendInviteService", () => ({
@@ -46,7 +44,7 @@ import { easyPin, PinLock, PinPad, PinPlaces } from "./PinSetup";
 import BrowserPinGate from "./BrowserPinGate";
 import { PasswordRecoveryCard } from "../PasswordRecoveryCard";
 
-const createEnrollment = (pinLength?: number) => ({ ...createMockSession().enrollment!, pinLength });
+const createEnrollment = (pinLength?: number) => ({ ...(createMockSession().enrollment as Enrollment), pinLength });
 
 describe("PIN lock, places and pad", () => {
   afterEach(cleanup);
@@ -276,11 +274,9 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     };
     await advance("Location");
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Edmonton" } });
-    await advance("Safe entry");
-    fireEvent.change(screen.getByLabelText("Trigger word or phrase"), { target: { value: "ab" } });
-    fireEvent.submit(step1Form());
-    expect(screen.getByText("Safe entry")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Trigger word or phrase"), { target: { value: "mysecret" } });
+    await advance("People you trust");
+    // The phone's secret word is chosen on the phone only.
+    expect(screen.queryByLabelText(/trigger/i)).toBeNull();
     await advance("Invite code");
     await advance("Safety plan questionnaire");
     expect(screen.getAllByText("Choose any that apply.")).toHaveLength(3);
@@ -304,7 +300,7 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     await waitFor(() => expect(completeSetup).toHaveBeenCalledTimes(2));
 
     expect(completeSetup).toHaveBeenLastCalledWith(expect.objectContaining({
-      affectedNames: "Pat (10)\nLee (7)", triggerHash: "hash:mysecret",
+      affectedNames: "Pat (10)\nLee (7)", triggerHash: "",
       safetyIntake: expect.objectContaining({ dependants: ["CHILDREN"] }),
     }), "1234");
 
@@ -327,7 +323,7 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     const profile = emptyProfile("back_again", "USER");
     mocks.identity = { uid: "uid-9", username: "back_again", role: "USER" };
     renderWithSession(<Setup />, {
-      onboardingProfile: { ...profile, fullName: "Back Again", dob: "1990-01-01", triggerHash: "hash", address: { ...profile.address, city: "Calgary" } },
+      onboardingProfile: { ...profile, fullName: "Back Again", dob: "1990-01-01", address: { ...profile.address, city: "Calgary" } },
       completeSetup,
     });
     const press = (digits: string) => { for (const name of digits) fireEvent.click(screen.getByRole("button", { name })); };
@@ -374,7 +370,8 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
 
   it("restores a PIN delay, counts down quietly and enables entry at expiry", async () => {
     vi.useFakeTimers();
-    mocks.pinLockRemainingMs.mockResolvedValue(61000);
+    const start = performance.now();
+    mocks.pinLockRemainingMs.mockImplementation(async () => Math.max(0, 61000 - (performance.now() - start)));
     await act(async () => { renderWithSession(<BrowserPinGate />); });
     expect(mocks.pinLockRemainingMs).toHaveBeenCalledWith("uid-1");
     expect(screen.getByText("Too many tries. Try again in 1:01")).toBeTruthy();
@@ -388,6 +385,8 @@ describe("Auth, Setup, BrowserPinGate, and PasswordRecoveryCard", () => {
     for (let i = 0; i < 2; i++) await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(screen.getByText("Too many tries. Try again in 0:59")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe(announcement);
+    // Moving the computer's date back does not keep the inputs disabled.
+    vi.setSystemTime(Date.now() - 86_400_000);
     await act(async () => vi.advanceTimersByTimeAsync(59000));
     expect(field.disabled).toBe(false);
     fireEvent.change(field, { target: { value: "123456" } });

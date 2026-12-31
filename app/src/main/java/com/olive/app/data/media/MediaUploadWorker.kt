@@ -461,6 +461,8 @@ interface MediaTicketDataSource {
      * @param wrappedKeys Account primary key wrappers, keyed by recipient UID.
      * @param deviceWrappedKeys Key copies wrapped for each recipient device.
      * @param accountWrappedKeys Key value mapping of account keyset wrapped keys entries.
+     * @param independent The owner shared on purpose, so unsending a chat message must not take this access back.
+     * @param unsentMessageKey Set when revoking for an unsend, so access that another message gives is kept.
      */
     suspend fun updateAccess(
         mediaId: String,
@@ -469,6 +471,9 @@ interface MediaTicketDataSource {
         accountWrappedKeys: Map<String, AccountKeysetWrappedKey>,
         grantIndependentRecipients: List<String> = emptyList(),
         revokeIndependentRecipients: List<String> = emptyList(),
+        independent: Boolean = false,
+        unsentMessageKey: String? = null,
+        noteId: String? = null,
     ): CloudMediaRecord
 
     /**
@@ -598,7 +603,7 @@ data class MediaUploadRecipient(
 )
 
 /**
- * Combined zero knowledge key envelopes produced during encrypted media preparation.
+ * Combined client-encrypted key envelopes produced during encrypted media preparation.
  *
  * @property allowedUsers Ordered list of authorized Firebase UIDs.
  * @property wrappedKeys Per account primary public key wrappers.
@@ -690,7 +695,7 @@ internal fun wrapMediaKeyForRecipients(
 }
 
 /**
- * Builds the zero knowledge upload manifest without unwrapping or exporting the media AES key.
+ * Builds the client-encrypted upload manifest without unwrapping or exporting the media AES key.
  *
  * @param job The upload job whose state or request data is being read.
  * @return The upload request fields, including the ciphertext metadata and wrapped media keys.
@@ -827,6 +832,9 @@ class MediaRepository(
      * @param wrappedKeys Account primary key wrappers, keyed by recipient UID.
      * @param deviceWrappedKeys Key copies wrapped for each recipient device.
      * @param accountWrappedKeys The account keyset wrappers indexed by recipient UID.
+     * @param independent The owner shared on purpose, so unsending a chat message must not take this access back.
+     * @param unsentMessageKey Set when revoking for an unsend, so access that another message gives is kept.
+     * @param noteId Set when the file is given because it is attached to this note or incident.
      */
     override suspend fun updateAccess(
         mediaId: String,
@@ -835,6 +843,9 @@ class MediaRepository(
         accountWrappedKeys: Map<String, AccountKeysetWrappedKey>,
         grantIndependentRecipients: List<String>,
         revokeIndependentRecipients: List<String>,
+        independent: Boolean,
+        unsentMessageKey: String?,
+        noteId: String?,
     ): CloudMediaRecord {
         require(wrappedKeys.isNotEmpty() && wrappedKeys.size <= 25)
         require(deviceWrappedKeys.size <= 250)
@@ -848,7 +859,8 @@ class MediaRepository(
                 "accountWrappedKeys" to accountWrappedKeys.mapValues { it.value.toMap() },
                 "grantIndependentRecipients" to grantIndependentRecipients,
                 "revokeIndependentRecipients" to revokeIndependentRecipients,
-            ),
+                "independent" to independent,
+            ) + listOfNotNull(unsentMessageKey?.let { "unsentMessageKey" to it }, noteId?.let { "noteId" to it }),
         ).record()
     }
 
@@ -899,6 +911,7 @@ class MediaRepository(
                 "conversationId" to outgoing.conversationId,
                 "messageId" to outgoing.id,
                 "ciphertext" to outgoing.ciphertext,
+                "keyGeneration" to outgoing.keyGeneration,
                 "clientSentAt" to outgoing.clientSentAt,
                 "recipientUids" to recipientUids,
                 "wrappedKeys" to wrappedKeys,

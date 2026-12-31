@@ -1,6 +1,6 @@
 # Appearance and discreet account alerts
 
-Android and web offer **Use system default**, **Light**, and **Dark** under Appearance in account settings. System is the initial choice and follows system changes. Explicit choices are local to the phone/browser rather than synced to other devices. Android also exposes the same control in both covers' account panels. Shared surfaces, forms, dialogs, and system-bar icon contrast follow the selected theme.
+Android and web offer **Use system default**, **Light**, and **Dark** under Appearance in account settings. System is the initial choice and follows system changes. Explicit choices are local to the phone/browser rather than synced to other devices. Android also exposes the same control in the covers’ account panels. Shared surfaces, forms, dialogs, and system-bar icon contrast follow the selected theme.
 
 The light palette retains the existing olive colors. Dark mode uses neutral charcoal surfaces, green accents, bright neutral text, and visible outlines. Controls use labels and radio selection indicators rather than color alone.
 
@@ -16,7 +16,7 @@ The light palette retains the existing olive colors. Dark mode uses neutral char
 
 ## Account alerts
 
-For USER accounts, emails use the saved cover name, **Olive Fitness** or **Daily Digest**, in the sender display name, subject, and HTML header. Routine alerts invite the recipient to open the app without exposing chats, safety plans, support tickets, locations, or release notes. Sign-in alerts retain their device/platform, timestamp, and password-change warning. Consent and duplicate-send controls are unchanged. Staff, admin, and safe-contact email content retains its existing detail.
+For USER accounts, emails use the saved cover name, **Olive Fitness**, **Daily Digest**, **Zen**, **Park Out** or **Morning Puzzles**, in the sender display name, subject, and HTML header. Routine alerts invite the recipient to open the app without exposing chats, safety plans, support tickets, locations, or release notes. Sign-in alerts retain their device/platform, timestamp, and password-change warning. Consent and duplicate-send controls are unchanged. Staff, admin, and safe-contact email content retains its existing detail.
 
 Android user update notifications use the selected cover title and neutral copy. The update channel is named Account updates. Upload notifications omit encryption terminology. Foreground location services still accurately disclose active location sharing and keep their stop action. They use the cover title rather than exposing the private workspace. Staff/admin alert details remain available.
 

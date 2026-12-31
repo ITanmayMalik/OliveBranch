@@ -3,7 +3,7 @@
     <string name="emergency_readiness_title">الاستعداد للطوارئ</string>
     <string name="emergency_readiness_location">اسمح بالوصول إلى الموقع لإضافة إحداثياتك إلى تقرير الطوارئ ومساعدة المستجيبين في العثور عليك.</string>
     <string name="emergency_readiness_device_location">فعّل موقع الجهاز حتى يتضمن تقرير الطوارئ مكانك.</string>
-    <string name="emergency_readiness_background">اسمح بالوصول إلى الموقع في الخلفية ليتمكن المشرفون من متابعة موقعك عند مغادرة التطبيق.</string>
+    <string name="emergency_readiness_background">اسمح بالوصول إلى الموقع في الخلفية ليتمكن الموظفون والمسؤولون من متابعة موقعك عند مغادرة التطبيق، كما وافقت.</string>
     <string name="emergency_readiness_notifications">فعّل الإشعارات لترى التنبيه أثناء مشاركة موقعك.</string>
     <string name="emergency_readiness_allow_location">السماح بالموقع</string>
     <string name="emergency_readiness_enable_location">تفعيل موقع الجهاز</string>

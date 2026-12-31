@@ -27,6 +27,7 @@ import {
   requestAdministratorHelp,
 } from "../../services/OrganizationSupportService";
 import { useSession } from "../../session/SessionProvider";
+import { useKeptWhileLocked } from "../../session/useKeptWhileLocked";
 import { useChatDeviceKey, useChatTimeline } from "./useChatTimeline";
 import { useDecryptedFile } from "./useDecryptedFile";
 
@@ -43,9 +44,12 @@ import {
   categoryOfTicket as categoryOf,
   filterSupportTickets,
   roleConversationsForInbox,
+  sortByLongestWait,
   visibleCategoriesForRole,
+  waitLabel,
   type TicketCategory,
 } from "./OrganizationSupportModel";
+import { useTicketWaits } from "./useTicketWaits";
 
 const noMessages: Message[] = [];
 // Each kind of ticket keeps one badge shape and chip colour.
@@ -67,12 +71,14 @@ export default function OrganizationSupportInbox() {
   const [selected, setSelected] = useState<Conversation | null>(null);
   const [history, setHistory] = useState<{ ticketId: string; messages: Message[] } | null>(null);
   const messages = history && history.ticketId === selected?.id ? history.messages : noMessages;
-  const roomScope = selected ? JSON.stringify([identity?.uid, selected.id, selected.participantIds]) : "";
+  const roomScope = selected ? JSON.stringify([identity?.uid, selected.id, selected.participantIds, selected.keyGeneration, selected.roomKeyGeneration]) : "";
   const [room, setRoom] = useState<{ scope: string; key: CryptoKey } | null>(null);
   const roomKey = room?.scope === roomScope ? room.key : null;
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useKeptWhileLocked<Record<string, string>>("ticket-drafts", {});
   const draft = selected ? drafts[selected.id] ?? "" : "";
   const [feedback, setFeedback] = useState("");
+  const [keyWarning, setKeyWarning] = useState("");
+  const [deviceWarning, setDeviceWarning] = useState(false);
   const media = useDecryptedFile(JSON.stringify([identity?.uid, selected?.id]));
   const [viewerEntry, setViewerEntry] = useState<Entry | null>(null);
   const [category, setCategory] = useState<TicketCategory>(() =>
@@ -132,11 +138,20 @@ export default function OrganizationSupportInbox() {
   useEffect(() => {
     setHistory(null);
     setRoom(null);
+    setKeyWarning("");
+    setDeviceWarning(false);
     if (!selected || !identity) return;
     let active = true;
     let stop: (() => void) | undefined;
+    let stopWarning: (() => void) | undefined;
+    void messaging.subscribeDeviceWarning(selected, (found) => { if (active) setDeviceWarning(found); })
+      .then((cleanup) => {
+        if (active) stopWarning = cleanup;
+        else cleanup();
+      })
+      .catch(() => undefined);
     void messaging
-      .roomKey(selected.id, identity, selected)
+      .roomKey(selected.id, identity, selected, (text) => { if (active) setKeyWarning(text); })
       .then((key) => {
         if (!active) return undefined;
         setRoom({ scope: roomScope, key });
@@ -156,18 +171,22 @@ export default function OrganizationSupportInbox() {
     return () => {
       active = false;
       stop?.();
+      stopWarning?.();
     };
   }, [roomScope, deviceKeyAvailable]);
 
+  const waits = useTicketWaits(conversations);
   const visible = useMemo(
-    () =>
-      filterSupportTickets(
+    () => {
+      const tickets = filterSupportTickets(
         conversations,
         identity?.role,
         category,
         showArchived,
-      ),
-    [conversations, identity?.role, category, showArchived],
+      );
+      return showArchived ? tickets : sortByLongestWait(tickets, waits.since);
+    },
+    [conversations, identity?.role, category, showArchived, waits.since],
   );
   const roleTickets = useMemo(
     () => roleConversationsForInbox(conversations, identity?.role),
@@ -253,6 +272,7 @@ export default function OrganizationSupportInbox() {
             })}
           </div>
         )}
+        {!showArchived && visible.length > 1 && <p className="help-note">Longest wait first</p>}
         {visible.length === 0 ? (
           <Empty
             icon={MessageCircle}
@@ -294,6 +314,7 @@ export default function OrganizationSupportInbox() {
                   </small>
                   <strong>{messaging.conversationName(item, identity)}</strong>
                   <span>{item.lastMessage || "New conversation"}</span>
+                  {!item.closedAt && <span className="organization-ticket-wait">{waitLabel(waits.since[item.id], waits.now)}</span>}
                 </span>
                 <ChevronRight size={18} aria-hidden="true" />
               </button>
@@ -311,6 +332,9 @@ export default function OrganizationSupportInbox() {
             {feedback}
           </p>
         )}
+        {[keyWarning, deviceWarning && messaging.CHAT_NEW_DEVICE_WARNING].filter(Boolean).map((text) => (
+          <p key={String(text)} role="alert" className="form-error message-feedback">{text}</p>
+        ))}
         {!selected ? (
           <Empty icon={MessageCircle} tint="sky" title="Choose a support ticket.">
             The chat opens here.
@@ -457,6 +481,7 @@ export default function OrganizationSupportInbox() {
                         identity,
                         draft,
                         roomKey,
+                        selected,
                       );
                       setDrafts((current) => ({ ...current, [selected.id]: "" }));
                     })

@@ -36,6 +36,30 @@ test('emergency reports are read only by their owner and administrators', async 
   await assertSucceeds(getDocs(collection(admin, 'emergencyReports')));
 });
 
+test('only administrators read who is answering an emergency, and no app can change it', async () => {
+  await seed({'emergencyReports/r3': {ownerUid: 'amy'},
+    'emergencyResponses/r3': {ownerUid: 'amy', open: true, assignedUid: 'boss', assignedName: 'Boss'},
+    'emergencyResponses/r3/events/e1': {action: 'took', uid: 'boss'},
+    'emergencyResponses/r3/deliveries/2': {delivered: ['boss/phone']}});
+  const admin = as('boss', {role: 'ADMIN'});
+  await assertSucceeds(getDoc(doc(admin, 'emergencyResponses/r3')));
+  await assertSucceeds(getDocs(query(collection(admin, 'emergencyResponses'), where('open', '==', true))));
+  await assertSucceeds(getDocs(collection(admin, 'emergencyResponses/r3/events')));
+  // Above all the person who asked for help: their phone may be in somebody else's hands.
+  for (const other of [as('amy', {role: 'USER'}), as('amy'), as('staffer', {role: 'STAFF'}), as('pal', {role: 'SAFE_CONTACT'}), anonymous()]) {
+    await assertFails(getDoc(doc(other, 'emergencyResponses/r3')));
+    await assertFails(getDocs(query(collection(other, 'emergencyResponses'), where('ownerUid', '==', 'amy'))));
+    await assertFails(getDocs(collection(other, 'emergencyResponses/r3/events')));
+  }
+  for (const who of [as('amy'), admin, anonymous()]) {
+    await assertFails(updateDoc(doc(who, 'emergencyResponses/r3'), {assignedUid: ''}));
+    await assertFails(setDoc(doc(who, 'emergencyResponses/new'), {open: true}));
+    await assertFails(deleteDoc(doc(who, 'emergencyResponses/r3')));
+    await assertFails(setDoc(doc(who, 'emergencyResponses/r3/events/e2'), {action: 'took'}));
+    await assertFails(getDoc(doc(who, 'emergencyResponses/r3/deliveries/2')));
+  }
+});
+
 test('no app can create, change or delete an emergency report or its upload link', async () => {
   await seed({'emergencyReports/keep': {ownerUid: 'amy', status: 'ready'},
     'emergencyUploads/job': {ownerUid: 'amy', emergencyId: 'keep'}});
@@ -99,4 +123,29 @@ test('a reader cannot take over an entry or shut out anyone else', async () => {
   await assertFails(updateDoc(target, only(['reader', 'second'])));
   await assertFails(updateDoc(target, {createdAt: 2}));
   await assertFails(updateDoc(doc(as('stranger'), 'privateEntries/guard'), only(['author', 'reader', 'second', 'stranger'])));
+});
+
+test('only the plan owner reads who opened the plan, and nobody can change that log', async () => {
+  const entry = {byUid: 'staffer', byName: 'staffer', byRole: 'STAFF', action: 'READ', sections: ['primary_travel'], reason: ''};
+  await seed({
+    'safetyPlans/amy': {ownerUid: 'amy', staffUid: 'staffer', adminUid: 'boss', consultationRequested: true, safeContactUids: ['pal'], fields: {}},
+    'safetyPlans/amy/accessLog/one': {...entry, at: new Date()},
+    'safetyPlans/amy/emergencyReads/boss': {reason: 'A typed reason', startedAt: 1, expiresAt: 2},
+  });
+  const amy = as('amy', {role: 'USER'});
+  await assertSucceeds(getDoc(doc(amy, 'safetyPlans/amy/accessLog/one')));
+  await assertSucceeds(getDocs(collection(amy, 'safetyPlans/amy/accessLog')));
+  const others = [as('staffer', {role: 'STAFF'}), as('boss', {role: 'ADMIN'}), as('pal', {role: 'SAFE_CONTACT'}),
+    as('bea', {role: 'USER'}), anonymous()];
+  for (const other of others) {
+    await assertFails(getDoc(doc(other, 'safetyPlans/amy/accessLog/one')));
+    await assertFails(getDocs(collection(other, 'safetyPlans/amy/accessLog')));
+  }
+  for (const who of [amy, ...others]) {
+    await assertFails(setDoc(doc(who, 'safetyPlans/amy/accessLog/forged'), entry));
+    await assertFails(updateDoc(doc(who, 'safetyPlans/amy/accessLog/one'), {byName: 'someone else'}));
+    await assertFails(deleteDoc(doc(who, 'safetyPlans/amy/accessLog/one')));
+    await assertFails(getDoc(doc(who, 'safetyPlans/amy/emergencyReads/boss')));
+    await assertFails(setDoc(doc(who, 'safetyPlans/amy/emergencyReads/boss'), {expiresAt: 9e15}));
+  }
 });

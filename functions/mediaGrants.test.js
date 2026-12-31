@@ -65,6 +65,19 @@ test("new-device wrappers are account-scoped and retain existing authorized devi
   await assert.rejects(f.api.mediaUpdateDeviceKeys(request("owner", {deviceWrappedKeys: {"friend--phone": "stolen-key"}})), {code: "invalid-argument"});
   await assert.rejects(f.api.mediaUpdateDeviceKeys(request("stranger", {deviceWrappedKeys: {"stranger--phone": "key"}})), {code: "permission-denied"});
 });
+test("a reader of a file may add only a limited number of well formed device keys", async () => {
+  const f = prepared();
+  f.records.get("files/file").allowed_users = ["owner", "friend"];
+  const add = (uid, ...ids) => f.api.mediaUpdateDeviceKeys(request(uid, {deviceWrappedKeys: Object.fromEntries(ids.map(id => [id, "key"]))}));
+  for (const id of ["friend--a\nb", "friend--a,b", "friend--", `friend--${"a".repeat(129)}`]) {
+    await assert.rejects(add("friend", id), {code: "invalid-argument"});
+  }
+  const devices = Array.from({length: 10}, (_, index) => `friend--d${index}`);
+  await add("friend", ...devices);
+  await assert.rejects(add("friend", "friend--extra"), {code: "failed-precondition"});
+  await add("friend", "friend--d0");
+  await add("owner", ...Array.from({length: 11}, (_, index) => `owner--d${index}`));
+});
 test("evidence changes are owner-only boolean updates and do not replace ciphertext or sharing", async () => {
   const f = prepared();
   await f.api.mediaUpdateEvidence(request("owner", {evidence: true}));
@@ -177,12 +190,15 @@ test("chat and direct sharing allow recipients without an enrolled account keyse
   assert.deepEqual(Object.keys(f.records.get("files/file").account_wrapped_keys), ["owner"]);
   await f.api.mediaUpdateAccess(request("owner", {...ownerOnlyWrappers, grantIndependentRecipients: ["friend"]}));
   assert.deepEqual(f.records.get("files/file").allowed_users, ["owner", "friend"]);
-  // An existing authorized reader (e.g., assigned staff) can grant independent access to a new participant (e.g., escalated admin) without removing existing readers
-  await f.api.mediaUpdateAccess(request("friend", {
+  // A reader cannot pass the file on. The owner's own device brings a new participant (e.g., escalated admin) in.
+  const withAdmin = {
     wrappedKeys: {owner: "owner-key", friend: "friend-key", admin: "admin-key"},
     accountWrappedKeys: wrappers("owner"),
     grantIndependentRecipients: ["admin"],
-  }));
+  };
+  await assert.rejects(f.api.mediaUpdateAccess(request("friend", withAdmin)), {code: "permission-denied"});
+  assert.deepEqual(f.records.get("files/file").allowed_users, ["owner", "friend"]);
+  await f.api.mediaUpdateAccess(request("owner", withAdmin));
   assert.deepEqual(f.records.get("files/file").allowed_users, ["owner", "friend", "admin"]);
   assert.deepEqual(f.records.get(grant).independentReaders, ["friend", "admin"]);
   // Non-owners cannot revoke existing readers
@@ -220,4 +236,49 @@ test("initial uploads support multi-recipient device and optional non-owner acco
     f.api.mediaCreateUpload(request("owner", {...emergencyUpload, jobId: "55555555-5555-4555-8555-555555555555", deviceWrappedKeys: {"owner--phone": "owner-dev", "stranger--phone": "bad"}})),
     {code: "invalid-argument"},
   );
+});
+test("an encrypted documents section grants only the files it publishes", async () => {
+  const f = prepared();
+  const plan = f.records.get("safetyPlans/owner");
+  const value = "{\"oliveSealed\":1,\"payload\":\"x\",\"keys\":{}}";
+  plan.fields = {primary_documents: {value, attachmentIds: ["file"]}};
+  await f.api.mediaUpdateAccess(request("owner", {...access, forPlan: true}));
+  assert.deepEqual(f.records.get(grant).readers, ["friend"]);
+  plan.fields = {primary_documents: {value, attachmentIds: []}};
+  await assert.rejects(f.api.mediaDownloadTicket(request("friend", {})), {code: "permission-denied"});
+});
+test("a plan document opened by assigned staff is recorded before the file is handed out", async t => {
+  t.mock.timers.enable({apis: ["Date"], now: Date.UTC(2026, 0, 5, 12)});
+  const f = prepared();
+  Object.assign(f.records.get("safetyPlans/owner"), {staffUid: "staff", consultationRequested: true});
+  await f.api.mediaUpdateAccess(request("owner", {forPlan: true,
+    wrappedKeys: {owner: "owner-key", friend: "friend-key", staff: "staff-key"}, accountWrappedKeys: wrappers("owner", "friend", "staff")}));
+  const log = () => [...f.records].filter(([key]) => key.startsWith("safetyPlans/owner/accessLog/")).map(([, value]) => value);
+  // The name in the sign-in token can be changed by its owner; the log takes the server's record.
+  f.records.set("accountDirectory/sam_staff", {uid: "staff"});
+  const staff = {auth: {uid: "staff", token: {role: "STAFF", name: "made up name"}}, data: {mediaId: "file"}};
+  await f.api.mediaDownloadTicket(request("friend", {}));
+  assert.equal(log().length, 0);
+  await f.api.mediaDownloadTicket(staff);
+  await f.api.mediaDownloadTicket(staff);
+  assert.equal(log().length, 1);
+  assert.deepEqual([log()[0].byName, log()[0].action, log()[0].sections], ["sam_staff", "DOCUMENT", ["primary_documents"]]);
+  t.mock.timers.tick(11 * 60 * 1000);
+  const signed = f.calls.length;
+  f.db.runTransaction = async () => { throw new Error("log unavailable"); };
+  await assert.rejects(f.api.mediaDownloadTicket(staff), /log unavailable/);
+  assert.equal(f.calls.length, signed);
+});
+
+
+test("attachment publishing refuses a stale key before granting access and accepts the current generation", async () => {
+ const f = prepared(); direct(f);
+ Object.assign(f.records.get("conversations/chat"), {keyGeneration: 1, roomKeyGeneration: 0});
+ await assert.rejects(f.api.mediaShareInChat(request("owner", share)), {code: "failed-precondition"});
+ await assert.rejects(f.api.mediaShareInChat(request("owner", {...share, keyGeneration: 1})), {code: "failed-precondition"});
+ assert.equal(f.records.has("conversations/chat/messages/message"), false);
+ Object.assign(f.records.get("conversations/chat"), {roomKeyGeneration: 1});
+ await assert.rejects(f.api.mediaShareInChat(request("owner", share)), {code: "failed-precondition"});
+ await f.api.mediaShareInChat(request("owner", {...share, keyGeneration: 1}));
+ assert.equal(f.records.get("conversations/chat/messages/message").keyGeneration, 1);
 });

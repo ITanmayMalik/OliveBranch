@@ -3,7 +3,7 @@
     <string name="account_history_load_failed">Les données enregistrées sur ce téléphone n’ont pas pu être lues. Fermez cette page et rouvrez-la. Si cela continue, redémarrez le téléphone.</string>
     <string name="chat_attachment_sender">De %s</string>
     <string name="dob_spoken_range">Années de %1$s à %2$s</string>
-    <string name="emergency_admin_notification">Alerte urgente. Ouvrez Intervention d’urgence pour consulter le rapport et la carte en direct.</string>
+    <string name="emergency_admin_notification">Alerte urgente. Ouvrez Intervention d’urgence pour consulter le rapport et la carte.</string>
     <string name="emergency_alerts_load_failed">Impossible d’actualiser les demandes urgentes. Vérifiez votre connexion.</string>
     <string name="emergency_report_device_verification_failed">Échec de la vérification de l’application. Rouvrez-la et réessayez. Les versions de débogage doivent être enregistrées dans Firebase App Check.</string>
     <string name="emergency_response_active">En cours</string>
@@ -15,7 +15,7 @@
     <string name="emergency_response_resolve">Marquer comme résolue</string>
     <string name="emergency_response_resolved">Résolues</string>
     <string name="emergency_response_title">Intervention d’urgence</string>
-    <string name="emergency_response_track">Suivre la position en direct</string>
+    <string name="emergency_response_track">Afficher la position sur la carte</string>
     <string name="emergency_response_waiting_pdf">Téléversement du rapport en attente</string>
     <string name="hotline_available_247">Disponible 24 h sur 24, 7 jours sur 7</string>
     <string name="hotline_filter_247">24 h/24 uniquement</string>

@@ -100,7 +100,7 @@ class SafetyPlanSyncWorker(context: Context, parameters: WorkerParameters) :
         store.update(owner, owner) { plan ->
             plan.copy(fields = plan.fields.mapValues { (key, field) ->
                 val value = safetyChecklistWithPublishedDocuments(key, field.value, listOf(document))
-                if (value == field.value || value.length > 4000 || field.conflictRevision != null) field
+                if (value == field.value || value.length > 4000 || field.conflictRevision != null || field.locked) field
                 else field.edit(value)
             })
         }
@@ -424,7 +424,8 @@ internal class SafetyPlanStore(context: Context, localMode: Boolean) {
      * @param actorUid Account merging the remote copy.
      */
     fun mergeRemote(actorUid: String, remote: SafetyPlan): SafetyPlan {
-        var merged = remote
+        // Nothing the server holds is an unsent edit, also on a phone that sees the plan for the first time.
+        var merged = remote.copy(fields = remote.fields.mapValues { it.value.copy(mutationId = null) })
         vault.update { root ->
             val actor = root.child(actorUid)
             val local = actor.optJSONObject(remote.ownerUid)?.let(SafetyPlan.Companion::fromJson)

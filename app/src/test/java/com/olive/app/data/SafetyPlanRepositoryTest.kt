@@ -77,6 +77,40 @@ class SafetyPlanRepositoryTest {
     }
 
     @Test
+    fun staffOpenOneSectionAndSendOnlyTheChangedFields() = runBlocking<Unit> {
+        val input = mapOf("ownerUid" to "owner", "section" to "primary_travel")
+        response("safetyPlanOpen", input, mapOf("plan" to planRow, "olderSections" to listOf("primary_essentials"), "emergency" to false))
+        val assigned = repository.openSection("owner", "primary_travel")
+        assertEquals(listOf("primary_essentials"), assigned.olderSections)
+        assertEquals(0L, assigned.emergencyUntil)
+        val urgent = input + ("reason" to "Checking the safe place")
+        val call = response("safetyPlanOpen", urgent, mapOf("plan" to planRow, "emergency" to true, "expiresAt" to 99L))
+        assertEquals(99L, repository.openSection("owner", "primary_travel", "Checking the safe place").emergencyUntil)
+        verify(call).call(urgent)
+
+        val edited = SafetyPlan("owner", "", mapOf(
+            "primary_travel" to SafetyField("Bus", 2, mutationId = "m1"), "primary_grab" to SafetyField("Bag", 1),
+        ))
+        val request = mapOf(
+            "ownerUid" to "owner", "changedOnly" to true,
+            "changes" to listOf(mapOf("key" to "primary_travel", "value" to "Bus", "revision" to 2L, "mutationId" to "m1")),
+        )
+        val sync = response("safetyPlanSync", request, mapOf("plan" to planRow))
+        assertEquals("Sample owner", repository.syncChanges(edited).ownerName)
+        verify(sync).call(request)
+    }
+
+    @Test
+    fun repeatedChangesOfTheSameSectionShareOneLine() {
+        fun entry(id: String, action: String, section: String = "primary_travel", name: String = "sam") =
+            PlanAccessEntry(id, name, false, action, listOf(section), "", 1L)
+        val rows = groupPlanAccess(listOf(
+            entry("5", "EDIT"), entry("4", "EDIT"), entry("3", "READ"), entry("2", "EDIT"), entry("1", "EDIT", name = "alex"),
+        ))
+        assertEquals(listOf("5" to 2, "3" to 1, "2" to 1, "1" to 1), rows.map { it.id to it.count })
+    }
+
+    @Test
     fun consultationAndContactUpdatesUseSeparateCallableContracts() = runBlocking {
         val consult = response("safetyPlanConsult", mapOf("action" to "request"), mapOf("plan" to planRow + ("consultationConversationId" to "consult")))
         assertEquals("consult", repository.consult("request").consultationConversationId)

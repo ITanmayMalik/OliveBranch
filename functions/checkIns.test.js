@@ -10,12 +10,16 @@ const MINUTE = 60_000;
 function setup() {
   const f = fixture({_params: {SMTP_USER: "donotreply@yourolivebranch.ca", SMTP_PASS: "secret-pass"}});
   const pushes = [], mails = [];
-  let failPush = false, now = START;
+  let failPush = false, failMail = false, now = START;
   f.services["./firebaseAdminClient"].messaging = {sendEachForMulticast: async message => {
     pushes.push(message);
     return {responses: message.tokens.map(() => failPush ? {success: false, error: {code: "messaging/internal-error"}} : {success: true})};
   }};
-  f.load("emailService")._test._setTransportFactory(() => ({sendMail: async mail => { mails.push(mail); return {}; }}));
+  f.load("emailService")._test._setTransportFactory(() => ({sendMail: async mail => {
+    if (failMail) throw new Error("Synthetic mail failure");
+    mails.push(mail);
+    return {};
+  }}));
   for (const [uid, role] of [["owner", "USER"], ["friend", "USER"], ["contact", "SAFE_CONTACT"]]) {
     f.users.set(uid, {uid, displayName: uid, customClaims: {role}});
     f.records.set(`notificationTokens/${uid}/devices/phone`, {token: `token-${uid}`});
@@ -42,6 +46,7 @@ function setup() {
     sweepAt: minutes => { now = START + minutes * MINUTE; return api.checkInSweep(); },
     at: minutes => { now = START + minutes * MINUTE; },
     failPushes: value => { failPush = value; },
+    failMails: value => { failMail = value; },
     timer: () => f.records.get("checkIns/owner"),
     sent: () => [...f.records.keys()].filter(key => key.includes("/messages/")),
     types: () => pushes.map(push => `${push.data.type}:${push.data.recipientId}`),
@@ -209,4 +214,111 @@ test("only a user may start, for connected people with an existing chat, within 
   f.setCaller({uid: "contact", role: "SAFE_CONTACT"});
   await reasons({}, "role");
   assert.equal(f.timer(), undefined);
+});
+
+test("each person's result says what was really sent to them", async () => {
+  const f = setup();
+  f.records.delete("notificationTokens/contact/devices/phone");
+  await f.start();
+  await f.sweepAt(60);
+  assert.deepEqual(f.timer().results, {friend: "push", contact: "email"});
+  assert.deepEqual(f.timer().sentTo, ["friend", "contact"]);
+  const answer = await f.call({action: "end", outcome: "OK"});
+  assert.deepEqual(answer.results, {friend: "push", contact: "email"});
+});
+
+test("a person with no phone and no email is never listed as alerted, but the message still waits in the chat", async () => {
+  const f = setup();
+  f.records.delete("notificationTokens/friend/devices/phone");
+  await f.start();
+  await f.sweepAt(60);
+  assert.deepEqual(f.timer().results, {friend: "none", contact: "both"});
+  assert.deepEqual(f.timer().sentTo, ["contact"]);
+  assert.deepEqual(f.timer().missed, ["friend"]);
+  assert.ok(f.sent().includes(`conversations/friend--owner/messages/${ID}-1`));
+});
+
+test("dead phones, disabled accounts and deleted accounts count as not reached", async () => {
+  const f = setup();
+  await f.start();
+  f.services["./firebaseAdminClient"].messaging.sendEachForMulticast = async message => ({
+    responses: message.tokens.map(() => ({success: false, error: {code: "messaging/registration-token-not-registered"}})),
+  });
+  f.users.get("contact").disabled = true;
+  await f.sweepAt(60);
+  assert.deepEqual(f.timer().results, {friend: "none", contact: "none"});
+  assert.deepEqual(f.timer().sentTo, []);
+
+  const other = setup();
+  await other.start();
+  other.users.delete("friend");
+  other.users.get("contact").disabled = true;
+  await other.sweepAt(60);
+  // The push service took the notification, but nobody can open that account.
+  assert.deepEqual(other.timer().results, {friend: "none", contact: "none"});
+});
+
+test("a failed try says it is still trying, a later success counts, and the last failure says failed", async () => {
+  const f = setup();
+  await f.start();
+  f.failPushes(true);
+  f.failMails(true);
+  await f.sweepAt(60);
+  assert.deepEqual(f.timer().results, {friend: "trying", contact: "trying"});
+  assert.deepEqual(f.timer().sentTo, []);
+  f.failMails(false);
+  await f.sweepAt(61);
+  assert.deepEqual(f.timer().results, {friend: "trying", contact: "email"});
+  for (let minute = 62; minute < 70; minute++) await f.sweepAt(minute);
+  assert.deepEqual(f.timer().results, {friend: "failed", contact: "email"});
+  assert.deepEqual(f.timer().sentTo, ["contact"]);
+  assert.equal(f.mails.length, 1);
+});
+
+test("a person who is no longer connected gets their own result", async () => {
+  const f = setup();
+  await f.start();
+  f.records.delete("friendships/friend--owner");
+  await f.sweepAt(60);
+  assert.deepEqual(f.timer().results, {friend: "not_connected", contact: "both"});
+});
+
+test("an alert that an older server left half finished still gets its results", async () => {
+  const f = setup();
+  f.records.set("checkIns/owner", {id: ID, ownerUid: "owner", state: "SENT", dueAt: START, sentAt: START, nextAt: START,
+    recipientUids: ["friend", "contact", "gone"], sentTo: ["friend", "contact"], missed: ["gone"], pushTries: 0,
+    chats: {friend: "friend--owner", contact: "contact--owner"}});
+  await f.sweepAt(1);
+  assert.deepEqual(f.timer().results, {friend: "push", contact: "both", gone: "not_connected"});
+  assert.deepEqual(f.timer().missed, ["gone"]);
+});
+
+test("choosing someone tells only yes or no, only about connected people, and starts nothing", async () => {
+  const f = setup();
+  const reach = people => f.call({action: "reach", people});
+  assert.deepEqual(await reach(["friend", "contact"]), {reach: {friend: true, contact: true}});
+  f.records.delete("notificationTokens/friend/devices/phone");
+  f.records.delete("notificationTokens/contact/devices/phone");
+  assert.deepEqual(await reach(["friend", "contact"]), {reach: {friend: false, contact: true}});
+  f.users.get("contact").disabled = true;
+  assert.deepEqual(await reach(["contact"]), {reach: {contact: false}});
+  f.users.delete("contact");
+  assert.deepEqual(await reach(["contact"]), {reach: {contact: false}});
+  await assert.rejects(reach(["stranger"]), {details: {reason: "not_connected", uid: "stranger"}});
+  for (const people of [undefined, [], ["owner"], ["a/b"], Array(11).fill("friend")]) {
+    await assert.rejects(reach(people), {details: {reason: "people"}});
+  }
+  assert.equal(f.timer(), undefined);
+  assert.deepEqual(f.pushes, []);
+  assert.deepEqual(f.mails, []);
+});
+
+test("an alert email whose run died is sent by a later try, before the timer gives up", async () => {
+  const f = setup();
+  await f.start();
+  const key = f.load("emailService")._test.logDocId(`check-in:${ID}:contact`);
+  f.records.set(`emailNotificationLogs/${key}`, {status: "sending", claimedAt: Date.now() - 100_000});
+  await f.sweepAt(60);
+  assert.deepEqual(f.mails.map(mail => mail.to), ["contact@example.com"]);
+  assert.equal(f.timer().results.contact, "both");
 });

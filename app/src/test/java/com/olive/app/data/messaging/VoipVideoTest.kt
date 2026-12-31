@@ -19,7 +19,7 @@ class VoipVideoTest {
 
     @Test
     fun callerKeepsVideoWhenAnOlderServerDoesNotReturnMedia() = runBlocking {
-        val call = manager(media = null).startCall("Sam", "a", listOf("b"), "Ana", "chat", VoipMedia.VIDEO)
+        val call = manager(media = null).startCall("Sam", "a", listOf("b"), "Ana", "chat", "test-call-key", VoipMedia.VIDEO)
 
         assertEquals(VoipMedia.VIDEO, call.media)
         assertEquals("video", JSONObject(bodies.single()).getString("media"))
@@ -35,12 +35,12 @@ class VoipVideoTest {
     @Test
     fun videoStartsOnTheSpeakerUnlessAHeadsetIsConnected() = runBlocking {
         val open = FakeVideoSession()
-        val first = VoipSessionController(manager("video"), open) { 1L }
+        val first = VoipSessionController(manager("video"), open, TestCallKeys()) { 1L }
         first.startAndJoin("Sam", "a", listOf("b"), "Ana", "chat", VoipMedia.VIDEO)
         assertTrue((first.state.value as VoipSessionState.Active).speakerEnabled)
 
         val headset = FakeVideoSession(headset = true)
-        val second = VoipSessionController(manager("video"), headset) { 1L }
+        val second = VoipSessionController(manager("video"), headset, TestCallKeys()) { 1L }
         second.startAndJoin("Sam", "a", listOf("b"), "Ana", "chat", VoipMedia.VIDEO)
         assertFalse((second.state.value as VoipSessionState.Active).speakerEnabled)
     }
@@ -48,7 +48,7 @@ class VoipVideoTest {
     @Test
     fun answeringAVideoCallWithAudioStaysPrivateWithTheCameraOff() = runBlocking {
         val session = FakeVideoSession()
-        val controller = VoipSessionController(manager("video"), session) { 1L }
+        val controller = VoipSessionController(manager("video"), session, TestCallKeys()) { 1L }
         controller.acceptAndJoin("call", "b")
 
         val active = controller.state.value as VoipSessionState.Active
@@ -60,7 +60,7 @@ class VoipVideoTest {
     @Test
     fun cameraFailureKeepsTheCallConnected() = runBlocking {
         val session = FakeVideoSession()
-        val controller = VoipSessionController(manager(null), session) { 1L }
+        val controller = VoipSessionController(manager(null), session, TestCallKeys()) { 1L }
         controller.acceptAndJoin("call", "b")
         controller.setCameraEnabled(true)
         assertTrue((controller.state.value as VoipSessionState.Active).video.cameraEnabled)
@@ -77,7 +77,7 @@ class VoipVideoTest {
 
     private fun manager(media: String?): VoipManager {
         val call = JSONObject(
-            """{"callId":"call","name":"Sam","callerId":"a","participants":[{"userId":"b","status":"accepted"}]}"""
+            """{"callId":"call","name":"Sam","callerId":"a","callKey":"test-call-key","participants":[{"userId":"b","status":"accepted"}]}"""
         ).apply { if (media != null) put("media", media) }.toString()
         val token = """{"serverUrl":"wss://voice.example.test","token":"fixture","roomName":"room"}"""
         val client = OkHttpClient.Builder().addInterceptor { chain ->
@@ -98,7 +98,7 @@ class VoipVideoTest {
 
         override fun setOnDisconnected(listener: (String?) -> Unit) = Unit
         override fun setOnParticipantCountChanged(listener: (Int) -> Unit) = Unit
-        override suspend fun connect(details: LiveKitConnectionDetails) = Unit
+        override suspend fun connect(details: LiveKitConnectionDetails, key: String) = Unit
         override suspend fun setMicrophoneMuted(muted: Boolean) = Unit
         override suspend fun setSpeakerEnabled(enabled: Boolean) = Unit
         override suspend fun disconnect() = Unit

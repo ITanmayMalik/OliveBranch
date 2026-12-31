@@ -3,7 +3,7 @@ const {getAuth} = require("firebase-admin/auth");
 const {getFirestore} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
 const {defaultProfile, organizationEmailKey, signInEmail, validPassword} = require("../src/accountPolicy");
-const {accounts, triggerHash, TEST_TRIGGER} = require("./load-test-account-fixtures");
+const {accounts} = require("./load-test-account-fixtures");
 const {initializeOliveAdminApp} = require("./firebase-admin-app");
 
 const projectId = String(process.env.OLIVE_LOAD_TEST_PROJECT_ID || "").trim();
@@ -55,7 +55,6 @@ async function provision(account) {
 
   const profile = defaultProfile(account.username, account.role, account, account.email || authEmail);
   profile.coverType = account.coverType;
-  if (account.role === "USER") profile.triggerHash = triggerHash;
   await writeProfile(user.uid, profile);
   await writeDocument("accountDirectory", account.username, {
     uid: user.uid, username: account.username, role: account.role,
@@ -85,7 +84,7 @@ async function provision(account) {
     await Promise.all(accounts.slice(index, index + 5).map(provision));
   }
   console.log(`Created or repaired ${accounts.length} fictional accounts in ${projectId}.`);
-  console.log(`All accounts use OLIVE_LOAD_TEST_PASSWORD. User trigger phrase: ${TEST_TRIGGER}`);
+  console.log(`All accounts use OLIVE_LOAD_TEST_PASSWORD. The trigger word is chosen on the phone.`);
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

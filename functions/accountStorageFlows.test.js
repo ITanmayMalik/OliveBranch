@@ -75,3 +75,35 @@ test("account listing follows pagination without dropping later organization acc
   assert.deepEqual((await f.api.listEveryUser()).map(user => user.uid), ["first", "second"]);
   assert.deepEqual(tokens, [undefined, "next-page"]);
 });
+test("the phone's secret word is removed from the account without touching a newer save", async () => {
+  const f = prepared();
+  const path = "accounts/owner/profile.json";
+  const generations = new Map(), bucket = f.services["./firebaseAdminClient"].bucket, file = bucket.file;
+  let saveMeanwhile = () => {};
+  bucket.file = (name, options) => ({
+    ...file(name, options),
+    getMetadata: async () => {
+      if (!f.files.has(name)) throw Object.assign(new Error("Missing"), {code: 404});
+      return [{generation: generations.get(name) || 1, metadata: {schemaVersion: "3"}}];
+    },
+    save: async (value, options) => {
+      saveMeanwhile();
+      if (options.preconditionOpts && options.preconditionOpts.ifGenerationMatch !== (generations.get(name) || 1)) {
+        throw Object.assign(new Error("Changed"), {code: 412});
+      }
+      return file(name).save(value, options);
+    },
+  });
+  const old = {username: "fixture_user", fullName: "Before", triggerHash: "a".repeat(64), extra: {kept: true}};
+  f.files.set(path, JSON.stringify(old));
+  f.records.set("users/owner", {username: "fixture_user", triggerHash: "a".repeat(64)});
+  saveMeanwhile = () => {f.files.set(path, JSON.stringify({...old, fullName: "After"})); generations.set(path, 2);};
+  await assert.rejects(f.api.removeStoredTrigger("owner"), {code: 412});
+  assert.equal(JSON.parse(f.files.get(path)).fullName, "After");
+  saveMeanwhile = () => {};
+  assert.equal(await f.api.removeStoredTrigger("owner"), true);
+  assert.deepEqual(JSON.parse(f.files.get(path)), {...old, fullName: "After", triggerHash: ""});
+  assert.equal(f.metadata.get(path).metadata.metadata.schemaVersion, "3");
+  assert.equal(f.records.get("users/owner").triggerHash, "");
+  assert.equal(await f.api.removeStoredTrigger("owner"), false);
+});

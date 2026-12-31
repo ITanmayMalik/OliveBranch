@@ -8,6 +8,8 @@ class SecurityPolicyTest {
     // Inputs: the values shown below. Expected: new usernames need aletter and passwords cannot contain their username.
     @Test
     fun newUsernamesNeedALetterAndPasswordsCannotContainTheirUsername() {
+        assertTrue(InputPolicy.reservedUsername(" ORG_person "))
+        assertFalse(InputPolicy.reservedUsername("organizer"))
         assertFalse(InputPolicy.validUsername("12345678"))
         assertFalse(InputPolicy.validUsername("________"))
         assertTrue(InputPolicy.validUsername("letters_only"))

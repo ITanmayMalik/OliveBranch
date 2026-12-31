@@ -7,8 +7,8 @@
     <string name="admin_checking_emergencies">جارٍ التحقق من التنبيهات…</string>
     <string name="admin_review_now">راجع الآن</string>
     <string name="admin_all_roles">كل الأدوار</string>
-    <string name="admin_next_step">التالي: تحقق من الموقع المباشر، ثم افتح التقرير.</string>
-    <string name="admin_next_step_location">التالي: تحقق من الموقع المباشر.</string>
+    <string name="admin_next_step">التالي: تحقق من آخر موقع، ثم افتح التقرير.</string>
+    <string name="admin_next_step_location">التالي: تحقق من آخر موقع.</string>
     <plurals name="admin_open_emergencies">
         <item quantity="zero">%d حالة طوارئ مفتوحة</item>
         <item quantity="one">%d حالة طوارئ مفتوحة</item>

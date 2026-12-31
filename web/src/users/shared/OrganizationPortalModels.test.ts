@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   filterSupportTickets,
+  sortByLongestWait,
+  waitLabel,
   roleConversationsForInbox,
   visibleCategoriesForRole,
 } from "./OrganizationSupportModel";
@@ -37,6 +39,22 @@ describe("OrganizationSupportModel", () => {
   });
 });
 
+describe("waiting tickets", () => {
+  it("puts the longest wait first and answered tickets last", () => {
+    const tickets = [{ id: "answered-old", updatedAt: 1 }, { id: "short", updatedAt: 9 }, { id: "answered-new", updatedAt: 5 }, { id: "long", updatedAt: 8 }];
+    expect(sortByLongestWait(tickets, { short: 70, long: 20, "answered-old": 0 }).map(({ id }) => id))
+      .toEqual(["long", "short", "answered-new", "answered-old"]);
+  });
+  it("says the wait in words", () => {
+    const minute = 60_000, now = 1_800_000_000_000;
+    expect(waitLabel(0, now)).toBe("Answered");
+    expect(waitLabel(now + minute, now)).toBe("Waiting less than a minute for a reply");
+    expect(waitLabel(now - 5 * minute, now)).toBe("Waiting 5 min for a reply");
+    expect(waitLabel(now - 65 * minute, now)).toBe("Waiting 1 h 5 min for a reply");
+    expect(waitLabel(now - 25 * 60 * minute, now)).toBe("Waiting 1 day 1 h for a reply");
+  });
+});
+
 describe("OrganizationLiveMapModel", () => {
   const sampleLocations: Record<string, AdminLiveLocation> = {
     u1: { uid: "u1", name: "Alex", latitude: 53.54, longitude: -113.49, accuracy: 12, updatedAt: 1000, active: false },
@@ -45,7 +63,7 @@ describe("OrganizationLiveMapModel", () => {
   };
 
   it("sorts live locations before last-known locations and orders newest first", () => {
-    expect(filterAndSortLocations(sampleLocations, "", "all").map((p) => p.uid)).toEqual([
+    expect(filterAndSortLocations(sampleLocations, "", "all", 2000).map((p) => p.uid)).toEqual([
       "u3",
       "u2",
       "u1",
@@ -53,8 +71,8 @@ describe("OrganizationLiveMapModel", () => {
   });
 
   it("filters by search text and live status", () => {
-    expect(filterAndSortLocations(sampleLocations, "jor", "live").map((p) => p.uid)).toEqual(["u2"]);
-    expect(filterAndSortLocations(sampleLocations, "", "last-known").map((p) => p.uid)).toEqual(["u1"]);
+    expect(filterAndSortLocations(sampleLocations, "jor", "live", 2000).map((p) => p.uid)).toEqual(["u2"]);
+    expect(filterAndSortLocations(sampleLocations, "", "last-known", 2000).map((p) => p.uid)).toEqual(["u1"]);
   });
 
   it("builds GeoJSON Point features with [longitude, latitude] and selected flags", () => {
@@ -70,6 +88,7 @@ describe("OrganizationLiveMapModel", () => {
     const collection = toLocationFeatureCollection(
       [sampleLocations.u2, sampleLocations.u1, invalid],
       "u2",
+      2000,
     );
     expect(collection.type).toBe("FeatureCollection");
     expect(collection.features).toHaveLength(2);

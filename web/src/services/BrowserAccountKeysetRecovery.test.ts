@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./AccountService", () => ({
   firebase: async () => ({ auth: { currentUser: mocks.currentUser }, db: "db", functions: "functions" }),
+  pendingRecovery: { save: async () => {}, read: async () => null, clear: async () => {} },
   accountKeysetSession: {
     install: (keyset: typeof mocks.installed) => {
       mocks.installed = keyset;

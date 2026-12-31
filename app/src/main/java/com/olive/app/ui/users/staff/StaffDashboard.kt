@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -34,7 +35,7 @@ import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.organization.OrganizationMap
-import com.olive.app.ui.users.shared.organization.OrganizationSettings
+import com.olive.app.ui.users.shared.organization.StaffAccountSettings
 import com.olive.app.ui.users.user.account.SettingsCategory
 import com.olive.app.ui.users.user.dashboard.SafeResourcesScreen
 import java.time.Instant
@@ -60,7 +61,7 @@ internal fun StaffPortal(session: SessionViewModel) {
     DisposableEffect(session.coverAccountId) {
         onDispose { plans.close(preserveAdminIndex = session.accountRole == AccountRole.ADMIN) }
     }
-    var page by remember { mutableStateOf(StaffPage.Dashboard) }
+    var page by rememberSaveable { mutableStateOf(StaffPage.Dashboard) }
     var queuedChat by remember { mutableStateOf<ChatConversation?>(null) }
     var queuedPlanOwner by remember { mutableStateOf<String?>(null) }
     var settingsTab by remember { mutableStateOf(SettingsCategory.Profile) }
@@ -112,7 +113,7 @@ internal fun StaffPortal(session: SessionViewModel) {
                                 onResources = { page = StaffPage.Resources },
                             )
                             StaffPage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                OrganizationSettings(session, onBack = showDashboard, initialTab = settingsTab)
+                                StaffAccountSettings(session, onBack = showDashboard, initialTab = settingsTab)
                             }
                             StaffPage.SafetyPlans -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
                                 SafetyConsultations(

@@ -11,9 +11,9 @@
 
 ## Part 2: Setting It Up (`?at=onboard`)
 
-- Together, they create her account, enter a few personal details, and choose a private trigger word.
-- Available in five languages, Olive adapts to her device and lets her choose how the app appears.
-- She can add trusted contacts and connect with friends using an invite code.
+- Together, they create her account and choose a trigger word checked and kept only on this phone. A new phone asks for it again.
+- Android supports English, French, Spanish, Arabic, and Simplified Chinese. Web, watch, emails, and emergency reports are English only.
+- Contacts and Safe Contacts share one page. Saving a person does not connect or alert them; an accepted invite connects them.
 - A short questionnaire helps personalize her safety plan, from protecting her digital privacy to preparing documents and arranging a safe place to stay.
 - Finally, she creates a separate PIN. Her private space is ready.
 
@@ -24,7 +24,7 @@
 
 ## Part 3: Olive Fitness & Watch (Cover 2) (`?at=cfit`)
 
-- Olive Fitness offers step tracking, workouts, personal goals, an AI coach, and a companion smartwatch app.
+- Olive Fitness offers step tracking, workouts, personal goals, and a fitness-only watch app. The watch cannot send an SOS.
 
 ## Part 3: Nutrition & Food Logging (`?at=food`)
 
@@ -83,7 +83,7 @@
 
 - She also starts gathering important documents.
 - Olive’s private camera captures photos, videos, and searchable documents without saving anything to her regular phone gallery.
-- Document recognition happens directly on her device, and saved files are encrypted.
+- Document text is processed on her phone, then stored encrypted with the saved file. It does not stay only on the phone.
 
 ## Appearance Pull-Chain & Walkthrough (`?at=setup`)
 
@@ -101,7 +101,7 @@
 
 ## Group Chat & Group Voice Call (`?at=group`)
 
-- They bring their friend Maya into the conversation.
+- Adding Maya creates a separate group. Their earlier one-to-one chat stays private.
 - Olive supports private group messaging, encrypted group calls, and the option to invite a staff member when additional support is needed.
 
 ## Safe Contacts & Safety Plan (`?at=plan`)
@@ -118,7 +118,7 @@
 
 - Through Support, she can find nearby shelters, crisis lines, and legal assistance.
 - She can also speak directly with an Olive staff member.
-- Priya, an advocate, joins her support ticket. For full privacy, staff only see a ticket number—never a username—and only what Noor chooses to share.
+- Priya joins the numbered support ticket. Ticket messages hide Noor’s username from staff; the staff live map can still show her name when location access is allowed.
 
 ## Adding a Safe Contact to Consultation (`?at=consult`)
 
@@ -129,7 +129,7 @@
 - Thursday evening. Noor prepares for the journey to Elise’s home.
 - Olive’s map brings nearby support services, saved destinations, and navigation together.
 - Before leaving, she shares her live location with Elise for one hour.
-- Their location sharing is end-to-end encrypted and automatically expires when the timer ends.
+- Location sharing is access-controlled, not end-to-end encrypted. Live updates stop when the timer ends; the last known position stays until removed.
 - Elise can follow Noor’s journey without revealing her own live location.
 
 ## Thursday 11:10 PM — Two-Second Silent Emergency Hold (`?at=friday`)
@@ -137,17 +137,17 @@
 - Later that night, things escalate.
 - Noor can’t make a call or send a message.
 - She opens Olive Fitness and holds the small olive for two seconds.
-- A discreet vibration confirms her emergency alert. Visually, nothing changes.
+- The hold starts an alert attempt. Only admins are notified if it is delivered. The app never contacts emergency services.
 
 ## Emergency Information Report (`?at=report`)
 
-- Behind the scenes, Olive prepares an emergency report containing her available profile information, emergency contacts, documented incidents, evidence, and current location.
-- Administrators receive the information without Noor having to explain everything again.
+- The encrypted emergency PDF includes her profile, available coordinates, and all saved, non-deleted incidents, not just records marked as evidence.
+- If delivery succeeds, admins can open the report once uploaded. This is not a promise of a response.
 
 ## Olive Tree — Admin Alert & Live Location Map (`?at=admin`)
 
 - Across town, Marcus, an administrator, receives the alert through Olive Tree.
-- He can review her emergency PDF report, send it to the appropriate emergency services when needed, and monitor her live location from a dedicated response dashboard.
+- He can review the report and available location. The app has not called emergency services.
 - Access to the organization’s location tools is restricted to authorized personnel.
 
 ## Staff Consultation & Admin Escalation (`?at=staff`)
@@ -163,6 +163,6 @@
 
 ## Closing — Privacy Architecture & Summary (`?at=end`)
 
-- Throughout Noor’s journey, her private conversations and shared records are protected by encryption. Her PIN and trigger word stay on her device, and secure account recovery keeps her password out of the server’s hands.
+- Messages, shared records, and calls are encrypted end to end. Servers can still read the main cloud copy of private notes and see who called, when, and for how long. Firebase Authentication receives the sign-in password.
 - Olive Branch isn’t about making decisions for Noor. It’s about giving her the tools, support, and control to make her own.
 - Olive. Everyday on the outside. A safe space inside.

@@ -61,12 +61,12 @@ internal class SessionViewModel @JvmOverloads constructor(
             application,viewModelScope,it,offlineCache=runtime.offlineMediaCache,
             accountKeysetProvider=runtime.settings::ensureAccountKeysetForMedia,
             accountKeysetUnlocker=runtime.settings::unlockAccountKeysetForMedia,
+            organizationViewer={ runtime.state.accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN) },
         )
     }
-    internal var coverEmergencyConfirmation by mutableStateOf<Pair<String, Long>?>(null)
-    internal var coverEmergencyInFlight = false
     internal val documents =
         SafetyDocumentsController(application, viewModelScope, runtime.safetyDocumentRepository, media)
+    internal val emergencies = com.olive.app.ui.session.EmergencyRequestController(runtime, documents)
     internal val encryptedAccessRecovery = EncryptedAccessRecoveryController(
         scope = viewModelScope,
         deviceId = { KeyManager.deviceId() },
@@ -154,6 +154,7 @@ internal class SessionViewModel @JvmOverloads constructor(
     internal val safetyPlans get() = runtime.safety
     internal val staffSupport get() = runtime.staffSupport
     internal val staffShift get() = runtime.staffShift
+    internal val appLock get() = runtime.appLock
 
     // Cover, organization account, and sync state.
     val pendingSync get() = runtime.state.pendingSync
@@ -377,8 +378,7 @@ internal class SessionViewModel @JvmOverloads constructor(
         if (accountRole != AccountRole.USER) calls.finish(coverAccountId.orEmpty())
         runtime.leavePrivateArea?.invoke()
         pendingCameraUploadTags = emptySet()
-        coverEmergencyConfirmation = null
-        coverEmergencyInFlight = false
+        emergencies.clear()
         documents.clear()
         locationMap.clear()
         adminLocationMap.close()
@@ -391,8 +391,7 @@ internal class SessionViewModel @JvmOverloads constructor(
      */
     override fun onCleared() {
         runtime.adminPreloader.clear()
-        coverEmergencyConfirmation = null
-        coverEmergencyInFlight = false
+        emergencies.clear()
         documents.clear()
         locationMap.clear()
         adminLocationMap.close()
@@ -418,6 +417,8 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
     val privateContactNotes get() = runtime.state.privateContactNotes
     val activeConversation get() = runtime.state.activeConversation
     val chatMessages get() = runtime.state.chatMessages
+    val chatKeyWarning get() = runtime.state.chatKeyWarning
+    val chatDeviceWarning get() = runtime.state.chatDeviceWarning
     val loadingIndex get() = runtime.messaging.loadingIndex
     val conversationIndexLoaded get() = runtime.messaging.serverConversationIndexLoaded
     val loadingConversation get() = runtime.conversationActions.loadingConversation
@@ -687,12 +688,12 @@ internal class SessionMessages(private val runtime: SessionRuntime) {
      */
     fun requestAdminHelp(conversationId: String) = runtime.staffSupport.requestAdmin(conversationId)
     /**
-     * Adds an accepted contact to this encrypted conversation without starting a new chat.
+     * Adds an accepted contact to this group or ticket. From a one to one chat it starts a new group instead.
      *
      * @param conversationId Unique identifier of the conversation or support ticket.
-     * @param onAdded Runs once the contact has been added.
+     * @param onAdded Runs once the contact has been added, with the chat they are now in.
      */
-    fun addConversationParticipant(conversationId: String, participantUid: String, onAdded: () -> Unit = {}) =
+    fun addConversationParticipant(conversationId: String, participantUid: String, onAdded: (String) -> Unit = {}) =
         runtime.staffSupport.addParticipant(conversationId, participantUid, onAdded)
     /**
      * Removes another member when the signed in account owns this group chat.
@@ -759,12 +760,18 @@ internal interface SessionAccountManagementActions {
     /**
      * Creates a staff or admin account from the admin form.
      */
+    suspend fun deviceOnlyProfileFields() = runtime.organization.deviceOnlyProfileFields()
+
     fun createManagedAccount(value: AdminAccountDraft, onCreated: () -> Unit = {}) =
         runtime.organization.createManagedAccount(value, onCreated)
     /**
      * Deletes a staff or admin account selected in the admin portal.
      */
-    fun deleteManagedAccount(value: AdminAccountSummary) = runtime.organization.deleteManagedAccount(value)
+    fun deleteManagedAccount(value: AdminAccountSummary, typedUsername: String) =
+        runtime.organization.deleteManagedAccount(value, typedUsername)
+
+    /** Unlocks an account that is waiting to be erased. */
+    fun restoreManagedAccount(value: AdminAccountSummary) = runtime.organization.restoreManagedAccount(value)
 
     /**
      * Saves the user profile and situation details from Safe App settings.
@@ -988,7 +995,20 @@ internal fun canUseVoip(role: AccountRole): Boolean =
  * @return True when the app should show call overlay.
  */
 internal fun shouldShowCallOverlay(screen: SessionScreen, role: AccountRole): Boolean =
-    screen == SessionScreen.Safe && role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT)
+    screen == SessionScreen.Safe && role in setOf(AccountRole.USER, AccountRole.SAFE_CONTACT) ||
+        screen == SessionScreen.Locked && role == AccountRole.SAFE_CONTACT
+
+/** Leaves the names out of a call shown over the app lock. */
+internal fun callWithoutNames(state: VoipSessionState): VoipSessionState {
+    fun VoipCall.unnamed() = copy(name = "", callerName = "")
+    return when (state) {
+        is VoipSessionState.Connecting -> state.copy(call = state.call.unnamed())
+        is VoipSessionState.Active -> state.copy(call = state.call.unnamed())
+        is VoipSessionState.Leaving -> state.copy(call = state.call.unnamed())
+        is VoipSessionState.Error -> state.copy(call = state.call?.unnamed()).also { it.cause = state.cause }
+        VoipSessionState.Idle -> state
+    }
+}
 
 /**
  * A failed call with no room attached is shown inside its eligible chat instead of covering every safe app page.
@@ -1013,7 +1033,8 @@ internal fun resolveIncomingCaller(
     currentUid: String,
 ): VoipInvitation? {
     val callerUsername = conversations.firstOrNull { conversation ->
-        invitation.callerId in conversation.participantIds && currentUid in conversation.participantIds
+        // Tickets have no calls, and their owner has a number for a name in them.
+        conversation.type != "SUPPORT" && invitation.callerId in conversation.participantIds && currentUid in conversation.participantIds
     }?.participantUsernames?.get(invitation.callerId).orEmpty()
     return invitation.copy(name = callerUsername).takeIf { callerUsername.isNotBlank() }
 }

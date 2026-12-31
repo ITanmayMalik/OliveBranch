@@ -109,24 +109,29 @@ test("R2 upload tickets do not sign the checksum of an empty body", async () => 
 test("deployment keeps the existing callable endpoint names", () => {
   const endpoints = require("./index");
   const names = ["friendInviteCurrent", "friendInviteCreate", "friendInviteClaim", "messagingAuthorizePeer",
-    "adminListAccounts", "adminCreateAccount", "adminDeleteAccount", "createPublicAccount", "syncAccountSummary",
+    "adminListAccounts", "adminCreateAccount", "adminDeleteAccount", "adminRestoreAccount", "accountLockState", "accountDeletionSweep", "createPublicAccount", "syncAccountSummary",
     "opaqueRecoveryBeginRegistration", "opaqueRecoveryFinishRegistration", "opaqueRecoveryBeginUnlock",
     "opaqueRecoveryFinishUnlock", "opaqueRecoveryRotate", "opaqueRecoveryRemove",
     "opaqueRecoveryPrepareRotation", "opaqueRecoveryCompleteRotation",
-    "completeOrganizationProfile", "resolveOrganizationLogin", "restoreOrganizationLoginAlias",
-    "safetyPlanSync", "safetyPlanConsultations", "safetyPlanAvailability", "safetyPlanConsult",
+    "completeOrganizationProfile", "resolveOrganizationLogin", "restoreOrganizationLoginAlias", "removedStaffSweep", "ticketOwnerNamesSweep", "hideTicketOwnerName",
+    "safetyPlanSync", "safetyPlanOpen", "safetyPlanConsultations", "safetyPlanAvailability", "safetyPlanConsult",
     "safetyPlanShareContacts", "safetyPlanMediaRecipients", "safetyPlansSharedWithMe", "mediaCreateUpload",
     "mediaUploadPartTicket", "mediaCompleteUpload", "mediaAbortUpload",
     "mediaDownloadTicket",
-    "mediaUpdateAccess", "mediaShareInChat", "mediaUpdateDeviceKeys", "mediaUpdateEvidence", "mediaDelete", "staffSupportRequest",
+    "mediaUpdateAccess", "mediaShareInChat", "chatShareRevocation", "mediaUpdateDeviceKeys", "mediaUpdateEvidence", "mediaDelete", "staffSupportRequest",
     "notifyConversationUpdate", "safetySupportContact", "safetySupportAdmin", "conversationAddParticipant",
-    "conversationRemoveParticipant", "conversationLeave", "conversationRequestStaff", "staffShift", "conversationStaffChoice", "syncStaffShiftNotices", "conversationPrepareKeys", "supportTicketsPrepare", "staffSupportClose", "nutritionFoodSearch",
-    "fitnessAiBilling", "fitnessAiCoach", "syncSafetyPlanInvalidation", "syncMediaInvalidation", "syncConversationInvalidation",
+    "conversationRemoveParticipant", "conversationLeave", "conversationRequestStaff", "staffShift", "conversationStaffChoice", "syncStaffShiftNotices", "assignSupportQueue", "supportQueueSweep", "conversationPrepareKeys", "conversationPrepareKeyChange", "conversationRestoreChatKey", "supportTicketsPrepare", "staffSupportClose", "nutritionFoodSearch", "pinGuardSet", "pinGuardCheck",
+    "syncSafetyPlanInvalidation", "syncMediaInvalidation", "syncConversationInvalidation",
     "syncConversationDeviceKeyInvalidation", "syncAccountInvalidation",
-    "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "checkExpiringLocationShares",
+    "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "chatKeyArchive", "chatDeviceKeyArchive", "checkExpiringLocationShares",
     "emailOnConversationUpdated", "emailOnSafetyPlanUpdated", "emailOnAppRelease",
-    "emailOnEmergencyCreated", "recordDeviceSignIn", "checkIn", "checkInSweep",
-    "emergencyStart", "emergencyResolve", "emergencyReopen", "emergencyAttachUpload", "emergencyUploadLinked", "emergencyUploadCompleted", "notifyEmergency"];
+    "emailOnEmergencyCreated", "recordDeviceSignIn", "accountDevices", "accountDeviceConfirm", "accountDeviceRemove",
+    "accountDeviceKeyWritten", "accountMainKeyWritten", "checkIn", "checkInSweep", "liveLocationExpiry", "privateEntryCleanup",
+    "connectionRemove", "connectionBlock", "connectionUnblock", "connectionBlockedPeople", "connectionCleanupSweep",
+    "connectionReopened", "connectionNoteReaders",
+    "emergencyStart", "emergencyResolve", "emergencyReopen", "emergencyAttachUpload", "emergencyUploadLinked", "emergencyUploadCompleted", "notifyEmergency",
+    "emergencyTake", "emergencyStillWorking", "emergencyHandBack", "emergencySweep", "emergencyPlanShare", "emergencyPlanCopy",
+    "emergencyLocationAccess", "staffLocationCleanup", "encryptionSwitches"];
   assert.deepEqual(Object.keys(endpoints).filter((name) => name !== "_test").sort(), names.sort());
   names.forEach((name) => assert.equal(typeof endpoints[name], "function"));
 });
@@ -495,4 +500,13 @@ test("release version check blocks accidental downgrades unless reset is explici
     /retry must use the same APK/,
   );
   assert.doesNotThrow(() => assertPublishableVersion(current, resetRelease, { allowVersionReset: true }));
+});
+
+
+test("retired coaching and billing cannot be called and Stripe is not a runtime dependency", () => {
+  const api = require("./index");
+  assert.equal(api.fitnessAiBilling, undefined);
+  assert.equal(api.fitnessAiCoach, undefined);
+  assert.equal(require("./package.json").dependencies.stripe, undefined);
+  assert.equal(require("./package-lock.json").packages["node_modules/stripe"], undefined);
 });

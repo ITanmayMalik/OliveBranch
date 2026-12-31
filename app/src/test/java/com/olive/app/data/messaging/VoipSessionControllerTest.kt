@@ -19,12 +19,13 @@ class VoipSessionControllerTest {
     fun startJoinMuteAndLeaveKeepsGroupCallOpen() = runBlocking {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(requests), audio)
+        val controller = VoipSessionController(apiManager(requests), audio, TestCallKeys())
 
         val call = controller.startAndJoin(
             name = "Support",
             callerId = "caller-1",
-            participantIds = listOf("user-2")
+            participantIds = listOf("user-2"),
+            conversationId = "chat",
         )
 
         assertEquals("call-1", call.callId)
@@ -59,7 +60,7 @@ class VoipSessionControllerTest {
     fun acceptJoinAndEndEndsCallOnApi() = runBlocking {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(requests), audio)
+        val controller = VoipSessionController(apiManager(requests), audio, TestCallKeys())
 
         controller.acceptAndJoin("call-1", "user-2")
         controller.endCall()
@@ -81,7 +82,7 @@ class VoipSessionControllerTest {
     fun rejoinActiveGroupCallRequestsMembershipBeforeConnecting() = runBlocking {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(requests), audio)
+        val controller = VoipSessionController(apiManager(requests), audio, TestCallKeys())
 
         controller.rejoinCall("call-1")
 
@@ -95,8 +96,8 @@ class VoipSessionControllerTest {
     @Test
     fun remoteRoomClosureReturnsTheOtherPhoneToIdle() = runBlocking {
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(mutableListOf()), audio)
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         audio.disconnectRemotely()
 
@@ -106,8 +107,8 @@ class VoipSessionControllerTest {
     @Test
     fun remoteParticipantJoinChangesTheCallFromRingingToConnected() = runBlocking {
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(mutableListOf()), audio, elapsedRealtime = { 1000L })
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys(), elapsedRealtime = { 1000L })
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         audio.remoteParticipantCount(1)
 
@@ -121,8 +122,8 @@ class VoipSessionControllerTest {
     fun participantChangesAndControlsPreserveConnectionTime() = runBlocking {
         var clock = 1000L
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(mutableListOf()), audio, elapsedRealtime = { clock })
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys(), elapsedRealtime = { clock })
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
         audio.remoteParticipantCount(1)
         clock = 61000L
         controller.setMicrophoneMuted(true)
@@ -136,11 +137,11 @@ class VoipSessionControllerTest {
     @Test
     fun audioConnectionFailureIsVisibleAndCanBeRetried() = runBlocking {
         val audio = FakeLiveKitAudioSession(connectFailure = IllegalStateException("Audio unavailable"))
-        val controller = VoipSessionController(apiManager(mutableListOf()), audio)
+        val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
 
         val failure = assertThrows(IllegalStateException::class.java) {
             runBlocking {
-                controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+                controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
             }
         }
 
@@ -176,12 +177,12 @@ class VoipSessionControllerTest {
     @Test
     fun cannotStartSecondCallWhileOneIsActive() = runBlocking {
         val requests = mutableListOf<Request>()
-        val controller = VoipSessionController(apiManager(requests), FakeLiveKitAudioSession())
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(requests), FakeLiveKitAudioSession(), TestCallKeys())
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         assertThrows(IllegalStateException::class.java) {
             runBlocking {
-                controller.startAndJoin("Other", "caller-1", listOf("user-3"))
+                controller.startAndJoin("Other", "caller-1", listOf("user-3"), conversationId = "chat")
             }
         }
 
@@ -195,8 +196,8 @@ class VoipSessionControllerTest {
     @Test
     fun microphoneOrSpeakerFailureIsVisibleAndTheCallCarriesOn() = runBlocking {
         val audio = FakeLiveKitAudioSession(muteFailure = IllegalStateException("Microphone unavailable"))
-        val controller = VoipSessionController(apiManager(mutableListOf()), audio)
-        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
+        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         val failure = assertThrows(IllegalStateException::class.java) {
             runBlocking { controller.setMicrophoneMuted(true) }
@@ -225,8 +226,8 @@ class VoipSessionControllerTest {
     fun staleCallErrorCanBeDismissedLocallyWithoutAnotherServerRequest() = runBlocking {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession(muteFailure = IllegalStateException("Call is no longer active"))
-        val controller = VoipSessionController(apiManager(requests), audio)
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(requests), audio, TestCallKeys())
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
         runCatching { controller.setMicrophoneMuted(true) }
 
         controller.dismiss()
@@ -240,8 +241,8 @@ class VoipSessionControllerTest {
     @Test
     fun disconnectFailureIsVisibleAndCanBeRetried() = runBlocking {
         val audio = FakeLiveKitAudioSession(disconnectFailure = IllegalStateException("Socket close failed"))
-        val controller = VoipSessionController(apiManager(mutableListOf()), audio)
-        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(mutableListOf()), audio, TestCallKeys())
+        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         val failure = assertThrows(IllegalStateException::class.java) {
             runBlocking { controller.leaveCall() }
@@ -272,12 +273,13 @@ class VoipSessionControllerTest {
                 httpClient = client,
                 bearerTokenProvider = { "firebase-id-token" }
             ),
-            FakeLiveKitAudioSession()
+            FakeLiveKitAudioSession(),
+            TestCallKeys(),
         )
 
         val failure = assertThrows(VoipApiException::class.java) {
             runBlocking {
-                controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+                controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
             }
         }
 
@@ -290,8 +292,8 @@ class VoipSessionControllerTest {
     fun failedEndRequestStillClosesTheLocalCallScreen() = runBlocking {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(requests, deleteStatus = 503), audio)
-        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(requests, deleteStatus = 503), audio, TestCallKeys())
+        val call = controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         val failure = assertThrows(VoipApiException::class.java) {
             runBlocking { controller.endCall() }
@@ -306,8 +308,8 @@ class VoipSessionControllerTest {
     fun endingAnAlreadyEndedCallClosesTheCallScreen() = runBlocking {
         val requests = mutableListOf<Request>()
         val audio = FakeLiveKitAudioSession()
-        val controller = VoipSessionController(apiManager(requests, deleteStatus = 409), audio)
-        controller.startAndJoin("Support", "caller-1", listOf("user-2"))
+        val controller = VoipSessionController(apiManager(requests, deleteStatus = 409), audio, TestCallKeys())
+        controller.startAndJoin("Support", "caller-1", listOf("user-2"), conversationId = "chat")
 
         controller.endCall()
 
@@ -393,7 +395,7 @@ class VoipSessionControllerTest {
             disconnectedListener(message)
         }
 
-        override suspend fun connect(details: LiveKitConnectionDetails) {
+        override suspend fun connect(details: LiveKitConnectionDetails, key: String) {
             connectFailure?.let { throw it }
             connections += details
         }
@@ -429,10 +431,11 @@ class VoipSessionControllerTest {
             participants = listOf(
                 VoipParticipant("caller-1", VoipParticipantStatus.ACCEPTED),
                 VoipParticipant("user-2", VoipParticipantStatus.PENDING)
-            )
+            ),
+            callKey = "test-call-key",
         )
         private const val CALLRESPONSE =
-            """{"callId":"call-1","name":"Support","callerId":"caller-1","participants":[{"userId":"caller-1","status":"accepted"},{"userId":"user-2","status":"pending"}]}"""
+            """{"callId":"call-1","name":"Support","callerId":"caller-1","callKey":"test-call-key","participants":[{"userId":"caller-1","status":"accepted"},{"userId":"user-2","status":"pending"}]}"""
         private const val TOKEN_RESPONSE =
             """{"callId":"call-1","serverUrl":"wss://olive-test.livekit.cloud","token":"livekit-token","roomName":"call-call-1"}"""
     }

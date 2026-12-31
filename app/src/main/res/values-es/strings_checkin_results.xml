@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check-in timer: who can be notified, and what was really sent to each person. -->
+<resources>
+    <string name="checkin_reach_some">No podemos avisar a %1$s en este momento. Solo vería su mensaje si abre la aplicación. Elija también a otra persona.</string>
+    <string name="checkin_reach_nobody">No podemos avisar a ninguna de las personas elegidas en este momento. Solo verían su mensaje si abren la aplicación. Elija también a otra persona.</string>
+    <string name="checkin_reach_unchecked">No pudimos comprobar si se puede avisar a %1$s. No dependa solo de esa persona.</string>
+    <string name="checkin_result_title">Se acabó el tiempo</string>
+    <string name="checkin_result_both">Se envió una notificación y un correo a: %1$s</string>
+    <string name="checkin_result_push">Se envió una notificación a: %1$s</string>
+    <string name="checkin_result_email">Se envió un correo a: %1$s</string>
+    <string name="checkin_result_trying">Aún no se envió, seguimos intentando: %1$s</string>
+    <string name="checkin_result_unknown">Su mensaje está en su chat con %1$s. No sabemos si recibió un aviso.</string>
+    <string name="checkin_result_not_seen">Enviado no significa visto. No podemos saber si alguien lo leyó. Si está a salvo, dígaselo ahora.</string>
+    <string name="checkin_result_failed">No se pudo avisar a: %1$s. Su mensaje está en el chat, pero puede que no lo vean pronto.</string>
+    <string name="checkin_result_nobody_title">No se pudo avisar a nadie</string>
+    <string name="checkin_result_nobody">Se acabó el tiempo, pero no pudimos avisar a nadie. Si necesita ayuda, contacte usted a alguien, envíe un SOS o llame a una línea de ayuda.</string>
+</resources>

@@ -38,8 +38,61 @@ test("tickets reject removing organization members and friends added by someone 
   await assert.rejects(f.api.conversationRemoveParticipant({data: {conversationId: "chat", participantUid: "friend"}}), {code: "permission-denied"});
   assert.ok(f.records.get("conversations/chat").participantIds.includes("friend"));
 });
-test("direct chats become owned groups, retries are idempotent, and closed or untrusted additions fail", async () => {
+function preparedDirect() {
   const f = prepared("DIRECT");
+  f.users.set("pal", {uid: "pal", customClaims: {role: "USER"}}); f.profiles.set("pal", {username: "pal_name"});
+  f.records.set("friendLists/owner/friends/pair", {friendUid: "pal", friendUsername: "pal_name"});
+  f.records.set("conversations/chat", {friendshipId: "chat", participantIds: ["owner", "pal"],
+    participantUsernames: {owner: "owner_name", pal: "pal_name"}, lastMessageId: "m1",
+    roomKeys: {owner: "owner-key", pal: "pal-key"}, participantPublicKeys: {owner: "a", pal: "b"}});
+  f.records.set("conversations/chat/messages/m1", {ciphertext: "private words"});
+  const add = (participantUid = "friend") => f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid}});
+  return {...f, add};
+}
+test("adding someone to a one to one chat starts a new empty group and never touches the old chat", async () => {
+  for (const type of [undefined, "DIRECT"]) {
+    const f = preparedDirect();
+    if (type) f.records.get("conversations/chat").type = type;
+    const before = structuredClone(f.records.get("conversations/chat"));
+    // Two taps at the same moment, and one later, all open the same group.
+    const [first, second] = await Promise.all([f.add(), f.add()]);
+    assert.notEqual(first.conversationId, "chat");
+    assert.equal(second.conversationId, first.conversationId);
+    assert.deepEqual(await f.add(), first);
+    assert.deepEqual(f.records.get("conversations/chat"), before);
+    const group = f.records.get(`conversations/${first.conversationId}`);
+    assert.equal(group.type, "GROUP"); assert.equal(group.ownerUid, "owner");
+    assert.equal(group.friendshipId, first.conversationId);
+    assert.deepEqual(group.participantIds, ["owner", "pal", "friend"]);
+    assert.deepEqual(group.participantUsernames, {owner: "owner_name", pal: "pal_name", friend: "friend_name"});
+    assert.equal(group.lastMessageId, "");
+    for (const field of ["roomKeys", "participantPublicKeys", "accountRoomKeys"]) assert.equal(Object.hasOwn(group, field), false);
+    const inside = [...f.records].filter(([key]) => key.startsWith(`conversations/${first.conversationId}/`));
+    assert.deepEqual(inside.map(([, event]) => [event.action, event.actorUid, event.participantUid]),
+        [["ADDED", "owner", "pal"], ["ADDED", "owner", "friend"]]);
+    assert.equal([...f.records.keys()].some(key => key.startsWith("conversations/chat/membershipEvents/")), false);
+  }
+});
+test("a group whose members changed is not reopened by adding the same person again", async () => {
+  const f = preparedDirect();
+  const first = await f.add();
+  await f.api.conversationRemoveParticipant({data: {conversationId: first.conversationId, participantUid: "friend"}});
+  const second = await f.add();
+  assert.notEqual(second.conversationId, first.conversationId);
+  assert.deepEqual(f.records.get(`conversations/${first.conversationId}`).participantIds, ["owner", "pal"]);
+  assert.deepEqual(await f.add(), second);
+});
+test("a one to one chat cannot be used to pull in someone who is no longer connected", async () => {
+  const f = preparedDirect();
+  f.records.delete("friendLists/owner/friends/pair");
+  await assert.rejects(f.add(), {code: "permission-denied"});
+  f.setCaller({uid: "friend", role: "USER"});
+  await assert.rejects(f.add("owner"), {code: "permission-denied"});
+  assert.equal([...f.records.keys()].filter(key => /^conversations\/[^/]+$/.test(key)).length, 1);
+});
+test("groups keep their chat when someone is added, and closed or untrusted additions fail", async () => {
+  const f = prepared("GROUP");
+  f.records.get("conversations/chat").ownerUid = "";
   await f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid: "friend"}});
   await f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid: "friend"}});
   const chat = f.records.get("conversations/chat");
@@ -60,13 +113,13 @@ test("nonmembers, strangers and staff cannot add personal contacts to ticket cha
   f.users.get("friend").customClaims.role = "STAFF";
   await assert.rejects(f.api.conversationAddParticipant({data: {conversationId: "chat", participantUid: "friend"}}), {code: "permission-denied"});
 });
-test("support conversation saves preserve ticket numbers and rotate keys only when a recipient leaves", async () => {
+test("support conversation saves preserve ticket numbers and remaining keys when a recipient leaves", async () => {
   const f = prepared();
   await f.api.saveSupportConversation({ownerUid: "owner", staffUid: "staff", adminUid: "admin", conversationId: "chat", ticketNumber: 524});
   assert.equal(f.records.get("conversations/chat").roomKeys.owner, "owner-key");
   assert.equal(f.records.get("conversations/chat").ticketNumber, 524);
   await f.api.saveSupportConversation({ownerUid: "owner", staffUid: "staff", conversationId: "chat", supportOrigin: "PLAN_CONSULT"});
-  assert.equal(f.records.get("conversations/chat").roomKeys, undefined);
+  assert.deepEqual(f.records.get("conversations/chat").roomKeys, {owner: "owner-key", staff: "staff-key"});
   assert.equal(f.records.get("conversations/chat").supportTag, "PLAN_CONSULT");
   await f.api.closeSupportConversation("chat");
   assert.equal(f.records.get("conversations/chat").ticketStatus, "COMPLETED");
@@ -95,7 +148,9 @@ test("requesting staff makes a separate numbered ticket and closing it clears wo
   const f = prepared("DIRECT");
   f.records.set("conversations/chat", {type: "DIRECT", participantIds: ["owner", "friend"], participantUsernames: {owner: "owner_name", friend: "friend_name"}});
   Object.assign(f.profiles.get("staff"), {email: "staff@example.invalid", dob: "1990-01-01"});
+  const before = {...f.records.get("conversations/chat")};
   const result = await f.api.conversationRequestStaff({data: {conversationId: "chat"}});
+  assert.deepEqual(f.records.get("conversations/chat"), before);
   assert.ok(result.conversationId.startsWith("support-owner-"));
   assert.equal(f.records.get("conversations/chat").type, "DIRECT");
   const ticket = f.records.get(`conversations/${result.conversationId}`);
@@ -106,10 +161,10 @@ test("requesting staff makes a separate numbered ticket and closing it clears wo
   await f.api.staffSupportClose({data: {conversationId: result.conversationId}});
   assert.equal(f.records.get(`conversations/${result.conversationId}`).ticketStatus, "COMPLETED");
   assert.equal(f.records.get("safetyStaff/staff").activeCount, 0);
-  assert.equal(f.records.get("conversations/chat").supportConversationId, undefined);
+  assert.deepEqual(f.records.get("conversations/chat"), before);
 });
 
-test("an open legacy DM can request staff without changing the original chat type or members", async () => {
+test("an open legacy DM can request staff without adding the other person or changing the chat", async () => {
   const f = prepared();
   const conversationId = "friend--owner";
   const sourcePath = `conversations/${conversationId}`;
@@ -126,11 +181,16 @@ test("an open legacy DM can request staff without changing the original chat typ
   const ticket = f.records.get(`conversations/${result.conversationId}`);
   assert.equal(ticket.type, "SUPPORT");
   assert.equal(ticket.sourceConversationId, conversationId);
-  assert.deepEqual(ticket.participantIds, ["owner", "friend", "staff"]);
+  assert.deepEqual(ticket.participantIds, ["owner", "staff"]);
   const original = f.records.get(sourcePath);
   assert.equal(original.type, undefined);
   assert.deepEqual(original.participantIds, source.participantIds);
-  assert.equal(original.supportConversationId, result.conversationId);
+  assert.deepEqual(original, source);
+  // A link written by an older version is removed on close without moving the chat.
+  f.records.set(sourcePath, {...source, supportConversationId: result.conversationId, updatedAt: 5});
+  f.setCaller({uid: "staff", role: "STAFF"});
+  await f.api.staffSupportClose({data: {conversationId: result.conversationId}});
+  assert.deepEqual(f.records.get(sourcePath), {...source, updatedAt: 5});
 });
 
 test("consultations reuse active ticket numbers and reserve new numbers after stopping", async () => {

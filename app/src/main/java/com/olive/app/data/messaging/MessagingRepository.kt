@@ -418,6 +418,11 @@ class MessagingRepository(
         return Friend(friendshipId, friendUid, friendUsername)
     }
 
+    /** Enrolls old chats in history-preserving key changes before a current client sends. */
+    suspend fun prepareChatKeyChange(conversationId: String) {
+        FirebaseFunctions.getInstance("northamerica-northeast1").getHttpsCallable("conversationPrepareKeyChange").call(mapOf("conversationId" to conversationId)).await()
+    }
+
     /**
      * Converts a Firestore chat record into the app conversation model.
      */
@@ -449,6 +454,10 @@ class MessagingRepository(
             row.getTimestamp("closedAt")?.toDate()?.time ?: 0L,
             (row.get("staffClockedOutAt") as? Number)?.toLong() ?: 0L,
             row.getString("staffHandoverChoice").orEmpty(),
+            row.getTimestamp("createdAt")?.toDate()?.time ?: 0L,
+            row.getLong("keyGeneration") ?: 0L,
+            row.getLong("roomKeyGeneration") ?: 0L,
+            row.getString("keyHistory").orEmpty(),
         )
     }
 
@@ -895,8 +904,10 @@ internal class ChatAccountAccessRecovery(
     private val firestore: FirebaseFirestore,
 ) {
     /** Another member can write this device's envelope, so one that does not open counts as missing. */
-    private fun opens(wrappedKey: String?): Boolean =
-        !wrappedKey.isNullOrBlank() && runCatching { KeyManager.unwrapKey(wrappedKey) }.isSuccess
+    private fun opens(wrappedKey: String?, generation: Long, encryptedHistory: String): Boolean =
+        !wrappedKey.isNullOrBlank() && runCatching {
+            restoreChatKey(KeyManager.unwrapKey(wrappedKey), generation, encryptedHistory)
+        }.isSuccess
 
     /**
      * Finds conversations whose account wrapper can restore a missing current device room key.
@@ -924,7 +935,10 @@ internal class ChatAccountAccessRecovery(
                         if (snapshot.accountRecoveryKeys()[currentUid] == null) return@runCatching null
                         val deviceKey = snapshot.reference.collection("deviceKeys")
                             .document(deviceKeyId).get(Source.SERVER).await()
-                        conversation.takeIf { !opens(deviceKey.getString("wrappedKey")) }
+                        conversation.takeIf {
+                            !opens(deviceKey.getString("wrappedKey"), snapshot.getLong("roomKeyGeneration") ?: 0L,
+                                snapshot.getString("keyHistory").orEmpty())
+                        }
                     }.getOrNull()
                 }
             }
@@ -959,13 +973,19 @@ internal class ChatAccountAccessRecovery(
                         check(currentUid in participants && participants == conversation.participantIds.toSet()) {
                             "Conversation membership changed"
                         }
-                        val currentDevice = reference.collection("deviceKeys")
-                            .document("$currentUid--$deviceId")
-                        currentDevice.get(Source.SERVER).await().getString("wrappedKey")
-                            ?.takeIf(::opens)?.let { existing ->
-                                return@runCatching RecoveredChatAccess(conversation, existing)
-                            }
+                        val active = snapshot.getLong("roomKeyGeneration") ?: 0L
+                        val recoveredConversation = conversation.copy(
+                            keyGeneration = snapshot.getLong("keyGeneration") ?: 0L,
+                            roomKeyGeneration = active, keyHistory = snapshot.getString("keyHistory").orEmpty(),
+                        )
+                        val currentDevice = reference.collection("deviceKeys").document("$currentUid--$deviceId")
+                        val current = currentDevice.get(Source.SERVER).await()
+                        current.getString("wrappedKey")?.takeIf { (current.getLong("keyGeneration") ?: 0L) == active }
+                            ?.takeIf { opens(it, active, recoveredConversation.keyHistory) }?.let { existing -> return@runCatching RecoveredChatAccess(recoveredConversation, existing) }
+                        check((snapshot.getLong("accountRoomKeyGeneration") ?: 0L) == active) { "Current account recovery key unavailable" }
                         val roomKey = checkNotNull(snapshot.accountRecoveryKeys()[currentUid]).unwrap(keyset)
+                        // Another member can add a missing account copy, so it is checked before this device keeps it.
+                        restoreChatKey(roomKey, active, recoveredConversation.keyHistory)
                         val username = checkNotNull(conversation.participantUsernames[currentUid])
                             .trim().lowercase()
                         val device = firestore.collection("messageDirectory").document(username)
@@ -986,10 +1006,11 @@ internal class ChatAccountAccessRecovery(
                                 "deviceId" to deviceId,
                                 "publicKey" to encodedLocalKey,
                                 "wrappedKey" to wrapped,
+                                "keyGeneration" to (snapshot.getLong("roomKeyGeneration") ?: 0L),
                                 "updatedAt" to FieldValue.serverTimestamp(),
                             ),
                         ).await()
-                        RecoveredChatAccess(conversation, wrapped)
+                        RecoveredChatAccess(recoveredConversation, wrapped)
                     }
                 }
             }

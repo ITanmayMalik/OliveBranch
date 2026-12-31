@@ -7,8 +7,9 @@ import { useSession } from "../../../session/SessionProvider";
 import { idleTimeoutOptions, RefreshEnrollmentContext } from "../../../session/useSessionSecurity";
 import { Button, Field, Form, Modal, shakeNamedFields } from "../../../components/SharedComponents";
 import { newEvent, passwordExcludesUsername, validPassword, validPin } from "../../../domain/DomainModels";
-import { accounts, triggerHash } from "../../../services/AccountService";
+import { accounts } from "../../../services/AccountService";
 import { issueEntryLink, sharedEntryLink } from "../../../services/PrivateEntryLinks";
+import { AccountDevicesPanel } from "../AccountDevices";
 import { PasswordRecoveryCard } from "../PasswordRecoveryCard";
 import { ProfilePhotoPicker } from "../auth/ProfilePhoto";
 import { setAppearance, useAppearance } from "../../../components/AppearanceSettings";
@@ -269,6 +270,11 @@ export default function Settings() {
               </Button>
             </Form>
           </FoldRow>
+          {p.role !== "USER" && (
+            <FoldRow title="App lock" note="Unlocks this browser." icon={LockKeyhole} tone="olive">
+              <Button variant="outline" onClick={s.changeAppLock}>Change PIN</Button>
+            </FoldRow>
+          )}
           {p.role === "USER" && (
             <FoldRow title="Browser PIN" note="Unlocks this browser." icon={LockKeyhole} tone="olive"
               stepId="settings_browser_pin" walkthroughId="settings-browser-pin">
@@ -284,7 +290,6 @@ export default function Settings() {
                       await accounts.changePin(
                         String(data.get("current")),
                         next,
-                        p,
                       );
                     } catch (failure) {
                       shakeNamedFields(form, ["current"]);
@@ -331,45 +336,20 @@ export default function Settings() {
           {p.role === "USER" && (
             <FoldRow title="Android cover trigger" note="Opens your private space on your phone." icon={Search} tone="gold"
               stepId="settings_android_trigger" walkthroughId="settings-android-trigger">
-              <Form
-                onSubmit={async (data, form) => {
-                  await s.perform(async () => {
-                    const value = String(data.get("trigger"));
-                    if (value.trim().length < 3 || value.trim().length > 64) {
-                      shakeNamedFields(form, ["trigger"]);
-                      throw new Error("Choose 3–64 characters.");
-                    }
-                    try {
-                      await s.saveProfile(
-                        { ...p, triggerHash: await triggerHash(value) },
-                        "Updated private entry trigger",
-                      );
-                    } catch (failure) {
-                      shakeNamedFields(form, ["trigger"]);
-                      throw failure;
-                    }
-                    setNotice("Cover trigger updated.");
-                  });
-                }}
-              >
-                <Field
-                  label="New trigger phrase"
-                  name="trigger"
-                  type="password"
-                  minLength={3}
-                  maxLength={64}
-                  required
-                  autoComplete="off"
-                />
-                <Button type="submit" disabled={s.busy}>
-                  Save trigger
-                </Button>
-              </Form>
+              <p>
+                The secret word is kept only on the phone where you chose it. You can change it there in Settings, under Password.
+                On a new phone, you choose it again. Double-tapping the olive on the cover also works.
+              </p>
             </FoldRow>
           )}
           {s.cloudMode && (
             <FoldRow title="Password recovery" icon={ShieldCheck} tone="sky">
               <PasswordRecoveryCard onNotice={setNotice} />
+            </FoldRow>
+          )}
+          {s.cloudMode && (
+            <FoldRow title="Your devices" note="See and remove phones and browsers." icon={Smartphone} tone="teal">
+              <AccountDevicesPanel onNotice={setNotice} />
             </FoldRow>
           )}
         </div>

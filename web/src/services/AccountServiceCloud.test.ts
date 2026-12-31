@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { emptyProfile, type Entry, type Event, type Profile } from "../domain/DomainModels";
+import { emptyHistory, emptyProfile, type Entry, type Event, type Profile } from "../domain/DomainModels";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 
 const mocks = vi.hoisted(() => {
@@ -70,12 +70,17 @@ vi.mock("./LocalDataStore", () => ({
       if (store === "device") mocks.deviceStore.delete(key);
       else mocks.accountStore.delete(key);
     }),
+    getAllKeys: vi.fn(async () => [...mocks.deviceStore.keys()]),
+    clear: vi.fn(async (store: string) => {
+      if (store === "vaults") mocks.localCache.clear();
+    }),
   }),
 }));
 
 vi.mock("./FirebaseClient", () => ({
   authReady: Promise.resolve(),
   auth: {
+    authStateReady: async () => {},
     get currentUser() {
       return mocks.currentUser;
     },
@@ -113,6 +118,11 @@ vi.mock("firebase/storage", () => ({
     if (!found) throw Object.assign(new Error("Missing"), { code: "storage/object-not-found" });
     return found;
   }),
+  getMetadata: vi.fn(async (reference: { fullPath: string }) => {
+    if (!mocks.storageObjects.has(reference.fullPath))
+      throw Object.assign(new Error("missing"), { code: "storage/object-not-found" });
+    return { generation: "1" };
+  }),
   uploadBytes: vi.fn(async (reference: { fullPath: string }, bytes: Uint8Array) => {
     mocks.storageObjects.set(reference.fullPath, bytes);
   }),
@@ -120,7 +130,7 @@ vi.mock("firebase/storage", () => ({
     const prefix = reference.fullPath + "/";
     const items = [...mocks.storageObjects.keys()]
       .filter((k) => k.startsWith(prefix))
-      .map((fullPath) => ({ fullPath }));
+      .map((fullPath) => ({ fullPath, name: fullPath.slice(prefix.length) }));
     return { items };
   }),
 }));
@@ -148,8 +158,10 @@ import {
   cloudMode,
   notifyAccountChanged,
   observeAccountChanges,
+  protectBrowserStorage,
 } from "./AccountService";
-import { toBase64 } from "./EncryptionService";
+import { database } from "./LocalDataStore";
+import { toBase64, unwrapKey, wrapKey } from "./EncryptionService";
 import { loadSharedPrivateEntry } from "./SharedPrivateEntryService";
 
 describe("AccountService cloud flows and SharedPrivateEntryService", () => {
@@ -166,6 +178,98 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     vi.unstubAllEnvs();
   });
 
+  // Stands in for the server's half of a PIN: it gives it out for the proof it was set up with.
+  const guards = new Map<string, { proof: string; share: string }>();
+  let answer: object | undefined;
+  const pinServer = (name: string) => async (data: unknown) => {
+    const { id, proof } = data as { id: string; proof: string };
+    if (name === "pinGuardSet") guards.set(id, { proof, share: `share-of-${id}` });
+    const saved = guards.get(id);
+    if (name === "pinGuardCheck" && answer) return { data: answer };
+    return { data: saved?.proof === proof ? { share: saved.share } : { remaining: 4 } };
+  };
+
+  it("opens a PIN only with the server's half, and follows its waits and blocks", async () => {
+    const svc = new Accounts();
+    const user = { uid: "uid-9", displayName: "user_nine", email: "user_nine@yourolivebranch.invalid",
+      getIdTokenResult: vi.fn(async () => ({ claims: { role: "USER" } })), reload: vi.fn(async () => {}) };
+    mocks.currentUser = user;
+    mocks.signInWithEmailAndPassword.mockResolvedValue({ user });
+    let offline = false;
+    mocks.httpsCallable.mockImplementation((_f, name) => {
+      if (name !== "pinGuardSet" && name !== "pinGuardCheck") return async () => ({ data: {} });
+      if (offline) return async () => { throw Object.assign(new Error(), { code: "functions/unavailable" }); };
+      return pinServer(name as string);
+    });
+    await svc.authenticate("user_nine", "Pass123!", "USER");
+    const profile = { ...emptyProfile("user_nine", "USER"), fullName: "Sam", dob: "1995-04-12" };
+    await svc.saveProfile(profile);
+    await svc.enroll(profile, "246810");
+    const db = await database;
+    const saved = { ...await db.get("device", "current") };
+    // Without the server's half, the saved text does not open even with the right PIN.
+    await expect(unwrapKey("246810", saved.pinKey)).rejects.toThrow();
+
+    offline = true;
+    await expect(svc.unlock("246810")).rejects.toThrow("Connect to the internet");
+    offline = false;
+    await svc.unlock("246810");
+
+    // A wait set by the server holds here without asking again.
+    answer = { waitMs: 60_000 };
+    await expect(svc.unlock("246810")).rejects.toThrow("Too many tries. Try again in 1 minute.");
+    answer = undefined;
+    await expect(svc.unlock("246810")).rejects.toThrow("Try again in");
+    await db.put("device", { ...saved }, "current");
+
+    answer = { blocked: true };
+    const replacement = { ...saved, pinServer: { ...saved.pinServer, id: "new-pin" } };
+    mocks.httpsCallable.mockImplementationOnce(() => async () => {
+      await db.put("device", replacement, "current");
+      return { data: { blocked: true } };
+    });
+    await expect(svc.unlock("246810")).rejects.toThrow("no longer works");
+    expect(await db.get("device", "current")).toEqual(replacement);
+    expect(await db.get("device", "blocked-entry")).toBeUndefined();
+    await db.put("device", saved, "current");
+    await expect(svc.unlock("246810")).rejects.toThrow("no longer works");
+    expect(await db.get("device", "blocked-entry")).toBe(saved.uid);
+    expect(await db.get("device", "current")).toBeUndefined();
+    answer = undefined;
+
+    // A PIN saved by an earlier version gets the server's half when it is next typed correctly.
+    const raw = await unwrapKey(`246810:share-of-${saved.pinServer.id}`, saved.pinKey);
+    await db.put("device", { ...saved, pinServer: undefined, pinKey: await wrapKey("246810", raw) }, "current");
+    await svc.authenticate("user_nine", "Pass123!", "USER");
+    // Unlocking does not wait for the server's half, and a PIN change made meanwhile still works.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    mocks.httpsCallable.mockImplementation((_f, name) => {
+      if (name !== "pinGuardSet" && name !== "pinGuardCheck") return async () => ({ data: {} });
+      return async (data: unknown) => { await held; return pinServer(name as string)(data); };
+    });
+    await svc.unlock("246810");
+    expect((await db.get("device", "current")).pinServer).toBeUndefined();
+    release();
+    await vi.waitFor(async () => expect((await db.get("device", "current")).pinServer).toBeDefined());
+    expect((await db.get("device", "current")).pinServer.id).not.toBe(saved.pinServer.id);
+    await svc.unlock("246810");
+
+    // The first PIN change on a PIN that has no server's half yet.
+    mocks.httpsCallable.mockImplementation((_f, name) =>
+      name === "pinGuardSet" || name === "pinGuardCheck" ? pinServer(name as string) : async () => ({ data: {} }));
+    await db.put("device", { ...saved, pinServer: undefined, pinKey: await wrapKey("246810", raw) }, "current");
+    await svc.changePin("246810", "135790");
+    await svc.unlock("135790");
+
+    // A rejected App Check is not reported as an ended sign-in.
+    mocks.httpsCallable.mockImplementation((_f, name) => {
+      if (name !== "pinGuardCheck") return async () => ({ data: {} });
+      return async () => { throw Object.assign(new Error("Unauthenticated"), { code: "functions/unauthenticated" }); };
+    });
+    await expect(svc.unlock("135790")).rejects.toThrow("could not verify this browser");
+  }, 30_000);
+
   it("verifies cloudMode, authenticate (create + staff alias fallback), saveProfile, saveRecord, enroll, unlock, password/pin change, and signOut", async () => {
     expect(cloudMode).toBe(true);
     const svc = new Accounts();
@@ -181,6 +285,7 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     // Public create account + sign-in + load empty profile/history.
     mocks.httpsCallable.mockImplementation((_f, name) => {
       if (name === "resolveOrganizationLogin") return async () => ({ data: { authEmail: "staff@org.ca" } });
+      if (name === "pinGuardSet" || name === "pinGuardCheck") return pinServer(name as string);
       return async () => ({ data: {} });
     });
     const user1 = makeUser("uid-1", "user_one", "USER");
@@ -199,7 +304,7 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
       triggerHash: "trig-hash",
     };
     const savedProfile = await svc.saveProfile(profile);
-    expect(savedProfile.fullName).toBe("Alex Rivera");
+    expect(savedProfile).toMatchObject({ fullName: "Alex Rivera", triggerHash: "" });
     expect(mocks.setDoc).toHaveBeenCalled();
 
     // A Zen cover picked on the phone survives a later save and reload on the website.
@@ -211,6 +316,23 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     expect((await svc.saveProfile(profile)).coverType).toBe("ZEN");
     expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).coverType).toBe("ZEN");
     expect((await svc.load()).profile?.coverType).toBe("ZEN");
+
+    // Encrypted private fields written by a newer app are kept, even when this tab never read them.
+    const encryptedPrivate = { version: 1, ciphertext: "c2VhbGVk" };
+    mocks.storageObjects.set(profilePath, new TextEncoder().encode(JSON.stringify({ ...profile, encryptedPrivate })));
+    expect((await svc.saveProfile(profile)).encryptedPrivate).toEqual(encryptedPrivate);
+    expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).encryptedPrivate).toEqual(encryptedPrivate);
+    expect((await svc.load()).profile?.encryptedPrivate).toEqual(encryptedPrivate);
+
+    // The phone's secret word is never uploaded, and an old check value in the account is reported for deletion.
+    const cleanUps = () => mocks.httpsCallable.mock.calls.filter(([, name]) => name === "syncAccountSummary").length;
+    const before = cleanUps();
+    expect(JSON.parse(new TextDecoder().decode(mocks.storageObjects.get(profilePath))).triggerHash).toBe("");
+    await svc.load();
+    expect(cleanUps()).toBe(before);
+    mocks.storageObjects.set(profilePath, new TextEncoder().encode(JSON.stringify(profile)));
+    expect((await svc.load()).profile?.triggerHash).toBe("");
+    await vi.waitFor(() => expect(cleanUps()).toBe(before + 1));
 
     await svc.saveRecord("settings", { id: "ev-1", timestamp: 100, action: "Updated" });
     await svc.saveRecord("private_entries", {
@@ -230,6 +352,11 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
 
     // Enroll + wrong PIN + lock/unlock + changePassword + changePin + signOut.
     await svc.enroll(profile, "123456");
+    // Nothing private stays in this browser behind the PIN alone, not even from an earlier version.
+    expect(mocks.localCache.size).toBe(0);
+    mocks.localCache.set("uid-1", { profile, history: emptyHistory() });
+    await protectBrowserStorage();
+    expect(mocks.localCache.size).toBe(0);
     await expect(svc.unlock("999999")).rejects.toThrow(/Incorrect PIN/i);
     const unlocked = await svc.unlock("123456");
     expect(unlocked.profile?.username).toBe("user_one");
@@ -242,8 +369,8 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     expect(mocks.updatePassword).toHaveBeenCalled();
     const prepared = await mocks.prepareRecovery.mock.results[0].value;
     expect(prepared.commit).toHaveBeenCalledOnce();
-    await expect(svc.changePin("999999", "654321", profile)).rejects.toThrow(/incorrect/i);
-    await svc.changePin("123456", "654321", profile);
+    await expect(svc.changePin("999999", "654321")).rejects.toThrow(/incorrect/i);
+    await svc.changePin("123456", "654321");
 
     await svc.signOut();
     expect(mocks.signOut).toHaveBeenCalled();

@@ -1,6 +1,10 @@
 // All safe app roles, collects profile details during account setup.
 package com.olive.app.ui.users.shared.onboarding
 
+import android.os.Build
+import androidx.compose.ui.platform.LocalContext
+import com.olive.app.ui.users.user.dashboard.LocalBackgroundLocationPermissionRequest
+import com.olive.app.ui.users.user.dashboard.markEmergencyLocationStepSeen
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.animation.core.tween
@@ -186,6 +190,45 @@ internal fun EmailConsentSection(
 }
 
 /**
+ * Explains and offers location all the time, which an emergency alert needs after Android closes the app.
+ * Setup never waits for it. Shows nothing once it is allowed or where Android has no separate permission.
+ */
+@Composable
+private fun EmergencyLocationSetup() {
+    val request = LocalBackgroundLocationPermissionRequest.current ?: return
+    val scope = rememberCoroutineScope()
+    var opening by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // Seen here, so Home does not offer it a second time.
+    LaunchedEffect(Unit) { markEmergencyLocationStepSeen(context) }
+    OnboardingGroup(title = stringResource(R.string.sos_location_title)) {
+        Text(stringResource(R.string.setup_emergency_location_why), color = Muted, style = MaterialTheme.typography.bodySmall)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Text(
+            stringResource(
+                R.string.emergency_readiness_location_settings_path,
+                context.packageManager.backgroundPermissionOptionLabel.toString(),
+            ),
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        OutlinedButton(
+            enabled = !opening,
+            onClick = {
+                opening = true
+                scope.launch {
+                    try {
+                        request()
+                    } finally {
+                        opening = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().testTag("setup_emergency_location"),
+        ) { Text(stringResource(R.string.emergency_readiness_allow_background)) }
+    }
+}
+
+/**
  * USER ONLY, abuse details, situation, trigger, optional safe contact, and cover-app choice are inside !safeContact blocks. UI sizing/text, section titles use Material title sizes, helper text uses bodySmall, and all fields use the shared responsive form width.
  *
  * @param session Shared session view model owning application state and actions.
@@ -284,6 +327,8 @@ internal fun ProfileSetup(session: SessionViewModel) {
             email = InputPolicy.normalizedEmail(email),
             emailCommunicationConsent = email.isNotBlank() && emailConsent,
             safetyIntake = if (safeContact) SafetyPlanIntake() else safetyIntake.copy(completed = true),
+            encryptedPrivate = existing?.encryptedPrivate,
+            privateLocked = existing?.privateLocked == true,
         )
         preparingProfile = true
         saveScope.launch {
@@ -387,6 +432,7 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             showErrors = false
                         }
                     }
+                    if (!safeContact && !session.localMode) EmergencyLocationSetup()
                 }
 
                 uiText(R.string.ui_safe_entry_cover) -> Column(
@@ -413,6 +459,12 @@ internal fun ProfileSetup(session: SessionViewModel) {
                             InputPolicy.validTrigger(trigger),
                             trigger.isNotEmpty()
                         )
+                        Text(
+                            stringResource(R.string.trigger_word_phone_only),
+                            modifier = Modifier.testTag("trigger_setup_phone_only"),
+                            color = Muted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                     CoverPicker(coverType, !session.account.busy) { coverType = it }
                     Text(
@@ -426,6 +478,11 @@ internal fun ProfileSetup(session: SessionViewModel) {
                         modifier = Modifier.semantics { heading() })
                     Text(
                         uiText(R.string.v4_contacts_note),
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        stringResource(R.string.contact_save_no_alert),
                         color = Muted,
                         style = MaterialTheme.typography.bodySmall
                     )

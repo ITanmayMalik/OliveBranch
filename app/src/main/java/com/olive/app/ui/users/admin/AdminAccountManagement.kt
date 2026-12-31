@@ -216,6 +216,7 @@ internal fun AdminAccounts(
                             noteTarget = DirectoryUser(account.uid, account.username)
                         }) else null,
                         onDelete = { onDelete(account) },
+                        onRestore = { session.restoreManagedAccount(account) },
                     )
                 }
             }
@@ -317,8 +318,14 @@ private fun AccountRow(
     enabled: Boolean,
     onNote: (() -> Unit)?,
     onDelete: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     val uiText = rememberResourceText()
+    val pending = if (account.eraseAt <= 0L) null else stringResource(
+        R.string.account_delete_pending,
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(account.eraseAt)),
+    )
     val setup = if (account.profileComplete) uiText(R.string.ui_setup_complete) else uiText(R.string.ui_setup_required)
     val roleStatus = account.role.localizedTitle(uiText) + setup
     val accountSummary = listOfNotNull(
@@ -328,6 +335,7 @@ private fun AccountRow(
         if (account.role == AccountRole.STAFF) uiText(R.string.assigned_users_count, account.assignedUsers) else null,
         account.email.takeIf { it.isNotBlank() },
         uiText(R.string.ui_protected).takeIf { account.protected },
+        pending,
     ).joinToString(", ")
     val card = MaterialTheme.shapes.large
     val flat = CornerSize(0.dp)
@@ -366,6 +374,11 @@ private fun AccountRow(
                             style = MaterialTheme.typography.bodySmall,
                             color = Muted,
                         )
+                        if (pending != null) Text(
+                            pending,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
@@ -384,7 +397,7 @@ private fun AccountRow(
                         }
                     }
                 }
-                if (onNote != null || !account.protected) FlowRow(
+                if (onNote != null || !account.protected || pending != null) FlowRow(
                     Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
@@ -393,7 +406,12 @@ private fun AccountRow(
                         onClick = onNote,
                         enabled = enabled,
                     ) { Text(stringResource(R.string.private_note)) }
-                    if (!account.protected) OliveDestructiveButton(
+                    if (pending != null) OutlinedButton(
+                        onClick = onRestore,
+                        enabled = enabled,
+                        modifier = Modifier.testTag("admin_restore_${account.username}"),
+                    ) { Text(stringResource(R.string.account_restore)) }
+                    else if (!account.protected) OliveDestructiveButton(
                         onClick = onDelete,
                         enabled = enabled,
                     ) { Text(uiText(R.string.ui_delete)) }
@@ -447,10 +465,18 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
     var showErrors by remember { mutableStateOf(false) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
     var submitted by remember { mutableStateOf(false) }
+    val deviceOnly by produceState(false) { value = session.deviceOnlyProfileFields() }
     val orgRole = role in setOf(AccountRole.STAFF, AccountRole.ADMIN)
-    val usernameError = if (showErrors && !InputPolicy.validUsername(username)) {
-        uiText(R.string.ui_invalid_username)
-    } else null
+    // Only staff and admin usernames start with the organization prefix.
+    val usernamePrefixValid = orgRole == InputPolicy.reservedUsername(username)
+    val usernameError = when {
+        !showErrors -> null
+        !InputPolicy.validUsername(username) -> uiText(R.string.ui_invalid_username)
+        !usernamePrefixValid -> uiText(
+            if (orgRole) R.string.err_username_prefix_required else R.string.err_username_reserved
+        )
+        else -> null
+    }
     val passwordError = when {
         !showErrors -> null
         !InputPolicy.passwordExcludesUsername(password, username) -> uiText(R.string.password_excludes_username)
@@ -512,6 +538,16 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                         username = it.take(24)
                         showErrors = false
                     }
+                    // Hidden while the field already shows the same words as its error.
+                    if (!showErrors || usernamePrefixValid || !InputPolicy.validUsername(username)) {
+                        Text(
+                            uiText(
+                                if (orgRole) R.string.err_username_prefix_required else R.string.err_username_reserved
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Muted
+                        )
+                    }
                     Field(
                         uiText(R.string.ui_temporary_password),
                         password,
@@ -564,7 +600,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                                 onChange = { city = it.city },
                             )
                         }
-                        if (role == AccountRole.USER) {
+                        if (role == AccountRole.USER && !deviceOnly) {
                             Field(
                                 uiText(R.string.names_of_people_experiencing_abuse_optional),
                                 affected,
@@ -602,7 +638,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                 Button(enabled = !session.busy, onClick = create@{
                     showBirthdayErrors = birthday.isNotEmpty() && !InputPolicy.validDob(birthday)
                     val emailValid = !orgRole || email.isBlank() || InputPolicy.validEmail(email.trim())
-                    val validCredentials = InputPolicy.validUsername(username) &&
+                    val validCredentials = InputPolicy.validUsername(username) && usernamePrefixValid &&
                         InputPolicy.passwordExcludesUsername(password, username) &&
                         InputPolicy.validAccountPassword(password, username)
                     if (!validCredentials || !emailValid || showBirthdayErrors) {
@@ -621,9 +657,9 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                             email = email,
                             phone = phone,
                             city = city,
-                            affectedNames = affected,
-                            abuserName = abuser,
-                            situation = situation
+                            affectedNames = if (deviceOnly) "" else affected,
+                            abuserName = if (deviceOnly) "" else abuser,
+                            situation = if (deviceOnly) "" else situation
                         ),
                         onCreated = onDismiss,
                     )

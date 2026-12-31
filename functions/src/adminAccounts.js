@@ -1,7 +1,7 @@
 // Admins: lets admins list and manage organization accounts.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, bucket, FieldValue} = require("./firebaseAdminClient");
-const {text, normalizedUsername, normalizedRole, validEmail, validPassword, signInEmail, isTemporaryEmail, profileComplete, defaultProfile, roleFromUser, protectedAccount} = require("./accountPolicy");
+const {text, normalizedUsername, normalizedRole, validEmail, validPassword, signInEmail, isTemporaryEmail, profileComplete, defaultProfile, roleFromUser, protectedAccount, requireUsernameForRole} = require("./accountPolicy");
 const {writeProfile, saveOrganizationLogin, requireAdmin, usernameExistsGlobally, listEveryUser} = require("./accountStorage");
 
 // Reads a Firestore aggregate so dashboard totals never download the matching documents.
@@ -50,7 +50,7 @@ async function staffWorkloads(staffUids) {
   return workloads;
 }
 
-exports.adminListAccounts = onCall(async (request) => {
+exports.adminListAccounts = onCall({enforceAppCheck: true}, async (request) => {
   await requireAdmin(request);
   const view = ["SUMMARY", "ACCOUNTS", "STAFF"].includes(request.data?.view) ?
     request.data.view : "ACCOUNTS";
@@ -68,6 +68,10 @@ exports.adminListAccounts = onCall(async (request) => {
   const settingsByUid = new Map(settings.map(document => [document.id, document.data()]));
   // Delete is refused for reserved usernames and owner or protected claims, so those are marked here too.
   const usersByUid = new Map((await listEveryUser()).map(user => [user.uid, user]));
+  // Accounts that are locked and can still be restored.
+  const waiting = new Map((await db.collection("accountDeletions").where("eraseAt", ">=", 0).get()).docs
+    .map(document => [document.id, document.data()])
+    .filter(([, value]) => !value.startedAt && !value.erasing));
   const accounts = rows.map(value => {
     const role = value.role;
     const workload = workloads.get(value.uid) || {};
@@ -82,6 +86,7 @@ exports.adminListAccounts = onCall(async (request) => {
       profileComplete: value.profileComplete === true,
       protected: value.uid === request.auth.uid || value.protected === true ||
         protectedAccount(usersByUid.get(value.uid), value.username),
+      ...(waiting.has(value.uid) ? {eraseAt: waiting.get(value.uid).eraseAt} : {}),
       assignedUsers: role === "STAFF" ? (settingsByUid.get(value.uid)?.activeCount || 0) : 0,
       safetyPlans: role === "STAFF" ? (workload.safetyPlans || 0) : 0,
       completedSafetyPlans: role === "STAFF" ? (workload.completedSafetyPlans || 0) : 0,
@@ -98,12 +103,13 @@ exports.adminListAccounts = onCall(async (request) => {
   return {accounts};
 });
 
-exports.adminCreateAccount = onCall(async (request) => {
+exports.adminCreateAccount = onCall({enforceAppCheck: true}, async (request) => {
   await requireAdmin(request);
   const input = request.data || {};
   const username = normalizedUsername(input.username);
   const role = normalizedRole(input.role);
   const password = String(input.password || "");
+  requireUsernameForRole(username, role);
   if (!validPassword(password, username)) throw new HttpsError("invalid-argument", "Temporary password must use 8–24 characters with a letter, number, and special character and must not contain the username.");
   // An admin may choose an organization login alias only while creating the account.
   const requestedAlias = role === "STAFF" || role === "ADMIN" ? text(input.email, 254) : "";

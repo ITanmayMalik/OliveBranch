@@ -4,7 +4,7 @@ import {
   doc, setDoc, getDoc, collection, getDocs, query, where,
   serverTimestamp, writeBatch, updateDoc, deleteDoc, deleteField, onSnapshot
 } from 'firebase/firestore';
-import { ref, set, get, remove } from 'firebase/database';
+import { ref, set, get, remove, update, serverTimestamp as databaseTime } from 'firebase/database';
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ import { before, after, test } from 'node:test';
 
 let env;
 
-const profile = { username:'alice_user', fullName:'Test Person', affectedNames:'', dob:'2000-01-01', language:'English', situation:'', region:'', triggerHash:'a'.repeat(64), contacts:[] };
+const profile = { username:'alice_user', fullName:'Test Person', affectedNames:'', dob:'2000-01-01', language:'English', situation:'', region:'', triggerHash:'', contacts:[] };
 
 before(async () => {
 
@@ -316,7 +316,7 @@ test('safety plan reads require valid path identity and bounded access fields', 
   const admin=env.authenticatedContext('rules-plan-admin',{role:'ADMIN'}).firestore();
   const stranger=env.authenticatedContext('rules-plan-stranger',{role:'SAFE_CONTACT'}).firestore();
   const valid={ownerUid,ownerName:'Owner',staffUid:'rules-plan-staff',staffName:'Staff',
-    adminUid:'',adminName:'',consultationRequested:true,safeContactUids:['rules-plan-contact'],
+    adminUid:'rules-plan-admin',adminName:'',consultationRequested:true,safeContactUids:['rules-plan-contact'],
     safeContactNames:{'rules-plan-contact':'Contact'},supportSafeContactUid:'',fields:{},updatedAt:1};
   await env.withSecurityRulesDisabled(async context => {
     const firestore=context.firestore();
@@ -329,12 +329,14 @@ test('safety plan reads require valid path identity and bounded access fields', 
 
   await assertSucceeds(getDoc(doc(owner,`safetyPlans/${ownerUid}`)));
   await assertSucceeds(getDoc(doc(contact,`safetyPlans/${ownerUid}`)));
-  await assertSucceeds(getDoc(doc(staff,`safetyPlans/${ownerUid}`)));
-  await assertSucceeds(getDoc(doc(admin,`safetyPlans/${ownerUid}`)));
+  // Staff and administrators must use the callable that records each opening, even when the plan is assigned to them.
+  await assertFails(getDoc(doc(staff,`safetyPlans/${ownerUid}`)));
+  await assertFails(getDoc(doc(admin,`safetyPlans/${ownerUid}`)));
   await assertFails(getDoc(doc(stranger,`safetyPlans/${ownerUid}`)));
-  await assertFails(getDoc(doc(admin,'safetyPlans/path-mismatch')));
-  await assertFails(getDoc(doc(admin,'safetyPlans/bad-contact-type')));
-  await assertFails(getDoc(doc(admin,'safetyPlans/too-many-contacts')));
+  await assertFails(getDoc(doc(owner,'safetyPlans/path-mismatch')));
+  for (const id of ['bad-contact-type','too-many-contacts']) {
+    await assertFails(getDoc(doc(env.authenticatedContext(id,{role:'USER'}).firestore(),`safetyPlans/${id}`)));
+  }
 });
 
 
@@ -392,8 +394,11 @@ test('required profile fields and address whitelist are enforced', async () => {
   const address={line1:'123 Test Street',line2:'',city:'Edmonton',province:'Alberta',postalCode:'T5J 0N3',country:'Canada'};
   await assertSucceeds(setDoc(target,{...profile,address}));
   const triggerVerifier = `600000:${"A".repeat(22)}==:${"A".repeat(43)}=`;
-  await assertSucceeds(setDoc(target,{...profile,address,triggerHash:triggerVerifier}));
-  await assertFails(setDoc(target,{...profile,address,triggerHash:triggerVerifier.replace("600000", "1")}));
+  // The secret word stays on the phone, so no form of its check value is accepted for any role.
+  for (const triggerHash of [triggerVerifier,'a'.repeat(64),'word',null]) {
+    await assertFails(setDoc(target,{...profile,address,triggerHash}));
+    await assertFails(setDoc(target,{...profile,role:'SAFE_CONTACT',triggerHash}));
+  }
   await assertFails(setDoc(target,{...profile,address:{...address,cardNumber:'4242424242424242'}}));
   await assertFails(setDoc(target,{...profile,cardNumber:'4242424242424242'}));
   await assertSucceeds(setDoc(target,{...profile,role:'SAFE_CONTACT',triggerHash:''}));
@@ -605,6 +610,16 @@ test('users and safe contacts get encrypted private DMs and only the sender can 
   await assertFails(getDoc(doc(charlie,'conversations/'+friendshipId)));
   const deviceRoomKey={uid:'social-a',deviceId:'alice-web-device-1',publicKey:'alice-web-key',
     wrappedKey:'wrapped-for-alice-browser',updatedAt:serverTimestamp()};
+  const notePointer = 'noteShareOwners/social-a/messages/test~message';
+  await assertSucceeds(setDoc(doc(alice, notePointer), {entryId:'note'}));
+  await assertFails(getDoc(doc(bob, notePointer)));
+  await assertFails(setDoc(doc(bob, notePointer), {entryId:'other'}));
+  // The server's warning mark cannot be set or cleared by any app, and never blocks a key copy.
+  const devicePath = 'messageDirectory/social_alice/devices/alice-web-device-1';
+  await assertFails(updateDoc(doc(alice, devicePath), {unconfirmed:false}));
+  await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(),devicePath), {unconfirmed:true}));
+  await assertFails(updateDoc(doc(alice, devicePath), {unconfirmed:false}));
+  await assertSucceeds(updateDoc(doc(alice, devicePath), {updatedAt:serverTimestamp()}));
   await assertSucceeds(setDoc(doc(bob,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`),deviceRoomKey));
   await assertSucceeds(getDoc(doc(alice,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`)));
   await assertFails(getDoc(doc(charlie,`conversations/${friendshipId}/deviceKeys/social-a--alice-web-device-1`)));
@@ -890,12 +905,163 @@ test('encrypted live coordinates are overwritten by their owner and readable onl
   await assertFails(set(ref(owner,trailPath+'/bad'),{latitude:53.55,longitude:-113.49,updatedAt:Date.now()}));
   await assertFails(set(ref(owner,path),{...location,latitude:53.55,longitude:-113.49}));
   await assertSucceeds(set(ref(owner,path),{...location,ciphertext:'encrypted-new-location',updatedAt:Date.now()}));
-  await assertSucceeds(set(ref(owner,path),{...location,active:false}));
-  const retained=await assertSucceeds(get(ref(contact,path)));
-  if(retained.val()?.active!==false || retained.val()?.ciphertext!=='encrypted-current-location')
-    throw new Error('The authorized contact could not read the retained last-known location.');
   await assertSucceeds(remove(ref(owner,path)));
   await assertSucceeds(remove(ref(owner,trailPath)));
+  await assertFails(get(ref(contact,path)));
+  await assertFails(get(ref(contact,trailPath)));
+});
+
+test('after a share ends a contact can read only the last place, and no new one is accepted', async () => {
+  const owner=env.authenticatedContext('expiry-owner').database();
+  const contact=env.authenticatedContext('expiry-contact').database();
+  const stranger=env.authenticatedContext('expiry-stranger').database();
+  const path='liveLocations/expiry-owner', trailPath='liveLocationTrails/expiry-owner';
+  const minute=60_000, hour=60*minute;
+  const share=(extra={})=>({ciphertext:'encrypted-current-location',updatedAt:Date.now(),active:true,
+    authorized:{'expiry-contact':true},...extra});
+  const timed=(expiresAt,extra={})=>share({expiresAt,trailExpiresAt:expiresAt,...extra});
+  const trailPoint={ciphertext:'encrypted-trail',updatedAt:1};
+  const visible=async (point,trail)=>{
+    await (point?assertSucceeds:assertFails)(get(ref(contact,path)));
+    await (trail?assertSucceeds:assertFails)(get(ref(contact,trailPath)));
+    for(const target of [path,trailPath]) {
+      await assertFails(get(ref(stranger,target)));
+      await assertSucceeds(get(ref(owner,target)));
+    }
+  };
+  await assertSucceeds(set(ref(owner,trailPath),{'1':trailPoint}));
+  // Running shares, also while the phone is briefly offline and its last place is old.
+  await assertSucceeds(set(ref(owner,path),timed(Date.now()+hour)));
+  await visible(true,true);
+  await assertSucceeds(set(ref(owner,path),timed(Date.now()+hour,{active:false,updatedAt:Date.now()-20*minute})));
+  await visible(true,true);
+
+  // The time runs out while the phone is off.
+  const end=Date.now()+1_500, last=timed(end);
+  await assertSucceeds(set(ref(owner,path),last));
+  await new Promise(resolve=>setTimeout(resolve,2_000));
+  await visible(true,false);
+  await assertFails(set(ref(owner,path),{...last,ciphertext:'late'}));
+  await assertFails(set(ref(owner,path),{...last,active:false,ciphertext:'late'}));
+  await assertFails(set(ref(owner,path),{...last,active:false,updatedAt:last.updatedAt+1}));
+  await assertFails(update(ref(owner),{[path]:{...last,ciphertext:'late'},[trailPath+'/2']:trailPoint}));
+  await assertFails(set(ref(owner,trailPath+'/2'),trailPoint));
+  await assertFails(update(ref(owner,path),{expiresAt:end-1,trailExpiresAt:end-1,active:false}));
+  await assertSucceeds(update(ref(owner,path),{active:false}));
+  await assertFails(update(ref(owner,path),{active:true}));
+  await visible(true,false);
+  // The next share replaces the last place, and opens a trail again.
+  await assertSucceeds(update(ref(owner),{[path]:timed(Date.now()+hour),[trailPath]:null}));
+  await assertSucceeds(set(ref(owner,trailPath),{'1':trailPoint}));
+  await visible(true,true);
+  // Every share with an end must carry the marker, or its trail would never be deleted.
+  await assertFails(set(ref(owner,path),share({expiresAt:Date.now()+hour})));
+  await assertFails(set(ref(owner,path),timed(Date.now()+hour,{trailExpiresAt:Date.now()+2*hour})));
+
+  // Older app versions send no end time. Their Stop only sets active to false, so nothing stays readable.
+  await assertSucceeds(set(ref(owner,path),share()));
+  await visible(true,true);
+  await assertSucceeds(set(ref(owner,path),share({updatedAt:Date.now()-6*minute})));
+  await visible(false,false);
+  await assertSucceeds(set(ref(owner,path),share({active:false})));
+  await visible(false,false);
+
+  // The longest share is 72 hours, with one hour of room for the clock.
+  await assertSucceeds(set(ref(owner,path),timed(Date.now()+72*hour)));
+  await assertFails(set(ref(owner,path),timed(Date.now()+74*hour)));
+  await assertFails(set(ref(owner,path),timed('tomorrow')));
+  await assertFails(set(ref(contact,path+'/expiresAt'),Date.now()+hour));
+
+  // A stop removes everything, also after the end.
+  await assertSucceeds(update(ref(owner),{[path]:null,[trailPath]:null}));
+  // A disconnect notice that fires after the removal must not bring part of the share back.
+  await assertFails(update(ref(owner,path),{active:false}));
+  await assertFails(set(ref(owner,path),{...last,active:false}));
+  await visible(false,false);
+});
+
+test('sharing without an end gives each contact an own place that only they can read and only one share can write', async () => {
+  const owner=env.authenticatedContext('always-owner').database();
+  const first=env.authenticatedContext('always-first').database();
+  const second=env.authenticatedContext('always-second').database();
+  const root='liveLocationAlways/always-owner', path=root+'/always-first', other=root+'/always-second';
+  const share={shareId:'share-one',wrappedKey:'key-one',ciphertext:'pending',updatedAt:Date.now(),active:false};
+  const place=(extra={})=>({shareId:'share-one',ciphertext:'place',updatedAt:Date.now(),active:true,...extra});
+  // A position alone never creates a share, so a late upload cannot bring one back.
+  await assertFails(update(ref(owner,path),place()));
+  await assertSucceeds(set(ref(owner,path),share));
+  await assertSucceeds(set(ref(owner,other),{...share,shareId:'share-two',wrappedKey:'key-two'}));
+  await assertSucceeds(update(ref(owner,path),place()));
+  await assertSucceeds(get(ref(first,path)));
+  await assertSucceeds(get(ref(owner,root)));
+  for(const target of [other,root,'liveLocationAlways']) await assertFails(get(ref(first,target)));
+  await assertFails(get(ref(second,path)));
+  await assertFails(update(ref(first,path),place()));
+  await assertFails(remove(ref(first,path)));
+  // A phone with a wrong clock cannot make its last place look live later.
+  await assertFails(update(ref(owner,path),place({updatedAt:Date.now()+10*60_000})));
+  // The same person can never be both sides, and nothing readable or extra is accepted.
+  await assertFails(set(ref(owner,root+'/always-owner'),share));
+  await assertFails(update(ref(owner,path),{latitude:53.5}));
+  // After another phone started a new share, the old phone can no longer write.
+  await assertSucceeds(set(ref(owner,path),{...share,shareId:'share-new',wrappedKey:'key-new'}));
+  await assertFails(update(ref(owner,path),place()));
+  await assertFails(update(ref(owner,path),{wrappedKey:'other-key'}));
+  // Turned off for one contact: nothing is left for them, and the other contact keeps receiving.
+  await assertSucceeds(remove(ref(owner,path)));
+  assert.equal((await get(ref(first,path))).exists(),false);
+  await assertFails(update(ref(owner,path),place({shareId:'share-new'})));
+  await assertFails(update(ref(owner,path),{active:false}));
+  await assertSucceeds(update(ref(owner,other),place({shareId:'share-two'})));
+  await assertSucceeds(get(ref(second,other)));
+});
+
+test('a share with one contact can have an end, and then only the last place stays', async () => {
+  const owner=env.authenticatedContext('end-owner').database();
+  const contact=env.authenticatedContext('end-contact').database();
+  const path='liveLocationAlways/end-owner/end-contact';
+  const share=(id,expiresAt)=>({shareId:'share-'+id,wrappedKey:'key-'+id,ciphertext:'pending',updatedAt:Date.now(),active:false,
+    ...(expiresAt===undefined?{}:{expiresAt})});
+  const place=(id,extra={})=>({shareId:'share-'+id,ciphertext:'place-'+id,updatedAt:Date.now(),active:true,...extra});
+  for(const end of [Date.now()-1_000,Date.now()+74*3_600_000,'soon']) await assertFails(set(ref(owner,path),share('bad',end)));
+  // A running share can be neither shortened nor extended nor lose its end. That needs a new share.
+  await assertSucceeds(set(ref(owner,path),share('long',Date.now()+3_600_000)));
+  for(const end of [Date.now()+7_200_000,Date.now()+60_000,null]) await assertFails(update(ref(owner,path),{expiresAt:end}));
+  await assertSucceeds(set(ref(owner,path),share('open')));
+  await assertFails(update(ref(owner,path),{expiresAt:Date.now()+60_000}));
+  await assertSucceeds(set(ref(owner,path),share('short',Date.now()+1_500)));
+  await assertSucceeds(update(ref(owner,path),place('short')));
+  await new Promise(resolve=>setTimeout(resolve,2_000));
+  // No newer place after the end, also not together with a longer time.
+  await assertFails(update(ref(owner,path),place('short')));
+  await assertFails(update(ref(owner,path),{updatedAt:Date.now()}));
+  await assertFails(update(ref(owner,path),{ciphertext:'later',active:false}));
+  await assertFails(update(ref(owner,path),place('short',{expiresAt:Date.now()+60_000})));
+  await assertSucceeds(update(ref(owner,path),{active:false}));
+  await assertFails(update(ref(owner,path),{active:true}));
+  assert.equal((await get(ref(contact,path+'/ciphertext'))).val(),'place-short');
+  await assertFails(remove(ref(contact,path)));
+  await assertSucceeds(remove(ref(owner,path)));
+  assert.equal((await get(ref(contact,path))).exists(),false);
+  await assertSucceeds(set(ref(owner,path),share('again',Date.now()+60_000)));
+});
+
+test('one contact can be taken out of a timed share, also after it ended', async () => {
+  const owner=env.authenticatedContext('leave-owner').database();
+  const gone=env.authenticatedContext('leave-gone').database();
+  const stays=env.authenticatedContext('leave-stays').database();
+  const path='liveLocations/leave-owner';
+  const start=async expiresAt=>assertSucceeds(set(ref(owner,path),{ciphertext:'place',updatedAt:Date.now(),active:true,
+    expiresAt,trailExpiresAt:expiresAt,authorized:{'leave-gone':true,'leave-stays':true}}));
+  await start(Date.now()+3_600_000);
+  await assertSucceeds(update(ref(owner),{[path+'/authorized/leave-gone']:null}));
+  await assertFails(get(ref(gone,path)));
+  await assertSucceeds(get(ref(stays,path)));
+  await start(Date.now()+1_000);
+  await new Promise(resolve=>setTimeout(resolve,1_500));
+  await assertSucceeds(update(ref(owner),{[path+'/authorized/leave-gone']:null,[path+'/active']:false}));
+  await assertFails(get(ref(gone,path)));
+  await assertSucceeds(get(ref(stays,path)));
 });
 
 test('organization locations are written by users and readable only by admins', async () => {
@@ -906,6 +1072,8 @@ test('organization locations are written by users and readable only by admins', 
   const path='adminLiveLocations/map-user';
   const point={name:'Map User',latitude:53.5461,longitude:-113.4938,accuracy:8,
     updatedAt:Date.now(),active:true};
+  const consent={version:1,agreedAt:databaseTime()};
+  await assertSucceeds(set(ref(user,'staffLocationConsent/map-user'),consent));
   await assertSucceeds(set(ref(user,path),point));
   await assertSucceeds(get(ref(admin,'adminLiveLocations')));
   await assertSucceeds(get(ref(staff,'adminLiveLocations')));
@@ -915,8 +1083,75 @@ test('organization locations are written by users and readable only by admins', 
   await assertFails(set(ref(user,path),{...point,extra:'not allowed'}));
   const legacyUser=env.authenticatedContext('legacy-map-user',{email:'legacy_user@users.olive.invalid'}).database();
   const legacySafe=env.authenticatedContext('legacy-map-safe',{email:'legacy_safe@safe.olive.invalid'}).database();
+  await assertSucceeds(set(ref(legacyUser,'staffLocationConsent/legacy-map-user'),consent));
   await assertSucceeds(set(ref(legacyUser,'adminLiveLocations/legacy-map-user'),point));
+  await assertFails(set(ref(legacySafe,'staffLocationConsent/legacy-map-safe'),consent));
   await assertFails(set(ref(legacySafe,'adminLiveLocations/legacy-map-safe'),point));
+});
+
+const staffPoint=(extra={})=>({name:'Consent User',latitude:53.5461,longitude:-113.4938,accuracy:8,
+  updatedAt:Date.now(),active:true,...extra});
+const asServer=action=>env.withSecurityRulesDisabled(context=>action(context.database()));
+
+test('a location for staff needs consent, and turning it off removes the consent and the point together', async () => {
+  const uid='consent-user', path=`adminLiveLocations/${uid}`, consentPath=`staffLocationConsent/${uid}`;
+  const user=env.authenticatedContext(uid,{role:'USER'}).database();
+  const staff=env.authenticatedContext('consent-staff',{role:'STAFF'}).database();
+  // Older app versions write like this, without asking.
+  await assertFails(set(ref(user,path),staffPoint()));
+  await assertFails(set(ref(user,consentPath),true));
+  await assertFails(set(ref(user,consentPath),{version:1}));
+  await assertFails(set(ref(user,consentPath),{version:1,agreedAt:Date.now()-60_000}));
+  await assertFails(set(ref(user,consentPath),{version:1,agreedAt:databaseTime(),extra:true}));
+  await assertSucceeds(set(ref(user,consentPath),{version:1,agreedAt:databaseTime()}));
+  await assertSucceeds(set(ref(user,path),staffPoint()));
+  await assertSucceeds(update(ref(user,path),{active:false,updatedAt:Date.now()}));
+  await assertSucceeds(set(ref(user,path),staffPoint({latitude:54})));
+  assert.equal((await assertSucceeds(get(ref(staff,path)))).val().latitude,54);
+  // A point cannot be slipped in while the consent leaves.
+  await assertFails(update(ref(user),{[consentPath]:null,[path]:staffPoint({latitude:55})}));
+  await assertSucceeds(update(ref(user),{[consentPath]:null,[path]:null}));
+  assert.equal((await assertSucceeds(get(ref(staff,path)))).exists(),false);
+  await assertFails(set(ref(user,path),staffPoint()));
+});
+
+test('an open emergency lets a location through without consent, and only the server can mark one', async () => {
+  const uid='sos-user', path=`adminLiveLocations/${uid}`, mark=`openEmergencies/${uid}`;
+  const user=env.authenticatedContext(uid,{role:'USER'}).database();
+  const other=env.authenticatedContext('sos-other',{role:'USER'}).database();
+  await assertFails(set(ref(user,mark),true));
+  await assertFails(set(ref(user,path),staffPoint()));
+  await asServer(database=>set(ref(database,mark),true));
+  await assertSucceeds(set(ref(user,path),staffPoint()));
+  await assertFails(set(ref(other,path),staffPoint()));
+  await assertSucceeds(get(ref(user,mark)));
+  await assertFails(get(ref(other,mark)));
+  await assertFails(get(ref(user,'openEmergencies')));
+  await assertFails(remove(ref(user,mark)));
+  await asServer(database=>remove(ref(database,mark)));
+  await assertFails(set(ref(user,path),staffPoint({latitude:54})));
+  // The phone may still take the point off the live map or delete it, but not move it.
+  await assertFails(update(ref(user,path),{active:false,latitude:54}));
+  await assertFails(update(ref(user,path),{updatedAt:Date.now()}));
+  await assertSucceeds(update(ref(user,path),{active:false,updatedAt:Date.now()}));
+  await assertFails(update(ref(user,path),{active:true}));
+  await assertSucceeds(remove(ref(user,path)));
+});
+
+test('nobody but the owner can read, give or take away consent', async () => {
+  const uid='owner-user', path=`staffLocationConsent/${uid}`;
+  const owner=env.authenticatedContext(uid,{role:'USER'}).database();
+  await assertSucceeds(set(ref(owner,path),{version:1,agreedAt:databaseTime()}));
+  await assertSucceeds(get(ref(owner,path)));
+  for (const [id,role] of [['other-user','USER'],['other-safe','SAFE_CONTACT'],['other-staff','STAFF'],['other-admin','ADMIN']]) {
+    const other=env.authenticatedContext(id,{role}).database();
+    await assertFails(get(ref(other,path)));
+    await assertFails(get(ref(other,'staffLocationConsent')));
+    await assertFails(set(ref(other,path),{version:1,agreedAt:databaseTime()}));
+    await assertFails(remove(ref(other,path)));
+    if (role!=='USER') await assertFails(set(ref(other,`staffLocationConsent/${id}`),{version:1,agreedAt:databaseTime()}));
+  }
+  await assertFails(get(ref(env.unauthenticatedContext().database(),path)));
 });
 
 test('encrypted private entries are restricted to wrapped-key recipients', async () => {
@@ -1071,15 +1306,48 @@ test('a person a note was shared with can add chat members but never touch exist
   await assertFails(updateDoc(target,{accountWrappedKeys:deleteField()}));
   await assertFails(updateDoc(target,{deviceWrappedKeys:{'tamper-owner--phone':'garbage'}}));
   await assertFails(updateDoc(target,{deviceWrappedKeys:{}}));
-  // SecureDocumentRepository.ensureRecipientsHaveAccess: staff bring an escalated admin in.
-  await assertSucceeds(updateDoc(target,{
+  // Only the owner decides who can read the entry. This is what older apps try when an admin joins a ticket.
+  const withAdmin={
     wrappedKeys:{...entry.wrappedKeys,'tamper-admin':'admin-key'},
     allowedUsers:['tamper-owner','tamper-staff','tamper-admin'],
-    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')},
-    updatedAt:serverTimestamp()}));
+    updatedAt:serverTimestamp()};
+  await assertFails(updateDoc(target,withAdmin));
+  await assertFails(updateDoc(target,{allowedUsers:['tamper-owner','tamper-staff','tamper-admin']}));
+  await assertFails(updateDoc(target,{accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-admin':wrapper('admin-recovery')}}));
+  await assertFails(updateDoc(target,{wrappedKeys:{...entry.wrappedKeys,'tamper-staff':'changed-own-key'}}));
+  await assertFails(updateDoc(target,{ownerUid:'tamper-staff'}));
+  await assertFails(updateDoc(target,{accountWrappedKeys:{'tamper-owner':wrapper('owner-recovery'),'tamper-staff':wrapper('x')},ciphertext:'x'}));
+  // SecureDocumentRepository.ensureRecipientsHaveAccess: a reader saves their own recovery copy.
+  await assertSucceeds(updateDoc(target,{wrappedKeys:entry.wrappedKeys,allowedUsers:['tamper-staff','tamper-owner'],
+    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery')},updatedAt:serverTimestamp()}));
   // SecureDocumentRepository.unwrapEntryKey: a recovered reader saves a copy for their new phone.
   await assertSucceeds(updateDoc(target,{
     deviceWrappedKeys:{...entry.deviceWrappedKeys,'tamper-staff--new-phone':'staff-phone'},updatedAt:serverTimestamp()}));
+  // A reader cannot add keys under other IDs, or more than a few, and so use up the room for the owner's devices.
+  const kept={...entry.deviceWrappedKeys,'tamper-staff--new-phone':'staff-phone'};
+  for(const id of ['tamper-owner--fake','filler','tamper-staff','tamper-staffx--a','tamper-staff--a,b','tamper-staff--a\nb','tamper-staff--'])
+    await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,[id]:'filler'}}));
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,'tamper-staff--ok':'x','tamper-owner--fake':'x'}}));
+  const devices=count=>Object.fromEntries(Array.from({length:count},(_,i)=>[`tamper-staff--d${i}`,'x']));
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,...devices(10)}}));
+  await assertSucceeds(updateDoc(target,{deviceWrappedKeys:{...kept,...devices(9)}}));
+  // A line break in a key that is already stored must not switch the count off.
+  await updateDoc(doc(owner,`privateEntries/${id}`),{deviceWrappedKeys:{...kept,...devices(9),'tamper-owner--a\nb':'x'}});
+  await assertFails(updateDoc(target,{deviceWrappedKeys:{...kept,...devices(10),'tamper-owner--a\nb':'x'}}));
+  await updateDoc(doc(owner,`privateEntries/${id}`),{deviceWrappedKeys:kept});
+  // The owner brings an escalated admin in.
+  await assertSucceeds(updateDoc(doc(owner,`privateEntries/${id}`),{...withAdmin,
+    accountWrappedKeys:{...entry.accountWrappedKeys,'tamper-staff':wrapper('staff-recovery'),'tamper-admin':wrapper('admin-recovery')}}));
+  // SecureDocumentRepository.revokeAccessToEntry: a reader who has a recovery copy leaves with all their keys. Older
+  // apps leave the recovery copy behind, which is refused.
+  const ownerTarget=doc(owner,`privateEntries/${id}`);
+  await updateDoc(ownerTarget,{deviceWrappedKeys:{...entry.deviceWrappedKeys,'tamper-staff--phone':'staff-phone'}});
+  const withoutStaff={wrappedKeys:{'tamper-owner':'owner-key','tamper-admin':'admin-key'},
+    deviceWrappedKeys:entry.deviceWrappedKeys,allowedUsers:['tamper-owner','tamper-admin'],updatedAt:serverTimestamp()};
+  await assertFails(updateDoc(ownerTarget,withoutStaff));
+  await assertSucceeds(updateDoc(ownerTarget,{...withoutStaff,
+    accountWrappedKeys:{'tamper-owner':wrapper('owner-recovery'),'tamper-admin':wrapper('admin-recovery')}}));
+  await assertFails(getDoc(target));
   // The owner may still replace every key and remove people.
   await assertSucceeds(setDoc(doc(owner,`privateEntries/${id}`),{...entry,ciphertext:'edited',
     wrappedKeys:{'tamper-owner':'new-owner-key'},deviceWrappedKeys:{},accountWrappedKeys:{},allowedUsers:['tamper-owner']}));
@@ -1131,8 +1399,9 @@ test('group members cannot replace working chat keys or remove recovery copies o
   await assertSucceeds(write({accountRoomKeys:copies}));
   await assertFails(write({accountRoomKeys:{}}));
   await assertFails(write({accountRoomKeys:{[ids[1]]:recovery(ids[1])}}));
-  // Current apps re-wrap every copy whenever they open a chat, so a refresh must keep working.
-  await assertSucceeds(write({accountRoomKeys:{...copies,[ids[0]]:{...recovery(ids[0]),wrappedKey:'fresh'}}}));
+  // A member refreshes their own copy, and cannot overwrite somebody else's.
+  await assertFails(write({accountRoomKeys:{...copies,[ids[0]]:{...recovery(ids[0]),wrappedKey:'fresh'}}}));
+  await assertSucceeds(write({accountRoomKeys:{...copies,[ids[1]]:{...recovery(ids[1]),wrappedKey:'fresh'}}}));
   // A leftover copy for somebody who is no longer in the chat may still be dropped.
   await seed(db=>updateDoc(doc(db,path),{'accountRoomKeys.gone':recovery('gone')}));
   await assertSucceeds(write({accountRoomKeys:copies}));
@@ -1201,6 +1470,6 @@ test('a large ticket with every optional field can still refresh its keys', asyn
   const member=env.authenticatedContext(ids[13],{email:'large_person_13@users.olive.invalid'}).firestore();
   const write=value=>updateDoc(doc(member,`conversations/${id}`),{...value,updatedAt:serverTimestamp()});
   await assertSucceeds(write({roomKeys:keys('new-wrap'),participantPublicKeys:keys('new')}));
-  await assertSucceeds(write({accountRoomKeys:recovery('fresh')}));
+  await assertSucceeds(write({accountRoomKeys:{...recovery('old'),[ids[13]]:recovery('fresh')[ids[13]]}}));
   await assertSucceeds(write({lastMessage:'Secure message',lastMessageId:'m2',lastSenderUid:ids[13]}));
 });

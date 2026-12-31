@@ -48,6 +48,7 @@ class FirebaseAccountRepositorySdkTest {
                     Tasks.forResult(listing)
                 }
                 "getBytes" -> Tasks.forResult(rows[path] ?: error("Missing synthetic object $path"))
+                "getMetadata" -> Tasks.forResult(mock(StorageMetadata::class.java))
                 "putBytes" -> {
                     val bytes=call.getArgument<ByteArray>(0)
                     uploads+=path to bytes.copyOf()
@@ -104,12 +105,32 @@ class FirebaseAccountRepositorySdkTest {
 
                 admin.create(AdminAccountDraft("staff_member", "Synthetic-123!", AccountRole.STAFF))
                 verify(create).call(argThat<Map<String, Any>> { it["username"] == "staff_member" && it["role"] == "STAFF" })
-                admin.delete("staff-id")
-                verify(delete).setTimeout(120, java.util.concurrent.TimeUnit.SECONDS)
-                verify(delete).call(mapOf("uid" to "staff-id"))
+                admin.delete("staff-id", "staff_member")
+                verify(delete).setTimeout(560, java.util.concurrent.TimeUnit.SECONDS)
+                verify(delete).call(mapOf("uid" to "staff-id", "confirmUsername" to "staff_member"))
                 assertEquals(profile, admin.completeOrganizationProfile(profile.fullName, profile.dob, "", ""))
                 verify(complete).call(mapOf("fullName" to profile.fullName, "dob" to profile.dob, "email" to "", "phone" to ""))
                 verify(f.user).reload()
+            }
+        }
+    }
+
+    @Test
+    fun theSecretWordIsNeverUploadedAndAnOldCopyInTheAccountIsDeleted()=runBlocking<Unit> {
+        Fixture().use { f ->
+            val path="/accounts/owner/profile.json"
+            for(old in listOf("a".repeat(64),"600000:c2FsdA==:aGFzaA==")) {
+                f.rows[path]=profile.copy(triggerHash=old,fullName="Kept").toJson().toString().toByteArray()
+                f.uploads.clear()
+                assertEquals(profile.copy(fullName="Kept"),f.repository.profile(identity))
+                val cleaned=String(f.uploads.single { it.first==path }.second)
+                assertFalse(old in cleaned)
+                assertEquals("Kept",org.json.JSONObject(cleaned).getString("fullName"))
+                f.uploads.clear()
+                // Real storage hands out fresh bytes; this one handed out the array the app then erased.
+                f.rows[path]=cleaned.toByteArray()
+                f.repository.saveProfile(identity,profile.copy(triggerHash=old))
+                assertFalse(old in String(f.uploads.single { it.first==path }.second))
             }
         }
     }
@@ -121,6 +142,7 @@ class FirebaseAccountRepositorySdkTest {
             f.rows["/accounts/owner/profile.json"]=bytes
             assertEquals(profile,f.repository.profile(identity))
             assertTrue(bytes.all { it==0.toByte() })
+            f.rows["/accounts/owner/profile.json"]=profile.toJson().toString().toByteArray()
             f.repository.saveProfile(identity,profile)
             assertEquals("/accounts/owner/profile.json",f.uploads.last().first)
             assertEquals(profile,UserProfile.fromJson(org.json.JSONObject(String(f.uploads.last().second))))
@@ -202,7 +224,7 @@ class FirebaseAccountRepositorySdkTest {
             `when`(token.claims).thenReturn(mapOf("role" to "STAFF"), emptyMap())
             `when`(f.user.getIdToken(false)).thenReturn(Tasks.forResult(token))
             assertEquals(identity, f.repository.authenticate(identity.username, password, AccountRole.STAFF))
-            verify(resolver).call(mapOf("identifier" to identity.username, "role" to "STAFF"))
+            verify(resolver).call(mapOf("identifier" to identity.username, "role" to "STAFF", "password" to password))
             verify(aliasRefresh).call()
 
             val safeContact = AccountPolicy.signInEmail(identity.username, AccountRole.SAFE_CONTACT)

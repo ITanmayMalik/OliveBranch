@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.olive.app.R
 import com.olive.app.data.messaging.ChatMessage
 import com.olive.app.data.messaging.parseReply
+import com.olive.app.data.messaging.withoutRequestMark
 import com.olive.app.ui.shared.*
 import com.olive.app.ui.shared.LocalizedIcon as Icon
 import com.olive.app.ui.shared.OliveIconButton as IconButton
@@ -64,12 +65,12 @@ internal fun quoteLabel(chat: ChatMessage): String = when (chat.body.substringBe
     "SHARED_LOCATION" -> stringResource(R.string.chat_quote_location)
     "SHARED_SAFETY_PLAN" -> stringResource(R.string.chat_quote_plan)
     "SHARED_NOTE", "SHARED_INCIDENT" -> stringResource(R.string.chat_quote_note)
-    else -> parseReply(chat.body).text
+    else -> withoutRequestMark(parseReply(chat.body).text)
 }
 
 /** Only typed text can be copied. Cards hold private references. */
 internal fun copyableText(chat: ChatMessage): String? =
-    chat.body.takeUnless { chat.unsent || it.startsWith("SHARED_") }?.let { parseReply(it).text }
+    chat.body.takeUnless { chat.unsent || it.startsWith("SHARED_") }?.let { withoutRequestMark(parseReply(it).text) }
 
 /** Copies private text and asks Android not to show it in the clipboard preview. */
 internal fun copyPrivateText(context: Context, text: String) {

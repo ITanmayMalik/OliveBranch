@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="staff_location_title">Le personnel et les administrateurs peuvent-ils voir votre position ?</string>
+    <string name="staff_location_who">Tout le personnel et tous les administrateurs d’Olive Branch pourraient voir où vous êtes.</string>
+    <string name="staff_location_when">Ils pourraient la voir en tout temps, même si vous n’avez pas envoyé d’alerte d’urgence.</string>
+    <string name="staff_location_emergency">Une alerte d’urgence envoie toujours votre position, quel que soit votre choix ici, si ce téléphone le permet. Les administrateurs et le personnel peuvent la voir jusqu’à ce que l’alerte soit résolue.</string>
+    <string name="staff_location_nothing">En dehors d’une alerte d’urgence, ils ne voient pas votre position sans votre accord.</string>
+    <string name="staff_location_off_how">Vous pouvez changer ce choix à tout moment dans Paramètres, sous Confidentialité. Désactiver ce partage supprime votre dernière position.</string>
+    <string name="staff_location_agree">J’accepte</string>
+    <string name="staff_location_not_now">Pas maintenant</string>
+    <string name="staff_location_saving">Enregistrement de votre réponse…</string>
+    <string name="staff_location_not_saved">Votre réponse n’a pas été enregistrée. Le personnel et les administrateurs ne reçoivent donc pas votre position. Vérifiez votre connexion Internet et réessayez.</string>
+    <string name="staff_location_setting">Le personnel et les administrateurs peuvent voir ma position</string>
+    <string name="staff_location_setting_on">Activé. Tout le personnel et tous les administrateurs peuvent voir où vous êtes en tout temps.</string>
+    <string name="staff_location_setting_on_blocked">Activé, mais ce téléphone n’envoie rien, car il n’autorise pas la localisation en permanence.</string>
+    <string name="staff_location_setting_off">Désactivé. Une alerte d’urgence envoie toujours votre position.</string>
+    <string name="staff_location_setting_removing">Le partage est arrêté sur ce téléphone. La suppression n’est pas encore confirmée. Le personnel et les administrateurs voient peut-être encore votre dernière position. Ce téléphone continue d’essayer.</string>
+    <string name="staff_location_setting_emergency">Désactivé, mais votre alerte d’urgence est encore ouverte. Votre position est envoyée jusqu’à ce qu’elle soit résolue.</string>
+    <string name="staff_location_setting_unknown">Ce choix n’a pas encore pu être vérifié. Connectez-vous à Internet pour le modifier.</string>
+    <string name="staff_location_status_trying">Position : pas encore reçue. Ce téléphone continue d’essayer.</string>
+</resources>

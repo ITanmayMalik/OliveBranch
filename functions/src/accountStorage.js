@@ -2,6 +2,7 @@
 const {HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, bucket, FieldValue} = require("./firebaseAdminClient");
 const {isTemporaryEmail, organizationEmailKey, signInEmail, roleFromUser, text} = require("./accountPolicy");
+const {callerAccount, requireCurrentSession} = require("./accountSessions");
 
 // Stores a private email-to-account lookup for staff and admin sign-in.
 async function saveOrganizationLogin(uid, username, role, email, authEmail = signInEmail(username, role)) {
@@ -64,12 +65,32 @@ async function writeProfile(uid, profile) {
   });
 }
 
+/**
+ * Deletes the check value of the secret word that opens the app from a cover. It belongs on the phone only, but older
+ * apps still upload it. A profile saved in the meantime is left alone, and the next call cleans it up.
+ */
+async function removeStoredTrigger(uid) {
+  const legacy = db.collection("users").doc(uid);
+  if ((await legacy.get()).data()?.triggerHash) await legacy.update({triggerHash: ""});
+  const [metadata] = await bucket.file(profilePath(uid)).getMetadata();
+  const [contents] = await bucket.file(profilePath(uid), {generation: metadata.generation}).download();
+  const profile = JSON.parse(contents.toString("utf8"));
+  if (!profile.triggerHash) return false;
+  await bucket.file(profilePath(uid)).save(JSON.stringify({...profile, triggerHash: ""}, null, 2), {
+    resumable: false,
+    contentType: "application/json",
+    metadata: {metadata: metadata.metadata || {}},
+    preconditionOpts: {ifGenerationMatch: metadata.generation},
+  });
+  return true;
+}
+
 // Rejects callable requests unless Firebase Auth proves that the caller is an admin.
 async function requireAdmin(request) {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  const caller = await auth.getUser(request.auth.uid);
+  const caller = await callerAccount(request);
+  await requireCurrentSession(request);
   const profile = await readProfile(caller.uid);
-  if (roleFromUser(caller, profile) !== "ADMIN") throw new HttpsError("permission-denied", "Admin access is required.");
+  if (caller.disabled || roleFromUser(caller, profile) !== "ADMIN") throw new HttpsError("permission-denied", "Admin access is required.");
   return {caller, profile};
 }
 
@@ -99,4 +120,4 @@ async function usernameExistsGlobally(username) {
   return found.includes(true);
 }
 
-module.exports = {saveOrganizationLogin, lockedOrganizationAlias, deleteOrganizationLogin, profilePath, readProfile, writeProfile, requireAdmin, listEveryUser, usernameExistsGlobally};
+module.exports = {saveOrganizationLogin, lockedOrganizationAlias, deleteOrganizationLogin, profilePath, readProfile, writeProfile, removeStoredTrigger, requireAdmin, listEveryUser, usernameExistsGlobally};

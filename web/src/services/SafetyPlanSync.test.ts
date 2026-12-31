@@ -4,7 +4,8 @@ import type { SafetyPlan } from "./SafetyPlanService";
 const mocks = vi.hoisted(() => ({
   call: vi.fn(), subscribe: vi.fn(), stop: vi.fn(),
 }));
-vi.mock("./AccountService", () => ({ cloudMode: true, firebase: async () => ({ db: {}, functions: {} }) }));
+vi.mock("./AccountService", () => ({ cloudMode: true, firebase: async () => ({ db: {}, functions: {}, auth: { currentUser: { uid: "owner" } } }),
+  accountKeysetSession: { current: () => null } }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_functions: unknown, name: string) =>
   (data: unknown) => mocks.call(name, data) }));
 vi.mock("firebase/firestore", () => ({
@@ -13,7 +14,8 @@ vi.mock("firebase/firestore", () => ({
 }));
 
 import {
-  completePlans, consultation, loadPlan, observePlan, observeSafetyAccess, planMediaRecipients,
+  completePlans, consultation, loadPlan, observePlan, observeSafetyAccess, openPlanSection, planAccessEnded,
+  planMediaRecipients, planReasonRequired,
   readSafetyChecklist, resolvePlanConflict, saveField, setStaffAvailability, sharedPlans,
   sharePlanWithContacts, staffConsultations,
 } from "./SafetyPlanService";
@@ -143,6 +145,21 @@ it("requests contact sharing, consultation changes, and document access using se
   ]);
 });
 
+it("opens one section through the server and tells a refusal from a lost connection", async () => {
+  mocks.call.mockResolvedValueOnce({ data: { plan, olderSections: ["primary_essentials"], emergency: false } });
+  expect(await openPlanSection("owner", "primary_travel")).toEqual({ ...plan, olderSections: ["primary_essentials"] });
+  mocks.call.mockResolvedValueOnce({ data: { plan, olderSections: [], emergency: true, expiresAt: 99 } });
+  expect((await openPlanSection("owner", "primary_travel", "A typed reason")).emergencyUntil).toBe(99);
+  expect(mocks.call.mock.calls).toEqual([
+    ["safetyPlanOpen", { ownerUid: "owner", section: "primary_travel" }],
+    ["safetyPlanOpen", { ownerUid: "owner", section: "primary_travel", reason: "A typed reason" }],
+  ]);
+  expect(planReasonRequired({ details: { reason: "REASON_REQUIRED" } })).toBe(true);
+  expect(planReasonRequired(new Error("x"))).toBe(false);
+  expect(["permission-denied", "failed-precondition", "not-found", "unavailable", "internal"].map(code =>
+    planAccessEnded({ code: `functions/${code}` }))).toEqual([true, true, true, false, false]);
+});
+
 it("uses different server operations to escalate a ticket or close it", async () => {
   const result = { conversationId: "ticket", adminUid: "admin" };
   mocks.call.mockResolvedValue({ data: result });
@@ -152,4 +169,18 @@ it("uses different server operations to escalate a ticket or close it", async ()
     ["safetySupportAdmin", { conversationId: "ticket" }],
     ["staffSupportClose", { conversationId: "ticket" }],
   ]);
+});
+
+describe("encrypted sections", () => {
+  const value = '{"oliveSealed":1,"payload":"AAAA","keys":{}}';
+  const stored = { ...plan, fields: { primary_documents: { value, revision: 5 } } };
+
+  it("marks a section it cannot open, and never sends a change for it", async () => {
+    mocks.call.mockResolvedValue({ data: { plan: stored, conflicts: [] } });
+    const loaded = await loadPlan("owner");
+    expect(loaded.fields.primary_documents).toEqual({ value: "", revision: 5, sealed: true, locked: true, stored: value });
+    mocks.call.mockClear();
+    await expect(saveField(loaded, "primary_documents", "Readable text")).rejects.toThrow("encrypted");
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
 });

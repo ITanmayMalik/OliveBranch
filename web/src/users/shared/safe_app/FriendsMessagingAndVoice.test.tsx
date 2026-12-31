@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, type Entry } from "../../../domain/DomainModels";
 import type { BrowserDocument } from "../../../services/MediaService";
 import type { ChatMembershipEvent, Conversation, Message, Request } from "../../../services/MessagingService";
-import { installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
+import { createMockSession, installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
 
 const mocks = vi.hoisted(() => ({
   identity: { uid: "uid-1", username: "user_one", role: "USER" as const } as {
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     role: "USER" | "SAFE_CONTACT" | "STAFF" | "ADMIN";
   },
   cloudMode: true,
+  lockedIdentity: null as object | null,
   register: vi.fn(async (..._args: unknown[]) => {}),
   prepareSupportTickets: vi.fn(async () => {}),
   subscribeSocial: vi.fn(async (..._args: unknown[]) => () => {}),
@@ -24,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn(async (..._args: unknown[]) => {}),
   unsendMessage: vi.fn(async (..._args: unknown[]) => {}),
   removeTicketFriend: vi.fn(async (..._args: unknown[]) => {}),
+  requestStaffForChat: vi.fn(async (..._args: unknown[]) => "support-new"),
   createFriendInvite: vi.fn(async (..._args: unknown[]) => ({ code: "", link: "", expiresAt: 0 })),
   activeFriendInvite: vi.fn(async (..._args: unknown[]): Promise<{ code: string; link: string; expiresAt: number } | null> => null),
   claimFriendInvite: vi.fn(async (..._args: unknown[]) => ({ username: "" })),
@@ -57,6 +60,9 @@ vi.mock("../../../services/AccountService", () => ({
     return mocks.cloudMode;
   },
   accounts: {
+    get lockedIdentity() {
+      return mocks.lockedIdentity;
+    },
     get identity() {
       return mocks.identity;
     },
@@ -72,12 +78,14 @@ vi.mock("../../../services/MessagingService", async () => {
     subscribeSocial: (...args: unknown[]) => mocks.subscribeSocial(...args),
     subscribeConversations: (...args: unknown[]) => mocks.subscribeConversations(...args),
     roomKey: (...args: unknown[]) => mocks.roomKey(...args),
+    subscribeDeviceWarning: async () => () => {},
     subscribeMessages: (...args: unknown[]) => mocks.subscribeMessages(...args),
     acceptRequest: (...args: unknown[]) => mocks.acceptRequest(...args),
     dismissRequest: (...args: unknown[]) => mocks.dismissRequest(...args),
     sendMessage: (...args: unknown[]) => mocks.sendMessage(...args),
     unsendMessage: (...args: unknown[]) => mocks.unsendMessage(...args),
     removeTicketFriend: (...args: unknown[]) => mocks.removeTicketFriend(...args),
+    requestStaffForChat: (...args: unknown[]) => mocks.requestStaffForChat(...args),
   };
 });
 
@@ -416,6 +424,41 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
     expect(info.textContent).toContain("MyNote");
   });
 
+  it("says that unsending a note or incident does not take it back", async () => {
+    mocks.timelineItems = [{ kind: "message", message: { id: "m9", senderUid: "uid-1", senderUsername: "user_one",
+      body: "SHARED_NOTE:note-mine:Mine", deleted: false, clientSentAt: 5000 } }];
+    renderWithSession(<Messages />, { history: { ...emptyHistory(), private_entries: [] } });
+    fireEvent.click(await screen.findByRole("button", { name: "Chat with sam" }));
+    fireEvent.contextMenu(await screen.findByText("Mine"));
+    fireEvent.click(screen.getByRole("button", { name: "Unsend" }));
+    await waitFor(() => expect(screen.getByText(/may still be able to open it/)).toBeTruthy());
+  });
+
+  it("requests staff from a private chat in a new ticket, and never from a ticket", async () => {
+    const setRequestedConversation = vi.fn();
+    mocks.subscribeConversations.mockImplementation(async (_uid, cb) => {
+      (cb as (c: Conversation[]) => void)([dmConv, ticketConv]);
+      return () => {};
+    });
+    renderWithSession(<Messages />, { setRequestedConversation });
+    await waitFor(() => expect(screen.getByRole("button", { name: /Hello/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Hello/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat info" }));
+    mocks.requestStaffForChat.mockRejectedValueOnce(Object.assign(new Error("x"), { code: "functions/failed-precondition" }));
+    fireEvent.click(screen.getByRole("button", { name: "Request staff" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("No staff member is free right now");
+    expect(setRequestedConversation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Request staff" }));
+    await waitFor(() => expect(setRequestedConversation).toHaveBeenCalledWith({ id: "support-new", uid: "uid-1" }));
+    expect(mocks.requestStaffForChat).toHaveBeenLastCalledWith("dm-1");
+    expect(screen.queryByRole("dialog", { name: "Chat info" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Ticket chats" }));
+    fireEvent.click(screen.getByRole("button", { name: /Support Ticket #12/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Chat info" }));
+    expect(screen.queryByRole("button", { name: "Request staff" })).toBeNull();
+  });
+
   it("writes short initials, times and day labels", () => {
     const now = new Date(2026, 11, 24, 15, 0);
     expect(initials("Safe Contact")).toBe("SC");
@@ -545,6 +588,35 @@ describe("FriendsAndMessagesPage, FriendInviteControls, and VoiceMessages", () =
 
     fireEvent.click(screen.getByRole("button", { name: "Play voice message" }));
     await waitFor(() => expect(screen.getByLabelText("Voice message")).toBeTruthy());
+  });
+
+  it("brings back the open chat and unsent text after the app lock, but not after an ordinary page change", async () => {
+    mocks.subscribeConversations.mockImplementation(async (...args: unknown[]) => {
+      (args[1] as (value: Conversation[]) => void)([dmConv]);
+      return () => {};
+    });
+    function Page() {
+      const [requestedConversation, setRequestedConversation] = useState<{ id: string; uid: string } | null>(null);
+      return (
+        <SessionContext.Provider value={{ ...createMockSession(), requestedConversation, setRequestedConversation }}>
+          <Messages />
+        </SessionContext.Provider>
+      );
+    }
+    const box = () => screen.queryByLabelText("Write a message") as HTMLTextAreaElement | null;
+    const first = render(<Page />);
+    fireEvent.click((await screen.findAllByRole("button", { name: /sam/i }))[0]);
+    await waitFor(() => expect(box()).toBeTruthy());
+    fireEvent.change(box()!, { target: { value: "not sent" } });
+    mocks.lockedIdentity = {};
+    first.unmount();
+    mocks.lockedIdentity = null;
+    const second = render(<Page />);
+    await waitFor(() => expect(box()?.value).toBe("not sent"));
+    second.unmount();
+    render(<Page />);
+    await act(async () => {});
+    expect(box()?.value ?? "").toBe("");
   });
 
   it("drives FriendsAndMessagesPage DMs, requests, tickets, shared previews, and compose", async () => {

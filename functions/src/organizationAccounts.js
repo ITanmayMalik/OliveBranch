@@ -1,12 +1,14 @@
 // Admins: creates and updates staff and admin accounts.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db} = require("./firebaseAdminClient");
-const {text, normalizedExistingUsername, normalizedRole, validEmail, organizationEmailKey, roleFromUser, defaultProfile, profileComplete} = require("./accountPolicy");
+const {text, normalizedExistingUsername, validEmail, roleFromUser, defaultProfile, profileComplete} = require("./accountPolicy");
+const {callerAccount, requireCurrentSession} = require("./accountSessions");
+const {resolveLogin} = require("./organizationSignIn");
 const {readProfile, writeProfile, saveOrganizationLogin, lockedOrganizationAlias, deleteOrganizationLogin} = require("./accountStorage");
 
-exports.completeOrganizationProfile = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  const user = await auth.getUser(request.auth.uid);
+exports.completeOrganizationProfile = onCall({enforceAppCheck: true}, async (request) => {
+  const user = await callerAccount(request);
+  await requireCurrentSession(request);
   const current = await readProfile(user.uid);
   const role = roleFromUser(user, current);
   if (role !== "STAFF" && role !== "ADMIN") throw new HttpsError("permission-denied", "This setup is for Staff and Admin accounts.");
@@ -33,31 +35,11 @@ exports.completeOrganizationProfile = onCall(async (request) => {
   return {profile};
 });
 
-exports.resolveOrganizationLogin = onCall(async (request) => {
-  const identifier = text(request.data?.identifier || request.data?.email, 254).toLowerCase();
-  const role = normalizedRole(request.data?.role);
-  if (role !== "STAFF" && role !== "ADMIN") {
-    throw new HttpsError("invalid-argument", "Choose a staff or admin account type.");
-  }
-  if (!identifier.includes("@")) {
-    const username = normalizedExistingUsername(identifier);
-    const directory = await db.collection("accountDirectory").doc(username).get();
-    const value = directory.data();
-    if (!directory.exists || value?.role !== role) throw new HttpsError("not-found", "No matching organization login was found.");
-    return {authEmail: await lockedOrganizationAlias(value.uid, username, role)};
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
-    throw new HttpsError("invalid-argument", "Enter a valid email address or username.");
-  }
-  const snapshot = await db.collection("organizationLoginAliases").doc(organizationEmailKey(identifier)).get();
-  const value = snapshot.data();
-  if (!snapshot.exists || value?.role !== role) throw new HttpsError("not-found", "No matching organization login was found.");
-  return {authEmail: value.authEmail};
-});
+exports.resolveOrganizationLogin = onCall({enforceAppCheck: true}, resolveLogin);
 
-exports.restoreOrganizationLoginAlias = onCall(async (request) => {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  const user = await auth.getUser(request.auth.uid);
+exports.restoreOrganizationLoginAlias = onCall({enforceAppCheck: true}, async (request) => {
+  const user = await callerAccount(request);
+  await requireCurrentSession(request);
   const profile = await readProfile(user.uid);
   const role = roleFromUser(user, profile);
   if (role !== "STAFF" && role !== "ADMIN") return {changed: false};

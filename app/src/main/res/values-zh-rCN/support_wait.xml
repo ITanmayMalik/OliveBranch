@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_wait_title">还没有人回复</string>
+    <string name="support_wait_body">我们不知道还需要多久。如果你想现在就和人谈谈，可以拨打以下热线。</string>
+    <string name="support_wait_line">%1$s：%2$s</string>
+    <string name="support_wait_general_line">加拿大 211</string>
+    <string name="support_wait_danger">如果你现在有危险，请拨打 911。</string>
+    <string name="support_wait_call_failed">这部手机无法打开拨号界面。你可以用任何电话拨打该号码。</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plan_access_open">عرض من فتح هذه الخطة</string>
+    <string name="plan_access_title">من فتح هذه الخطة</string>
+    <string name="plan_access_who">يمكن فقط لجهات الاتصال الآمنة التي توافق عليها فتح هذه الخطة. ويمكن للموظفين والمسؤولين المعيّنين لاستشارتك فتحها وتعديلها. وأثناء حالة طوارئ SOS، قد يقرؤها مسؤول آخر أيضًا: إما نسخة يرسلها جهازك مع التنبيه، أو الخطة نفسها بعد ذكر السبب.</string>
+    <string name="plan_access_intro">كل مرة فتح فيها موظف أو مسؤول خطتك أو عدّلها. لا تظهر جهات الاتصال الآمنة هنا. لا يمكن لأحد تغيير هذه القائمة.</string>
+    <string name="plan_access_empty">لا يوجد في القائمة موظف أو مسؤول فتح هذه الخطة.</string>
+    <string name="plan_access_load_error">تعذّر تحميل القائمة. تحقق من اتصالك.</string>
+    <string name="plan_access_older">عرض الأقدم</string>
+    <string name="plan_access_retry">إعادة المحاولة</string>
+    <string name="plan_access_staff">موظف</string>
+    <string name="plan_access_admin">مسؤول</string>
+    <string name="plan_access_read">فتح: %1$s</string>
+    <string name="plan_access_edit">عدّل: %1$s</string>
+    <string name="plan_access_edit_times">عدّل: %1$s (عدد المرات: %2$d)</string>
+    <string name="plan_access_emergency">قرأ أثناء حالة طارئة: %1$s</string>
+    <string name="plan_access_document">فتح مستندًا في: %1$s</string>
+    <string name="plan_access_whole">الخطة كاملة</string>
+    <string name="plan_access_section">%1$s (%2$s)</string>
+    <string name="plan_access_reason">السبب: %1$s</string>
+    <string name="plan_access_notice">قرأ مسؤول (%1$s) خطة الأمان الخاصة بك أثناء حالة طارئة في %2$s. السبب: %3$s</string>
+    <string name="plan_access_dismiss">إغلاق</string>
+    <string name="plan_access_read_plan">قراءة خطة الأمان</string>
+    <string name="plan_access_reason_title">قراءة خطة الأمان هذه</string>
+    <string name="plan_access_reason_text">أنت غير معيّن لهذه الخطة. يمكنك قراءتها لمدة 30 دقيقة أثناء الحالة الطارئة المفتوحة، ولا يمكنك تعديلها. سيرى هذا الشخص اسمك والسبب وكل قسم تفتحه.</string>
+    <string name="plan_access_reason_label">السبب (من 10 إلى 300 حرف)</string>
+    <string name="plan_access_reason_submit">قراءة الخطة</string>
+    <string name="plan_access_viewer">يمكن لهذا الشخص رؤية اسمك وكل قسم تفتحه أو تعدّله.</string>
+    <string name="plan_access_viewer_emergency">قراءة طارئة دون تعديل حتى %1$s. يمكن لهذا الشخص رؤية اسمك والسبب وكل قسم تفتحه.</string>
+    <string name="plan_access_no_emergency">أنت غير معيّن لهذه الخطة. يمكنك قراءتها فقط عندما تكون لدى هذا الشخص حالة طارئة مفتوحة.</string>
+    <string name="plan_access_no_plan">لم يحفظ هذا الشخص خطة أمان بعد.</string>
+</resources>

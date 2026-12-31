@@ -7,6 +7,7 @@ import { Button, Empty, Modal } from "../../../components/SharedComponents";
 import { accounts, cloudMode } from "../../../services/AccountService";
 import {
   consultation,
+  keepPlanSealed,
   loadPlan,
   observePlan,
   observeSafetyAccess,
@@ -19,12 +20,14 @@ import {
   olderSafetySections,
   safetySectionLabels,
   saveField,
+  sealedNotice,
   sharedPlans,
   sharePlanWithContacts,
   writeSafetyChecklist,
   type SafetyChecklistItem,
   type SafetyPlan as Plan,
 } from "../../../services/SafetyPlanService";
+import KeyChangeWarning from "./KeyChangeWarning";
 import { useSession } from "../../../session/SessionProvider";
 import {
   observeBrowserDocuments,
@@ -37,6 +40,7 @@ import {
 import { SafeMediaViewer } from "./SafeMediaViewer";
 import { ShapeMark, type Shape, type Tint } from "./ShapeMark";
 import { GoldCard } from "./GoldCard";
+import { PlanAccessPanel } from "./PlanAccessPanel";
 import { subscribeSocial, type Friend } from "../../../services/MessagingService";
 import { useWalkthroughAction } from "./WalkthroughCoachmark";
 
@@ -109,7 +113,9 @@ export default function SafetyPlan() {
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
   const [localConflict, setLocalConflict] = useState<{ key: string; mine: string } | null>(null);
   const [keepMine, setKeepMine] = useState(false);
-  const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {})[0];
+  // A conflict that cannot be opened here is kept for a device that can.
+  const remoteConflictKey = Object.keys(plan?.pendingConflicts ?? {}).find((key) =>
+    !plan?.fields[key]?.locked && !plan?.pendingConflicts?.[key]?.locked);
   const conflictKey = localConflict?.key ?? remoteConflictKey;
   useEffect(() => setKeepMine(false), [conflictKey, plan?.pendingConflicts?.[conflictKey ?? ""]?.mutationId]);
 
@@ -177,6 +183,14 @@ export default function SafetyPlan() {
     }).catch(() => undefined);
     return () => { active = false; stop?.(); };
   }, [identity?.uid, editable]);
+  // Encrypts, or wraps for new readers, whenever the owner's plan changes.
+  useEffect(() => {
+    if (!editable || !cloudMode || !plan || plan.ownerUid !== identity?.uid) return;
+    void keepPlanSealed(plan).then((next) => {
+      // A newer snapshot may have arrived meanwhile. It arrives again through the listener.
+      if (next && mounted.current && planRef.current === plan) setPlan(next);
+    });
+  }, [plan, editable, identity?.uid]);
   const sharedContacts = JSON.stringify(plan?.safeContactUids ?? []);
   useEffect(() => setSelectedContacts(plan?.safeContactUids ?? []), [sharedContacts]);
   const attachedIds = plan ? [...new Set(Object.values(plan.fields).flatMap((field) =>
@@ -389,7 +403,7 @@ export default function SafetyPlan() {
 
   const kind = activeKind;
   const sections = [...safetySections, ...olderSafetySections.filter((section) =>
-    readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "").length > 0,
+    plan.fields[`${kind}_${section}`]?.locked || readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? "").length > 0,
   )];
   const allItems = sections.flatMap((section) => readSafetyChecklist(plan.fields[`${kind}_${section}`]?.value ?? ""));
   const ready = allItems.filter((item) => item.checked).length;
@@ -398,6 +412,12 @@ export default function SafetyPlan() {
     : undefined;
   return (
     <div className="safety-plan-web">
+      {identity && <KeyChangeWarning plan={plan} viewerUid={identity.uid} onAccepted={() => {
+        // Encrypts for the accepted key now instead of waiting for the next change.
+        if (editable && cloudMode) void keepPlanSealed(plan).then((next) => {
+          if (next && mounted.current && planRef.current === plan) setPlan(next);
+        });
+      }} />}
       {feedback && (
         <div className="status-banner status-success" role="status">
           <span>{feedback}</span>
@@ -478,12 +498,15 @@ export default function SafetyPlan() {
             {sections.map((section) => {
               const key = `${kind}_${section}`;
               const items = readSafetyChecklist(plan.fields[key]?.value ?? "");
+              const locked = plan.fields[key]?.locked === true;
+              const canChange = editable && !locked;
               return (
                 <fieldset className="safety-checklist" id={key} key={key} tabIndex={-1} data-tint={sectionTint(section)}>
                   <legend><SectionBadge section={section} /><span>{label(section)}</span></legend>
                   <p className="safety-progress">
-                    {items.filter((item) => item.checked).length} of {items.length} prepared
+                    {plan.fields[key]?.locked ? "Encrypted" : `${items.filter((item) => item.checked).length} of ${items.length} prepared`}
                   </p>
+                  {locked && <p className="help-note">{sealedNotice()}</p>}
                   <div className="safety-checklist-items">
                     {items.map((item, index) => {
                       const linkedContact = item.id.startsWith("trusted-contact:");
@@ -494,7 +517,7 @@ export default function SafetyPlan() {
                             <input
                               type="checkbox"
                               checked={item.checked}
-                              disabled={!editable || session.busy}
+                              disabled={!canChange || session.busy}
                               aria-label={`${safetyChecklistText(item)}, ${item.checked ? "checked" : "unchecked"}`}
                               onChange={(event) => {
                                 const changed = items.map((candidate) =>
@@ -508,7 +531,7 @@ export default function SafetyPlan() {
                               }}
                             />
                           </label>
-                          {linkedContact || !editable ? (
+                          {linkedContact || !canChange ? (
                             <span className="safety-question-text">
                               {safetyChecklistText(item) || "Empty step"}
                             </span>
@@ -532,7 +555,7 @@ export default function SafetyPlan() {
                       );
                     })}
                   </div>
-                  {editable && items.length < 80 && (
+                  {canChange && items.length < 80 && (
                     <Button
                       variant="outline"
                       disabled={session.busy}
@@ -611,6 +634,7 @@ export default function SafetyPlan() {
           })}>Save sharing</Button>
         </section>
       )}
+      <PlanAccessPanel ownerUid={plan.ownerUid} />
       </div>}
       {documentError && <p className="error" role="status">{documentError}</p>}
       {edit && editable && (

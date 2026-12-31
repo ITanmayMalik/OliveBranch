@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -90,6 +91,19 @@ class MessagingAndCallsDeepUiTest {
             compose.onNodeWithTag("chat_info_screen").assertExists()
             compose.onNodeWithTag("chat_member_friend-1").assertExists()
             compose.onNodeWithTag("chat_add_people").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("chat_add_people_note").assertTextEquals(context.getString(R.string.chat_add_shows_history))
+            // From a one to one chat the same list explains that a new group is started.
+            compose.runOnIdle {
+                handle.session.runtime.state.activeConversation = groupChat.copy(
+                    type = "DIRECT", participantIds = listOf("owner", "friend-1"),
+                    participantUsernames = mapOf("owner" to "alex", "friend-1" to "sam"),
+                )
+            }
+            compose.onNodeWithTag("chat_add_people_note")
+                .assertTextEquals(context.getString(R.string.chat_add_starts_group, "sam"))
+            compose.onNodeWithTag("chat_add_friend-2").assertExists()
+            compose.runOnIdle { handle.session.runtime.state.activeConversation = groupChat }
             compose.waitForIdle()
             compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
             compose.waitForIdle()

@@ -11,7 +11,6 @@
     <string name="ft_recovery_needed">أعدّ استرداد الحساب أولًا ثم ارفع الملف مرة أخرى.</string>
     <string name="ft_review_retake">لم يجتز المسح فحص الجودة. التقطه مرة أخرى.</string>
     <string name="ft_picker_failed">لا يوجد تطبيق يفتح منتقي الملفات. فعّل تطبيق ملفات ثم حاول مرة أخرى.</string>
-    <string name="ft_emergency_failed">لم يتم إنشاء ملف PDF للطوارئ. حاول مرة أخرى.</string>
     <string name="ft_camera_start_failed">تعذر تشغيل الكاميرا. أغلق تطبيقات الكاميرا الأخرى ثم أعد فتحها.</string>
     <string name="ft_camera_photo_failed">لم يتم التقاط الصورة. حاول مرة أخرى أو أعد فتح الكاميرا.</string>
     <string name="ft_camera_mic">اسمح بالميكروفون في إعدادات الهاتف لتسجيل فيديو بصوت.</string>

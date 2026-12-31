@@ -5,6 +5,7 @@ import { emptyHistory, emptyProfile, type Event, type Page } from "../../../doma
 import type { BrowserDocument } from "../../../services/MediaService";
 import { SessionContext } from "../../../session/SessionContext";
 import { installDomMocks, renderWithSession } from "../../../test-utils/domTestHarness";
+import { resetPendingEmergencies } from "../../../services/PendingEmergency";
 
 const mocks = vi.hoisted(() => ({
   identity: { uid: "uid-1", username: "user_one", role: "USER" as const } as {
@@ -15,12 +16,13 @@ const mocks = vi.hoisted(() => ({
   cloudMode: true,
   changePassword: vi.fn(async (_cur: string, _next: string) => {}),
   changePin: vi.fn(async (_cur: string, _next: string, _p: unknown) => {}),
-  triggerHash: vi.fn(async (phrase: string) => `hash:${phrase}`),
   observePlan: vi.fn(async (..._args: unknown[]) => () => {}),
+  observeEmergencyRead: vi.fn(async (..._args: unknown[]) => () => {}),
   register: vi.fn(async (..._args: unknown[]) => {}),
   sharedEntryLink: vi.fn(async (..._args: unknown[]): Promise<string | null> => "https://yourolivebranch.ca/#savedtoken12345"),
   issueEntryLink: vi.fn(async (..._args: unknown[]) => "https://yourolivebranch.ca/#rotatedtoken12345"),
   getRecoveryStatus: vi.fn(async () => ({ hasKeyset: true, enrolled: false })),
+  adminCount: 2 as number | undefined,
   photo: null as string | null,
   photoListeners: new Set<() => void>(),
   submitEmergencyAlert: vi.fn(async (..._args: unknown[]) => ({
@@ -30,7 +32,16 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
+async function submitAndReport(call: { onProgress: (step: object) => Promise<void> }) {
+  const result = await mocks.submitEmergencyAlert(call);
+  await call.onProgress({ alert: "sent", adminCount: mocks.adminCount });
+  await call.onProgress({ location: result.locationShared ? "sent" : "unavailable" });
+  await call.onProgress({ pdf: result.pdfAttached ? "sent" : "failed" });
+  return result;
+}
+
 vi.mock("../../../services/AccountService", () => ({
+  firebase: async () => ({}),
   get cloudMode() {
     return mocks.cloudMode;
   },
@@ -41,7 +52,6 @@ vi.mock("../../../services/AccountService", () => ({
     changePassword: (...args: [string, string]) => mocks.changePassword(...args),
     changePin: (...args: [string, string, unknown]) => mocks.changePin(...args),
   },
-  triggerHash: (...args: [string]) => mocks.triggerHash(...args),
 }));
 
 vi.mock("../auth/profilePhotoStore", () => ({
@@ -57,6 +67,7 @@ vi.mock("../auth/profilePhotoStore", () => ({
 
 vi.mock("../../../services/SafetyPlanService", () => ({
   observePlan: (...args: unknown[]) => mocks.observePlan(...args),
+  observeEmergencyRead: (...args: unknown[]) => mocks.observeEmergencyRead(...args),
 }));
 
 vi.mock("../../../services/MessagingService", () => ({
@@ -69,12 +80,19 @@ vi.mock("../../../services/PrivateEntryLinks", () => ({
 }));
 
 vi.mock("../../../services/EmergencyResponseService", () => ({
-  submitEmergencyAlert: (...args: unknown[]) => mocks.submitEmergencyAlert(...args),
+  submitEmergencyAlert: (call: never) => submitAndReport(call),
 }));
 
-vi.mock("../../../services/LocalDataStore", () => ({
-  database: Promise.resolve({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }),
-}));
+vi.mock("../../../services/LocalDataStore", () => {
+  const rows = new Map<string, unknown>();
+  return {
+    database: Promise.resolve({
+      get: async (_name: string, key: string) => rows.get(key),
+      put: async (_name: string, value: unknown, key: string) => { rows.set(key, value); },
+      delete: async (_name: string, key: string) => { rows.delete(key); },
+    }),
+  };
+});
 
 vi.mock("../../../session/SessionProvider", async () => {
   const { useSession } = await import("../../../session/SessionContext");
@@ -105,6 +123,8 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
   beforeEach(() => {
     installDomMocks();
     vi.clearAllMocks();
+    resetPendingEmergencies();
+    mocks.adminCount = 2;
     mocks.identity = { uid: "uid-1", username: "user_one", role: "USER" };
     mocks.cloudMode = true;
     window.localStorage.clear();
@@ -112,6 +132,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
       configurable: true,
       value: { writeText: vi.fn(async () => {}) },
     });
+    mocks.observeEmergencyRead.mockImplementation(async () => () => {});
     mocks.observePlan.mockImplementation(async (_uid, cb) => {
       (cb as (p: { consultationRequested: boolean; plansCompletedAt: number }) => void)({
         consultationRequested: false,
@@ -135,6 +156,24 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     expect(screen.queryByLabelText("Personal entry link")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
     expect(screen.getByRole("button", { name: "Create a replacement link" })).toBeTruthy();
+  });
+
+  it("tells the owner that an administrator read the plan in an emergency until it is dismissed", async () => {
+    window.localStorage.setItem("olive-walkthrough-seen:uid-1", "1");
+    mocks.observeEmergencyRead.mockImplementation(async (_uid, update) => {
+      (update as (entry: object) => void)({ name: "ada_admin", reason: "Checking the safe place", at: 5000 });
+      return () => {};
+    });
+    const page = { profile: emptyProfile("user_one", "USER"), page: "Home" as const };
+    const view = renderWithSession(<SafeApp />, page);
+    expect(await screen.findByText(/An administrator \(ada_admin\) read your safety plan during an emergency/)).toBeTruthy();
+    const banner = screen.getByText(/Reason: Checking the safe place/);
+    fireEvent.click(within(banner as HTMLElement).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(/Checking the safe place/)).toBeNull();
+    view.unmount();
+    renderWithSession(<SafeApp />, page);
+    await waitFor(() => expect(mocks.observeEmergencyRead).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(/Checking the safe place/)).toBeNull();
   });
 
   it("renders SafeAppLayout, auto-launches walkthrough, navigates pages, and handles idle warning", async () => {
@@ -323,13 +362,9 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     fireEvent.submit(pinForm);
     await waitFor(() => expect(mocks.changePin).toHaveBeenCalled());
 
-    // Change Android trigger.
-    const trigForm = screen.getByRole("button", { name: "Save trigger" }).closest("form")!;
-    fireEvent.change(screen.getByLabelText("New trigger phrase"), { target: { value: "ab" } });
-    fireEvent.submit(trigForm);
-    fireEvent.change(screen.getByLabelText("New trigger phrase"), { target: { value: "newphrase" } });
-    fireEvent.submit(trigForm);
-    await waitFor(() => expect(mocks.triggerHash).toHaveBeenCalledWith("newphrase"));
+    // The Android secret word is explained here, and changed only on the phone.
+    expect(screen.getByText(/kept only on the phone where you chose it/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save trigger" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: /Refresh account/i }));
     expect(refresh).toHaveBeenCalled();
@@ -338,9 +373,11 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     cleanup();
     expect(formatDateTime(Date.now())).toBeTruthy();
     renderWithSession(<Activity />, {
-      history: { ...emptyHistory(), settings: events, triggers: events },
+      history: { ...emptyHistory(), settings: events, triggers: events.map((event, i) =>
+        i === 0 ? { ...event, phoneLockDismissals: 2 } : event) },
     });
     fireEvent.click(screen.getByRole("button", { name: "Triggers" }));
+    expect(screen.getByText("Failed or cancelled phone unlock attempts: 2")).toBeTruthy();
     expect(screen.queryByText(/A little quiet here/i)).toBeNull();
     // The first two days of an earlier month, before any of the events.
     fireEvent.click(screen.getByLabelText("From date"));
@@ -552,19 +589,35 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     return session;
   }
 
-  it("explains a failed start and retries only on request", async () => {
+  it("says a failed start is not confirmed and retries the same alert on request", async () => {
     mocks.submitEmergencyAlert.mockRejectedValueOnce({ code: "auth/network-request-failed" });
     const session = sendEmergency();
-    const result = within(await screen.findByRole("dialog", { name: "Emergency alert not sent" }));
-    expect(result.getByText("Unable to connect. Check your connection.")).toBeTruthy();
+    const result = within(await screen.findByRole("dialog", { name: "Emergency alert not sent yet" }));
+    expect(result.getByText("Not sent yet. Trying again.")).toBeTruthy();
+    expect(result.getByText("This does not call 911 or emergency services.")).toBeTruthy();
+    expect(result.getByText("Location not sent yet.")).toBeTruthy();
     expect(result.getByRole("button", { name: "OK" })).toBeTruthy();
     expect(result.queryByRole("button", { name: "Open Documents" })).toBeNull();
     expect(session.record).not.toHaveBeenCalled();
     expect(mocks.submitEmergencyAlert).toHaveBeenCalledOnce();
     fireEvent.click(result.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("dialog", { name: "Emergency PDF saved" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Emergency alert sent" })).toBeTruthy();
     expect(mocks.submitEmergencyAlert).toHaveBeenCalledTimes(2);
-    expect(session.record).toHaveBeenCalledOnce();
+    const [first, second] = mocks.submitEmergencyAlert.mock.calls.map(([call]) => (call as { emergencyId: string }).emergencyId);
+    expect(second).toBe(first);
+    await waitFor(() => expect(session.record).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    [0, "Emergency alert saved", "Your alert was saved, but there is no administrator to receive it. Contact emergency services or someone you trust."],
+    [undefined, "Emergency alert sent", "Alert sent to Olive Branch."],
+  ])("claims no administrator was alerted when the count is %s", async (count, title, message) => {
+    mocks.adminCount = count;
+    sendEmergency();
+    const result = within(await screen.findByRole("dialog", { name: title }));
+    expect(result.getByText(message)).toBeTruthy();
+    expect(result.queryByText(/administrators\./)).toBeNull();
+    expect(result.queryByRole("link", { name: "Call 911" }) !== null).toBe(count === 0);
   });
 
   it("offers only OK in the local preview result", async () => {
@@ -582,6 +635,7 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     let finish!: (value: Awaited<ReturnType<typeof mocks.submitEmergencyAlert>>) => void;
     mocks.submitEmergencyAlert.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
     const session = sendEmergency();
+    await waitFor(() => expect(mocks.submitEmergencyAlert).toHaveBeenCalled());
     const { stillOpen } = mocks.submitEmergencyAlert.mock.calls[0][0] as { stillOpen: () => boolean };
     expect(stillOpen()).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: action }));
@@ -606,8 +660,9 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
     const heading = screen.getByRole("heading", { name: "Notes & incidents" });
     expect(document.activeElement).toBe(heading);
     finish({ emergencyId: "em-2", locationShared: false, pdfAttached: false });
-    const dialog = await screen.findByRole("dialog", { name: "Emergency PDF not saved" });
-    expect(within(dialog).getByText("Administrators were alerted, but the PDF was not saved.")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: "Emergency alert sent" });
+    expect(within(dialog).getByText("PDF not saved.")).toBeTruthy();
+    expect(within(dialog).getByText("Location not sent.")).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Open Documents" })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "OK" }));
@@ -641,8 +696,10 @@ describe("SafeApp core pages, layout, settings, hotlines, media viewer, and walk
 
     await waitFor(() => expect(mocks.submitEmergencyAlert).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(record).toHaveBeenCalledWith("triggers", expect.objectContaining({ action: "Sent emergency alert" })));
-    const result = within(await screen.findByRole("dialog", { name: "Emergency PDF saved" }));
-    expect(result.getByText("Administrators were alerted. The PDF is in Documents.")).toBeTruthy();
+    const result = within(await screen.findByRole("dialog", { name: "Emergency alert sent" }));
+    expect(result.getByText("Alert sent to administrators. This doesn't mean anyone has seen it yet.")).toBeTruthy();
+    expect(result.getByText("Location sent once. It will not update.")).toBeTruthy();
+    expect(result.getByText("PDF saved in Documents.")).toBeTruthy();
     expect(result.getByRole("button", { name: "Quick Exit" })).toBeTruthy();
     expect(result.getByRole("button", { name: "OK" })).toBeTruthy();
     const open = result.getByRole("button", { name: "Open Documents" });

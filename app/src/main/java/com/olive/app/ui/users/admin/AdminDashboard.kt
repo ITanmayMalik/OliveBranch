@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,7 @@ import com.olive.app.ui.users.safecontact.SharedEntryViewer
 import com.olive.app.ui.users.shared.messaging.MessagesScreen
 import com.olive.app.ui.users.shared.navigation.*
 import com.olive.app.ui.users.shared.organization.*
+import com.olive.app.ui.users.shared.safetyplan.SafetyPlanScreen
 import com.olive.app.ui.users.staff.SafetyConsultations
 
 private enum class AdminPage { Dashboard, Accounts, StaffManagement, Settings, Map, SafetyPlans, Messages, Emergencies }
@@ -56,25 +58,32 @@ private enum class AdminPage { Dashboard, Accounts, StaffManagement, Settings, M
 internal fun AdminPortal(session: SessionViewModel) {
     val uiText = rememberResourceText()
     LaunchedEffect(session.coverAccountId) { session.messages.ensureMessagingObservation() }
-    var page by remember { mutableStateOf(AdminPage.Dashboard) }
+    var page by rememberSaveable { mutableStateOf(AdminPage.Dashboard) }
     var createOpen by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<AdminAccountSummary?>(null) }
     val (emergencies, emergencyError) = observeEmergencyAlerts(session)
+    val assignments = observeEmergencyAssignments(session)
     val context = LocalContext.current
     val alertPreferences = remember { context.getSharedPreferences("emergency_alerts", android.content.Context.MODE_PRIVATE) }
     val acknowledgementKey = "acknowledged_${session.coverAccountId}"
     var acknowledged by remember(session.coverAccountId) {
         mutableStateOf(alertPreferences.getStringSet(acknowledgementKey, emptySet())!!.toSet())
     }
+    val popup = emergencies.orEmpty().filter { it.resolvedAt == 0L }.firstNotNullOfOrNull { alert ->
+        emergencyPopupKey(alert.id, assignments.byAlert?.get(alert.id), session.coverAccountId, acknowledged)?.let { alert to it }
+    }
     /**
-     * Acknowledges the target.
+     * Hides the shown round of this alert on this phone only.
      */
-    fun acknowledge(id: String) {
-        acknowledged = acknowledged + id
+    fun acknowledge() {
+        val (alert, key) = popup ?: return
+        acknowledged = acknowledged + alert.id + key
         alertPreferences.edit().putStringSet(acknowledgementKey, acknowledged).apply()
     }
     var trackingUid by remember { mutableStateOf<String?>(null) }
-    val alert = emergencies.orEmpty().firstOrNull { it.resolvedAt == 0L && it.id !in acknowledged }
+    // The safety plan opened from an open emergency. Leaving it returns to the emergencies.
+    var emergencyPlan by remember { mutableStateOf<EmergencyAlert?>(null) }
+    val alert = popup?.first
     val showDashboard = {
         // A chat left open behind the hub would keep marking new messages as read.
         if (session.messages.activeConversation != null) session.messages.closeConversation()
@@ -83,7 +92,9 @@ internal fun AdminPortal(session: SessionViewModel) {
         // Totals change as accounts and tickets do, so coming back to the dashboard reloads them.
         session.refreshAdminSummary()
     }
-    val back = rememberOliveBack(enabled = page != AdminPage.Dashboard, onBack = showDashboard)
+    val back = rememberOliveBack(enabled = page != AdminPage.Dashboard) {
+        if (emergencyPlan != null) emergencyPlan = null else showDashboard()
+    }
     val inActiveChat = page == AdminPage.Messages && session.messages.activeConversation != null
     // The hub already shows everything, and settings and the map use the whole page.
     val showQuickMenu = page in setOf(
@@ -127,16 +138,20 @@ internal fun AdminPortal(session: SessionViewModel) {
                                 StaffManagement(session = session, onBack = showDashboard)
                             }
                             AdminPage.Settings -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                OrganizationSettings(session, onBack = showDashboard)
+                                StaffAccountSettings(session, onBack = showDashboard)
                             }
                             AdminPage.Map -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                                 OrganizationMap(session, onBack = showDashboard, initialFollowUid = trackingUid)
                             }
                             AdminPage.Emergencies -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
-                                EmergencyResponseScreen(
+                                emergencyPlan?.let { open ->
+                                    SafetyPlanScreen(session, open.ownerUid, open.ownerName, onBack = { emergencyPlan = null })
+                                } ?: EmergencyResponseScreen(
                                     session, emergencies, emergencyError,
                                     onBack = showDashboard,
                                     onTrack = { trackingUid = it; page = AdminPage.Map },
+                                    assignments = assignments,
+                                    onOpenPlan = { emergencyPlan = it },
                                 )
                             }
                             AdminPage.SafetyPlans -> Box(Modifier.fillMaxSize().roleSectionInsets()) {
@@ -167,14 +182,15 @@ internal fun AdminPortal(session: SessionViewModel) {
     if (alert != null) EmergencyAlertDialog(
         session = session,
         alert = alert,
-        onDismiss = { acknowledge(alert.id) },
+        assignments = assignments,
+        onDismiss = { acknowledge() },
         onTrack = {
-            acknowledge(alert.id)
+            acknowledge()
             trackingUid = alert.ownerUid
             page = AdminPage.Map
         },
         onOpenResponse = {
-            acknowledge(alert.id)
+            acknowledge()
             page = AdminPage.Emergencies
         },
     )
@@ -182,31 +198,10 @@ internal fun AdminPortal(session: SessionViewModel) {
     // Open the protected-account form and close it when the admin dismisses it.
     if (createOpen) CreateAccountDialog(session, onDismiss = { createOpen = false })
     deleteTarget?.let { account ->
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            containerColor = RaisedPaper,
-            shape = oliveBlockShape(),
-            icon = { OliveShapeIcon(Icons.Outlined.DeleteForever, OliveTint.Clay) },
-            title = { Text(uiText(R.string.ui_delete_value, account.username)) },
-            text = { Text(uiText(R.string.delete_managed_account_warning, account.role.localizedTitle(uiText))) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        session.deleteManagedAccount(account)
-                        deleteTarget = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) { Text(stringResource(R.string.delete_account)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+        DeleteAccountDialog(account, onDismiss = { deleteTarget = null }) { typed ->
+            session.deleteManagedAccount(account, typed)
+            deleteTarget = null
+        }
     }
 }
 
@@ -218,7 +213,7 @@ internal fun AdminPortal(session: SessionViewModel) {
  * @param emergencyError Message shown when alerts could not be loaded.
  * @param onAccounts Called when accounts is triggered.
  * @param onStaffManagement Called when staff management is triggered.
- * @param onSettings Called when the user opens organization settings.
+ * @param onSettings Called when the user opens staff account settings.
  * @param onMap Called when map is triggered.
  * @param onSafetyPlans Called when safety plans is triggered.
  * @param onMessages Called when messages is triggered.

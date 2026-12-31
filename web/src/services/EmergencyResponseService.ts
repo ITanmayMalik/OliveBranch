@@ -1,5 +1,5 @@
 // Users & Admins: submits emergency alerts, observes active alerts/locations, opens encrypted report PDFs, and resolves or reopens requests.
-import { collection, onSnapshot } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { onValue, ref, set } from "firebase/database";
 import { firebase } from "./AccountService";
 import type {
@@ -8,6 +8,7 @@ import type {
 } from "./MediaService";
 import { buildEmergencyReportPdf, type EmergencyLocationSnapshot } from "./EmergencyReportPdf";
 import type { Entry, Identity, Profile } from "../domain/DomainModels";
+import { parseEmergencyAssignment, type EmergencyAssignments } from "../domain/EmergencyAssignment";
 
 export interface EmergencyReport {
   id: string;
@@ -84,8 +85,9 @@ export function parseAdminLiveLocation(
   if (!updatedAt) return null;
   const name =
     typeof value.name === "string" && value.name.trim() ? value.name.trim() : uid;
+  // Zero means the accuracy is unknown, so no "within 0 m" is shown.
   const accuracy =
-    typeof value.accuracy === "number" && Number.isFinite(value.accuracy)
+    typeof value.accuracy === "number" && Number.isFinite(value.accuracy) && value.accuracy > 0
       ? value.accuracy
       : null;
   return {
@@ -143,6 +145,38 @@ export async function observeAdminLiveLocations(
   );
 }
 
+// Admins only: who is working on each open emergency. The person who asked for help cannot read this.
+export async function observeEmergencyAssignments(
+  onUpdate: (assignments: NonNullable<EmergencyAssignments>) => void,
+  onError: () => void,
+): Promise<() => void> {
+  const { db } = await firebase();
+  let answered = false;
+  return onSnapshot(
+    query(collection(db, "emergencyResponses"), where("open", "==", true)),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      // Rows from the cache may name the wrong person. After the first answer they mean that this may be out of date.
+      if (!snapshot.metadata.fromCache) {
+        answered = true;
+        onUpdate(Object.fromEntries(
+          snapshot.docs.map((doc) => [doc.id, parseEmergencyAssignment(doc.id, doc.data())]),
+        ));
+      } else if (answered) onError();
+    },
+    onError,
+  );
+}
+
+export type EmergencyAction = "emergencyTake" | "emergencyStillWorking" | "emergencyHandBack";
+
+// The server decides, and refuses with a reason when somebody else was first.
+export async function respondToEmergency(id: string, action: EmergencyAction): Promise<void> {
+  const { functions } = await firebase();
+  const { httpsCallable } = await import("firebase/functions");
+  await httpsCallable(functions, action)({ id });
+}
+
 export async function setEmergencyResolved(id: string, resolved: boolean): Promise<void> {
   const { functions } = await firebase();
   const { httpsCallable } = await import("firebase/functions");
@@ -193,25 +227,65 @@ export interface SubmitEmergencyResult {
   pdfAttached: boolean;
 }
 
+// One step of an attempt, reported so an unfinished alert can be saved and retried.
+export interface EmergencyProgress {
+  alert?: "sending" | "sent";
+  adminCount?: number;
+  // The alert had arrived earlier and is already resolved, so nobody is alerted by it now.
+  closed?: boolean;
+  location?: "sent" | "unavailable" | "failed";
+  pdf?: "sent" | "failed";
+  // Whether the server asks for a copy of the safety plan, and later whether it was sent.
+  planCopy?: boolean;
+  plan?: "sent" | "failed";
+}
+
 export async function submitEmergencyAlert({
   identity,
   profile,
   entries,
   cloudMode,
   stillOpen = () => true,
+  emergencyId: savedId,
+  locationSent = false,
+  planSent = false,
+  onProgress,
 }: {
   identity: Identity;
-  profile: Profile;
-  entries: Entry[];
+  // A retry made while locked has no profile or notes, so it cannot build the PDF.
+  profile?: Profile;
+  entries?: Entry[];
   cloudMode: boolean;
   stillOpen?: () => boolean;
+  emergencyId?: string;
+  locationSent?: boolean;
+  planSent?: boolean;
+  onProgress?: (step: EmergencyProgress) => Promise<void>;
 }): Promise<SubmitEmergencyResult> {
   if (!cloudMode) return { emergencyId: "", locationShared: false, pdfAttached: false };
 
-  const emergencyId = crypto.randomUUID();
+  const emergencyId = savedId ?? crypto.randomUUID();
   const [{ functions, rtdb }, { httpsCallable }] = await Promise.all([firebase(), import("firebase/functions")]);
-  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[] }>(functions, "emergencyStart");
+  const start = httpsCallable<{ id: string }, { recipients?: EmergencyAdminRecipient[]; adminCount?: number; closed?: boolean; planCopy?: boolean }>(
+    functions, "emergencyStart");
+  await onProgress?.({ alert: "sending" });
   const { data } = await start({ id: emergencyId });
+  if (data?.closed === true) {
+    await onProgress?.({ closed: true });
+    return { emergencyId, locationShared: false, pdfAttached: false };
+  }
+  await onProgress?.({
+    alert: "sent",
+    adminCount: typeof data?.adminCount === "number" ? data.adminCount : undefined,
+    ...(data?.planCopy === true ? { planCopy: true } : {}),
+  });
+  // Not waited for, so it can never hold back the location or the report.
+  if (data?.planCopy === true && !planSent) {
+    void import("./EmergencyPlanCopy")
+      .then(({ shareEmergencyPlanCopy }) => shareEmergencyPlanCopy(identity.uid, emergencyId, data.recipients ?? []))
+      .catch(() => false)
+      .then((sent) => onProgress?.({ plan: sent ? "sent" : "failed" }));
+  }
 
   // Only the PDF has a deadline. A late fix still goes to administrators.
   const location = new Promise<EmergencyLocationSnapshot | null>((resolve) => {
@@ -219,23 +293,31 @@ export async function submitEmergencyAlert({
     captureCurrentLocation(stillOpen).catch(() => null).then((coords) => {
       clearTimeout(timer);
       resolve(coords);
-      if (coords) void shareLocation(coords).catch(() => undefined);
+      if (locationSent) return;
+      if (!coords) void onProgress?.({ location: "unavailable" });
+      else void shareLocation(coords).then(
+        () => onProgress?.({ location: "sent" }),
+        () => onProgress?.({ location: "failed" }),
+      );
     });
   });
   async function shareLocation(coords: EmergencyLocationSnapshot) {
     await set(ref(rtdb, "adminLiveLocations/" + identity.uid), {
-      name: profile.fullName.trim() || profile.username || identity.uid,
+      name: (profile?.fullName.trim() || profile?.username || identity.username).slice(0, 120),
       latitude: coords.latitude,
       longitude: coords.longitude,
-      accuracy: coords.accuracy,
+      // The rules require a number up to 100000. Zero is read as unknown.
+      accuracy: Math.min(coords.accuracy ?? 0, 100000),
       updatedAt: Date.now(),
-      active: true,
+      // The web sends one position and does not track, so it is never presented as live.
+      active: false,
     });
   }
   const coords = await location;
   const locationShared = Boolean(coords);
 
   let pdfAttached = false;
+  if (!profile || !entries) return { emergencyId, locationShared, pdfAttached };
   try {
     const recipients = Array.isArray(data?.recipients) ? data.recipients : [];
     const pdfBytes = buildEmergencyReportPdf(profile, entries, coords);
@@ -253,6 +335,7 @@ export async function submitEmergencyAlert({
   } catch {
     pdfAttached = false;
   }
+  await onProgress?.({ pdf: pdfAttached ? "sent" : "failed" });
 
   return { emergencyId, locationShared, pdfAttached };
 }

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_save_no_alert">Guardar un contacto no le avisa ni le conecta contigo, y no se le informa si envías una alerta de emergencia.</string>
+</resources>

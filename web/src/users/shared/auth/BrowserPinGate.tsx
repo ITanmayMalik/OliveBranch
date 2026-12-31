@@ -1,11 +1,12 @@
 // All app roles: unlocks the saved browser enrollment with the user's numeric PIN.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleAlert, LogOut } from "lucide-react";
 import { Button, clearFieldInvalid, shakeFormElement } from "../../../components/SharedComponents";
 import { ThemePullChain } from "../../../components/AppearanceSettings";
 import { pinLockRemainingMs } from "../../../services/AccountService";
 import { validPin } from "../../../domain/DomainModels";
 import { useSession } from "../../../session/SessionProvider";
+import LockedSos from "./LockedSos";
 import { PinLock, PinPad, PinPlaces } from "./PinSetup";
 
 const LEAVES = 12;
@@ -42,7 +43,8 @@ function liftAway(page: HTMLElement | null) {
   for (const name of ["pointerdown", "keydown"]) window.addEventListener(name, end, true);
 }
 
-export default function BrowserPinGate() {
+/** @param appLock Set for Safe Contacts, Staff and Admins, whose lock has no cover to exit to. */
+export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () => void; children?: ReactNode } }) {
   const session = useSession();
   const page = useRef<HTMLElement>(null);
   const row = useRef<HTMLDivElement>(null);
@@ -53,24 +55,24 @@ export default function BrowserPinGate() {
   // The page's own number pad replaces the touch keyboard, which would cover it.
   const [touch] = useState(() => window.matchMedia?.("(pointer: coarse)")?.matches === true);
   const uid = session.enrollment?.uid;
-  const [until, setUntil] = useState(session.enrollment?.lockedUntil ?? 0);
-  const [now, setNow] = useState(Date.now);
+  const remainingDelay = (id: string) => appLock ? pinLockRemainingMs(id, true) : pinLockRemainingMs(id);
+  // Time left in the wait, never a date: changing the computer's date must not change it.
+  // Only a wait saved by an earlier version is a date, until the saved remaining time replaces it.
+  const [left, setLeft] = useState(() => session.enrollment?.lockLeft || (session.enrollment?.lockedUntil ? DELAYS[0] : 0));
   const [wait, setWait] = useState(DELAYS[0]);
-  const locked = until > now;
-  const seconds = Math.ceil((until - now) / 1000);
+  const locked = left > 0;
+  const seconds = Math.ceil(left / 1000);
   // The leaves around the lock grow back while the wait passes.
-  const leaves = locked ? Math.floor(LEAVES * Math.max(0, 1 - (until - now) / wait)) : LEAVES;
+  const leaves = locked ? Math.floor(LEAVES * Math.max(0, 1 - left / wait)) : LEAVES;
   function startDelay(delay: number) {
-    const current = Date.now();
-    setNow(current);
-    setUntil(current + delay);
+    setLeft(delay);
     setWait(DELAYS.find((step) => step >= delay) ?? delay);
   }
 
   useEffect(() => {
     if (!uid) return;
     let active = true;
-    void pinLockRemainingMs(uid).then((delay) => {
+    void remainingDelay(uid).then((delay) => {
       if (active) startDelay(delay);
     }).catch(() => {
       // Keep the enrollment delay if storage is unavailable.
@@ -79,15 +81,28 @@ export default function BrowserPinGate() {
   }, [uid]);
 
   useEffect(() => {
+    if (!locked) return;
+    let active = true;
     let timer: number | undefined;
-    function tick() {
-      const current = Date.now();
-      setNow(current);
-      if (until > current) timer = window.setTimeout(tick, Math.min(until - current, 1000));
+    let shown = left;
+    let at = performance.now();
+    async function tick() {
+      const current = performance.now();
+      let next = Math.max(0, shown - (current - at));
+      // The saved time also notes how much was waited, so a reload does not start the wait again.
+      if (uid) next = await remainingDelay(uid).catch(() => next);
+      if (!active) return;
+      shown = next;
+      at = current;
+      setLeft(next);
+      if (next > 0) timer = window.setTimeout(tick, Math.min(next, 1000));
     }
-    tick();
-    return () => window.clearTimeout(timer);
-  }, [until]);
+    timer = window.setTimeout(tick, Math.min(left, 1000));
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [locked]);
 
   // Typing works at once: after a wait, and when a digit is typed with nothing selected.
   useEffect(() => {
@@ -126,7 +141,7 @@ export default function BrowserPinGate() {
         await session.unlock(value);
         liftAway(page.current);
       } catch (failure) {
-        const delay = uid ? await pinLockRemainingMs(uid).catch(() => 0) : 0;
+        const delay = uid ? await remainingDelay(uid).catch(() => 0) : 0;
         if (delay) {
           startDelay(delay);
           session.clearMessage();
@@ -163,9 +178,10 @@ export default function BrowserPinGate() {
     <main id="main" ref={page} className="access-page pin-page private-shell">
       <header className="access-header" data-settings-header="true">
         <div className="access-header-actions">
-          <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
+          {!appLock && session.cloudMode && uid && <LockedSos uid={uid} />}
+          {!appLock && <Button variant="exit floating-quick-exit" onClick={session.quickExit}>
             <LogOut size={17} aria-hidden="true" /> Quick Exit
-          </Button>
+          </Button>}
         </div>
         <ThemePullChain />
       </header>
@@ -230,7 +246,10 @@ export default function BrowserPinGate() {
             <Button type="submit" disabled={!canUnlock || session.busy}>
               {session.busy ? "Unlocking…" : "Unlock"}
             </Button>
-            <button
+            {appLock ? <>
+              {appLock.children}
+              <button className="text-link" type="button" onClick={appLock.onSignOut}>Forgot your PIN?</button>
+            </> : <button
               className="text-link"
               type="button"
               onClick={() => {
@@ -239,7 +258,7 @@ export default function BrowserPinGate() {
               }}
             >
               Forgot your PIN?
-            </button>
+            </button>}
           </div>
         </form>
       </section>

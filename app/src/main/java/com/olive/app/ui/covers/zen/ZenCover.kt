@@ -1,6 +1,7 @@
 // A calm, offline breathing and mindfulness app.
 package com.olive.app.ui.covers.zen
 
+import com.olive.app.ui.covers.coverSosTaps
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -202,7 +203,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
                     else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                 ),
             ) {
-                if (!immersive) ZenHeader(tab, pageFocus, interactive) { settingsOpen = true }
+                if (!immersive) ZenHeader(tab, pageFocus, interactive, Modifier.coverSosTaps(session)) { settingsOpen = true }
                 Box(Modifier.weight(1f).fillMaxWidth().oliveBackPreview(back)) {
                     CompositionLocalProvider(LocalZenStreak provides streak) { key(sessionVersion, tab) {
                         val minutesToday = remember(store, saved, today) { zenMinutes(store.secondsOn(today)) }
@@ -301,7 +302,7 @@ internal fun ZenCover(session: SessionViewModel, interactive: Boolean = true) {
  * @param tab Open page. Its name is read out when the page changes.
  */
 @Composable
-private fun ZenHeader(tab: ZenTab, focus: FocusRequester, enabled: Boolean, onSettings: () -> Unit) {
+private fun ZenHeader(tab: ZenTab, focus: FocusRequester, enabled: Boolean, sos: Modifier, onSettings: () -> Unit) {
     val appLabel = stringResource(R.string.zen_app_name)
     val pageLabel = stringResource(tab.label)
     Row(
@@ -312,7 +313,7 @@ private fun ZenHeader(tab: ZenTab, focus: FocusRequester, enabled: Boolean, onSe
         if (tab == ZenTab.TODAY) ZenMark(Modifier.height(30.dp))
         Text(
             if (tab == ZenTab.TODAY) appLabel else pageLabel,
-            Modifier.weight(1f).testTag("zen_page_title").focusRequester(focus).focusable(enabled).semantics {
+            Modifier.weight(1f).then(sos).testTag("zen_page_title").focusRequester(focus).focusable(enabled).semantics {
                 heading()
                 paneTitle = pageLabel
                 contentDescription = "$pageLabel, $appLabel"

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Removing and blocking people. Shown only inside the open private app. -->
+<resources>
+    <string name="connection_menu">Remove or block %1$s</string>
+    <string name="connection_remove">Remove</string>
+    <string name="connection_remove_named">Remove %1$s</string>
+    <string name="connection_remove_title">Remove %1$s?</string>
+    <string name="connection_block">Block</string>
+    <string name="connection_block_named">Block %1$s</string>
+    <string name="connection_block_title">Block %1$s?</string>
+    <string name="connection_ends_intro">This ends for both of you:</string>
+    <string name="connection_ends_location">Live location and the last known location.</string>
+    <string name="connection_ends_chat">Your private chat and calls. Old messages stay readable for both of you.</string>
+    <string name="connection_ends_plan">Access to each other\'s safety plans.</string>
+    <string name="connection_ends_files">Notes, photos and files you shared with each other. If you need something they shared, save it first.</string>
+    <string name="connection_ends_tickets">Support tickets where one of you added the other.</string>
+    <string name="connection_ends_checkin">Check-in timer alerts between you.</string>
+    <string name="connection_ends_invite">Your current invite code also stops working. You can make a new one.</string>
+    <string name="connection_block_effect">They also cannot use your invite codes or be added to your group chats, until you unblock them.</string>
+    <string name="connection_groups_stay">Group chats stay as they are. Next, you will see which ones you are both still in.</string>
+    <string name="connection_sos">SOS keeps working and still alerts administrators.</string>
+    <string name="connection_not_told">The app does not tell this person, but they may notice.</string>
+    <string name="connection_safety">If you live with this person or fear them, a sudden change may be noticed, so choose a moment that is safe for you.</string>
+    <string name="connection_working">Ending everything you shared…</string>
+    <string name="connection_unfinished">This is not finished, so some things may still be shared. Check your internet connection and try again.</string>
+    <string name="connection_try_again">Try again</string>
+    <string name="connection_removed_done">%1$s was removed</string>
+    <string name="connection_blocked_done">%1$s was blocked</string>
+    <string name="connection_done_nobody">Your check-in timer was stopped because nobody is left to alert. Start a new one with someone else if you still need it.</string>
+    <string name="connection_done_fewer">Your check-in timer is still running, but it will not alert this person.</string>
+    <string name="connection_done_no_groups">Everything between you has ended. You share no group chats.</string>
+    <string name="connection_done_groups">You are both still in these group chats:</string>
+    <string name="connection_done_leave">They can still read and write there. To leave a group, open it, open Chat info and tap Leave group.</string>
+    <string name="connection_blocked_title">Blocked people</string>
+    <string name="connection_blocked_help">People you blocked cannot connect with you, message you or call you in a private chat. The app does not tell them.</string>
+    <string name="connection_blocked_loading">Loading…</string>
+    <string name="connection_blocked_load_failed">Your blocked people could not be loaded. Check your internet connection.</string>
+    <string name="connection_blocked_empty">You have not blocked anyone.</string>
+    <string name="connection_unblock">Unblock</string>
+    <string name="connection_unblock_named">Unblock %1$s</string>
+    <string name="connection_unblock_title">Unblock %1$s?</string>
+    <string name="connection_unblock_effect">This does not reconnect you, and nothing is shared again. To connect, one of you needs a new invite code from the other.</string>
+    <string name="connection_unblock_failed">Not unblocked. Check your internet connection and try again.</string>
+    <string name="connection_invite_blocked">You blocked this person. Unblock them in Settings first, then use the code again.</string>
+    <string name="connection_checkin_nobody_title">Nobody will be alerted</string>
+    <string name="connection_checkin_nobody_body">Your timer was stopped, because the people you chose can no longer be alerted. Start a new timer if you still need one.</string>
+    <string name="connection_checkin_fewer_people">Someone you chose can no longer be alerted. If time runs out, we alert only: %1$s</string>
+</resources>

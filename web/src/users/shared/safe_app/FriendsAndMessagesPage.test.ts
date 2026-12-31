@@ -3,6 +3,11 @@ import { describe, expect, it } from "vitest";
 import { sharedMessage } from "./SharedMessageContent";
 
 describe("shared chat attachments", () => {
+  it("shows a location request from Android as its readable text", () => {
+    const mark = [..."location-request-1"].map((letter) => String.fromCodePoint(0xe0000 + letter.charCodeAt(0))).join("");
+    expect(sharedMessage(`Can you share your location with me?\u2063${mark}\u2063`)).toBeNull();
+  });
+
   it("recognizes each supported shared item without changing normal messages", () => {
     expect(sharedMessage("SHARED_MEDIA:file-1:Olive photo.jpg")).toEqual({
       kind: "media",

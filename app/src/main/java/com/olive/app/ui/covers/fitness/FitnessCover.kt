@@ -1,6 +1,7 @@
 // Tracks meals, macros, calories, and daily steps.
 package com.olive.app.ui.covers.fitness
 
+import com.olive.app.ui.covers.coverSosTaps
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -8,6 +9,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,6 +78,14 @@ private val innerPages = setOf(FitnessPage.HISTORY, FitnessPage.GOALS, FitnessPa
  */
 @Composable
 internal fun FitnessCover(session: SessionViewModel, interactive: Boolean = true) {
+    CompositionLocalProvider(LocalCoverTextCheck provides { text -> session.account.interceptSearchAsync(text) }) {
+        FitnessCoverPages(session, interactive)
+    }
+}
+
+/** The fitness pages, inside the check that every submitted text goes through. */
+@Composable
+private fun FitnessCoverPages(session: SessionViewModel, interactive: Boolean) {
     val context = LocalContext.current
     val accountId = session.coverAccountId ?: "guest"
     val store = remember(context, accountId) { FitnessStore(context, accountId) }
@@ -283,6 +293,7 @@ internal fun FitnessCover(session: SessionViewModel, interactive: Boolean = true
                     onBack = if (page in innerPages) ({ page = backTo }) else null,
                     onHistory = { historyDaysAgo = 0; historyReturnPage = page; page = FitnessPage.HISTORY },
                     onSettings = { page = FitnessPage.ACCOUNT },
+                    sos = Modifier.coverSosTaps(session),
                 )
                 if (page !in innerPages) FitnessTabBar(page, interactive) {
                     openAtWorkout = false

@@ -5,7 +5,7 @@ import { cleanInviteCode } from "./FriendInviteCode";
 
 export interface FriendInvite { code: string; link: string; expiresAt: number }
 
-async function callProtected(name: string, payload: Record<string, unknown>) {
+export async function callProtected(name: string, payload: Record<string, unknown>) {
   const { auth, functions } = await firebase();
   try {
     return (await httpsCallable<Record<string, unknown>, unknown>(functions, name)(payload))?.data;
@@ -15,6 +15,9 @@ async function callProtected(name: string, payload: Record<string, unknown>) {
       throw new Error(
         "App Check verification failed (401). Confirm Firebase App Check is enabled for this domain and reload.",
       );
+    }
+    if ((error as { details?: { reason?: unknown } })?.details?.reason === "blocked_by_you") {
+      throw new Error("You blocked this person. Unblock them in Messages options first, then use the code again.");
     }
     throw error;
   }

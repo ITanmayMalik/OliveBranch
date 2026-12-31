@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_sos_help_title">SOS depuis la couverture</string>
+    <string name="cover_sos_help">Touchez rapidement trois fois le titre en haut de votre application de couverture. Dans Park Out et Morning Puzzles, utilisez la première page. Une courte vibration signifie que l’alerte est enregistrée sur ce téléphone. Elle est envoyée aussitôt et ne peut pas être annulée. Quand Olive Branch l’a reçue, deux courtes vibrations suivent et le titre tremble légèrement.\n\nWidget : maintenez un espace vide de l’écran d’accueil, choisissez Widgets, puis ajoutez celui de votre couverture. Touchez trois fois son symbole rond pour envoyer. Une fois l’alerte reçue, le symbole bouge légèrement, avec les mêmes deux vibrations. Depuis un widget, la position n’est partagée aussitôt que si la localisation est toujours autorisée.\n\nSur le site web, touchez trois fois la petite feuille sur l’écran du code. Rien ne se passe si vous êtes déconnecté. Hors ligne, l’alerte est conservée et réessayée pendant 30 minutes. Ceci n’appelle pas les services d’urgence.</string>
+    <string name="widget_news_line">Vos titres du matin</string>
+    <string name="widget_fitness_line">Notez votre activité du jour</string>
+    <string name="widget_zen_line">Respirez lentement</string>
+    <string name="widget_puzzle_line">Le casse-tête de stationnement du jour</string>
+    <string name="widget_games_line">Les casse-têtes du jour</string>
+</resources>

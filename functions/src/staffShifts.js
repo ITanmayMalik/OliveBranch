@@ -1,3 +1,4 @@
+const {chatKeyChange} = require("./chatKeyGeneration");
 // Support staff and ticket owners: runs shifts, clock-outs, and handing an open chat to another staff member.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onDocumentWritten} = require("firebase-functions/v2/firestore");
@@ -100,6 +101,24 @@ async function clockOut(staffUid) {
   });
 }
 
+/**
+ * Clocks out everyone whose shift ran out. Their open chats stay with them, exactly as after a normal clock-out:
+ * the ticket owner is told and chooses to wait or to get someone new.
+ */
+async function endExpiredShifts() {
+  const over = await db.collection("safetyStaff").where("shiftEndsAt", ">=", 1).where("shiftEndsAt", "<=", Date.now()).get();
+  const results = await Promise.allSettled(over.docs.filter(row => !millis(row.get("clockedOutAt")))
+      .map(row => db.runTransaction(async transaction => {
+        const settings = (await transaction.get(row.ref)).data() || {};
+        const now = Date.now();
+        // The shift may have been extended or ended meanwhile.
+        if (millis(settings.clockedOutAt) || !millis(settings.shiftEndsAt) || settings.shiftEndsAt > now) return;
+        transaction.set(row.ref, {available: false, clockedOutAt: now}, {merge: true});
+      })));
+  const failure = results.find(result => result.status === "rejected");
+  if (failure) throw failure.reason;
+}
+
 /** Saves the simple availability switch. Switching on while clocked out counts as returning to work. */
 async function setStaffAvailability(staffUid, available) {
   await db.runTransaction(async transaction => {
@@ -109,7 +128,8 @@ async function setStaffAvailability(staffUid, available) {
     transaction.set(reference, {
       available,
       ...(returning ? {clockedOutAt: 0} : {}),
-      ...(returning && millis(settings.shiftEndsAt) <= Date.now() ? {shiftEndsAt: 0} : {}),
+      // Without this, a shift that already ended would clock the person out again a moment later.
+      ...(available && millis(settings.shiftEndsAt) <= Date.now() ? {shiftEndsAt: 0} : {}),
     }, {merge: true});
   });
   // Runs on every switch-on so a retry also repairs chats missed by an interrupted return.
@@ -117,7 +137,7 @@ async function setStaffAvailability(staffUid, available) {
 }
 
 /** Lets staff read, start, extend, or end their own shift. */
-exports.staffShift = onCall({invoker: "public"}, async request => {
+exports.staffShift = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   if (caller.role !== "STAFF") throw new HttpsError("permission-denied", "Staff only.");
   const action = request.data?.action;
@@ -215,7 +235,7 @@ async function requestNewStaff(reference, caller) {
     const participantUsernames = {...chat.participantUsernames, [selected.uid]: selected.username};
     delete participantUsernames[previousUid];
     const update = {
-      staffUid: selected.uid, participantIds, participantUsernames,
+      staffUid: selected.uid, participantIds, participantUsernames, ...chatKeyChange(chat, participantIds),
       ...clearedFlags(), updatedAt: FieldValue.serverTimestamp(),
     };
     for (const field of KEY_FIELDS) {
@@ -246,7 +266,7 @@ async function requestNewStaff(reference, caller) {
 }
 
 /** Lets the ticket owner wait for clocked-out staff or ask for someone new, now or later. */
-exports.conversationStaffChoice = onCall({invoker: "public"}, async request => {
+exports.conversationStaffChoice = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
   const caller = await safetyCaller(request);
   const {conversationId, action} = request.data || {};
   if (typeof conversationId !== "string" ||
@@ -262,3 +282,7 @@ exports.conversationStaffChoice = onCall({invoker: "public"}, async request => {
 
 // Shared with the availability switch without becoming a deployed function.
 Object.defineProperty(exports, "setStaffAvailability", {value: setStaffAvailability});
+// Shared with the queue of waiting tickets.
+for (const [name, value] of Object.entries({isOpenTicket, readSourceRecord, endExpiredShifts})) {
+  Object.defineProperty(exports, name, {value});
+}

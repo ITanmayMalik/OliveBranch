@@ -9,8 +9,9 @@ import {
   getBytes,
   deleteObject,
   updateMetadata,
+  getMetadata,
 } from "firebase/storage";
-import { doc, setDoc } from "firebase/firestore";
+import { deleteDoc, doc, setDoc } from "firebase/firestore";
 import { readFile } from "node:fs/promises";
 import { before, after, test } from "node:test";
 
@@ -297,4 +298,89 @@ test("a sharing record opens only media in its own owner's folder", async () => 
   const friend = env.authenticatedContext("bound-friend").storage();
   await assertSucceeds(getBytes(ref(friend, victimPath)));
   await assertFails(getBytes(ref(attacker.storage(), victimPath)));
+});
+
+test("a locked account cannot delete or overwrite its files and records, but can still stop sharing", async () => {
+  const uid = "locked-user";
+  const profile = `accounts/${uid}/profile.json`;
+  const json = { contentType: "application/json" };
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), profile), "{}", "raw", json);
+    const store = context.firestore();
+    await setDoc(doc(store, `accountDeletions/${uid}`), { eraseAt: 1 });
+    await setDoc(doc(store, `users/${uid}`), { username: "locked_name" });
+    await setDoc(doc(store, `privateEntries/entry-locked`), { ownerUid: uid, allowedUsers: [uid] });
+    await setDoc(doc(store, `sharedLocations/${uid}/recipients/friend`), { ownerUid: uid });
+  });
+  const client = env.authenticatedContext(uid);
+  await assertFails(deleteObject(ref(client.storage(), profile)));
+  await assertFails(uploadString(ref(client.storage(), profile), "[]", "raw", json));
+  await assertFails(deleteDoc(doc(client.firestore(), `users/${uid}`)));
+  await assertFails(deleteDoc(doc(client.firestore(), `privateEntries/entry-locked`)));
+  await assertSucceeds(deleteDoc(doc(client.firestore(), `sharedLocations/${uid}/recipients/friend`)));
+  await env.withSecurityRulesDisabled((context) => deleteDoc(doc(context.firestore(), `accountDeletions/${uid}`)));
+  await assertSucceeds(deleteObject(ref(client.storage(), profile)));
+  await assertSucceeds(deleteDoc(doc(client.firestore(), `users/${uid}`)));
+});
+
+test("encrypted entries and receipts belong to their owner, and a receipt is never rewritten", async () => {
+  const owner = env.authenticatedContext("alice-uid").storage();
+  const other = env.authenticatedContext("mallory-uid").storage();
+  const json = { contentType: "application/json" };
+  const sealed = "accounts/alice-uid/encrypted_entries/12345678-1234.json";
+  const receipt = "accounts/alice-uid/entry_receipts/12345678-1234.1700000000000000.json";
+  for (const path of [sealed, receipt]) {
+    await assertFails(uploadString(ref(other, path), "{}", "raw", json));
+    await assertSucceeds(uploadString(ref(owner, path), "{}", "raw", json));
+    await assertSucceeds(getBytes(ref(owner, path)));
+    await assertFails(getBytes(ref(other, path)));
+    await assertFails(deleteObject(ref(other, path)));
+  }
+  await assertSucceeds(uploadString(ref(owner, sealed), "{}", "raw", json));
+  await assertFails(uploadString(ref(owner, receipt), "{}", "raw", json));
+  await assertFails(uploadString(ref(owner, "accounts/alice-uid/entry_receipts/12345678-1234.json"), "{}", "raw", json));
+});
+
+test("a removed device cannot read or destroy the owner's private files, or delete media", async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "accountLoginDevices/removed-owner"), { validAfter: 1_700_000_000 });
+  });
+  const json = { contentType: "application/json" };
+  const storage = (authTime) => env.authenticatedContext("removed-owner", { auth_time: authTime }).storage();
+  const paths = [
+    "accounts/removed-owner/history/private_entries/entry-0001.json",
+    "accounts/removed-owner/encrypted_entries/entry-0001.json",
+    "accounts/removed-owner/profile.json",
+  ];
+  const media = "users/removed-owner/media/file-0001";
+  for (const path of paths) await assertSucceeds(uploadString(ref(storage(1_700_000_000), path), "{}", "raw", json));
+  const old = storage(1_699_999_999);
+  // An SOS may upload media, so creating it is never held back.
+  await assertSucceeds(uploadString(ref(old, media), "evidence"));
+  for (const path of paths) {
+    await assertFails(getBytes(ref(old, path)));
+    await assertFails(uploadString(ref(old, path), "[]", "raw", json));
+    await assertFails(deleteObject(ref(old, path)));
+  }
+  await assertFails(deleteObject(ref(old, media)));
+  for (const path of paths) await assertSucceeds(deleteObject(ref(storage(1_700_000_000), path)));
+  await assertSucceeds(deleteObject(ref(storage(1_700_000_000), media)));
+});
+
+test("an encrypted profile is not replaced from a stale copy or made readable again once locked", async () => {
+  const storage = env.authenticatedContext("sealed-uid").storage();
+  const profile = ref(storage, "accounts/sealed-uid/profile.json");
+  const upload = (customMetadata) => uploadString(profile, "{}", "raw",
+    { contentType: "application/json", ...(customMetadata ? { customMetadata } : {}) });
+  await assertSucceeds(upload({ sealed: "copy" }));
+  const first = (await getMetadata(profile)).generation;
+  await assertSucceeds(upload({ sealed: "copy", baseGeneration: first }));
+  await assertFails(upload({ sealed: "copy", baseGeneration: first }));
+  // Older apps send no metadata. They may write until the readable fields are locked away.
+  await assertSucceeds(upload());
+  await assertSucceeds(upload({ sealed: "locked" }));
+  await assertFails(upload());
+  await assertFails(upload({ sealed: "copy" }));
+  await assertSucceeds(upload({ sealed: "clean", baseGeneration: (await getMetadata(profile)).generation }));
+  await assertSucceeds(upload());
 });

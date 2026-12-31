@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Admins: confirming an account deletion, and why the server refused one. -->
+<resources>
+    <string name="account_delete_note">Messages and files they shared in chats stay for the other people. An account with an open emergency cannot be deleted.</string>
+    <string name="account_delete_type">Type %1$s to confirm</string>
+    <string name="account_delete_open_emergency">This account has an open emergency, so the deletion did not finish. Resolve the emergency, then delete the account again.</string>
+    <string name="account_delete_last_admin">The last admin account cannot be deleted, and your own admin account must still be active.</string>
+    <string name="account_delete_admin_busy">Another admin account is being removed right now. Try again in two minutes.</string>
+    <string name="account_delete_mismatch">The username you typed does not match this account.</string>
+    <string name="account_delete_incomplete">The account was not completely deleted. Delete it again to finish.</string>
+    <string name="account_delete_gone">This account no longer exists. Refresh the list.</string>
+    <string name="account_delete_protected">This protected account cannot be deleted.</string>
+    <string name="account_delete_still_running">The account may still be being deleted. Refresh the list in a few minutes. If the account is still there, delete it again.</string>
+</resources>

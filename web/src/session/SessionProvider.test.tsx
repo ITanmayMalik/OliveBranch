@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
     authenticate: vi.fn(),
     load: vi.fn(),
     unlock: vi.fn(),
+    appLock: vi.fn(),
+    saveAppLock: vi.fn(),
+    suspend: vi.fn(),
+    resume: vi.fn(),
+    lockedIdentity: null,
     lock: vi.fn(),
     saveProfile: vi.fn(),
     saveRecord: vi.fn(),
@@ -64,6 +69,7 @@ vi.mock("../services/AccountService", () => ({
     },
   })),
   observeAccountChanges: (...args: unknown[]) => mocks.mockObserveAccountChanges(...args),
+  protectBrowserStorage: vi.fn(async () => {}),
   accountKeysetSession: {
     current: () => mocks.keysetCurrent,
   },
@@ -107,7 +113,6 @@ const enrollmentFixture: Enrollment = {
   username: "user_one",
   webCover: "GAME",
   role: "USER",
-  triggerHash: "hash",
   pinKey: { salt: "s", box: { iv: "i", data: "d" } },
   pinLength: 6,
   failures: 0,
@@ -118,7 +123,6 @@ const completeUserProfile: Profile = {
   fullName: "Alex Example",
   address: { ...emptyProfile("user_one", "USER").address, city: "Calgary" },
   dob: "2000-01-01",
-  triggerHash: "pin-hash",
 };
 
 describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
@@ -131,6 +135,8 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     mocks.keysetCurrent = null;
     vi.clearAllMocks();
     mockObserveAccountChanges.mockResolvedValue(() => {});
+    // Safe Contacts, Staff and Admins in these tests already have an app lock.
+    mockAccounts.appLock.mockResolvedValue(enrollmentFixture);
     mockSavedEntryLink.mockResolvedValue("https://yourolivebranch.ca/#validtoken12345");
     mockEnsureBrowserEntry.mockResolvedValue("https://yourolivebranch.ca/#newtoken12345");
     mockVerifyEntryLink.mockResolvedValue(true);
@@ -160,6 +166,20 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     window.history.replaceState({}, "", "/#validhash12345");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   }
+
+  it("keeps locked SOS entry after a PIN block without restoring a usable PIN", async () => {
+    mockDeviceStore.set("blocked-entry", "uid-1");
+    const s = session();
+    await waitFor(() => expect(s.current.enrollment?.uid).toBe("uid-1"));
+    expect(s.current.phase).toBe("public");
+    await act(async () => s.current.beginEntry());
+    expect(s.current.phase).toBe("pin");
+    await expect(s.current.unlock("123456")).rejects.toThrow("no longer works");
+    expect(mockAccounts.unlock).not.toHaveBeenCalled();
+    expect(mockDeviceStore.has("current")).toBe(false);
+    await act(async () => s.current.signOut());
+    expect(mockDeviceStore.has("blocked-entry")).toBe(false);
+  });
 
   it("removes local enrollment before remote sign-out fails and reports the failure", async () => {
     mockDeviceStore.set("current", enrollmentFixture);
@@ -561,12 +581,14 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
     });
     expect(latest.message).toContain("signed in");
 
-    // completeSetup transitions directly for STAFF and SAFE_CONTACT.
+    // New Staff and Safe Contacts choose an app lock before their pages open.
     await act(async () => {
       await latest.perform(() =>
         latest.completeSetup({ ...emptyProfile("staff_new", "STAFF"), fullName: "S", dob: "1990-01-01" }, "123456"),
       );
     });
+    expect(latest.phase).toBe("lock-setup");
+    await act(async () => { await latest.perform(() => latest.saveAppLock("4826")); });
     expect(latest.phase).toBe("portal");
 
     await act(async () => {
@@ -574,6 +596,8 @@ describe("SessionProvider, SessionContext, and useSessionSecurity", () => {
         latest.completeSetup({ ...emptyProfile("safe_new", "SAFE_CONTACT"), fullName: "C", dob: "1991-01-01" }, "123456"),
       );
     });
+    expect(latest.phase).toBe("lock-setup");
+    await act(async () => { await latest.perform(() => latest.saveAppLock("4826")); });
     expect(latest.phase).toBe("safe");
 
     // beginEntry when device enrollment record was removed resets to sign-in.

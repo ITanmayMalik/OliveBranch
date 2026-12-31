@@ -303,6 +303,12 @@ internal fun TriggerSetup(session: SessionViewModel) {
                 showErrors = false
             }
             RequirementBullet(uiText(R.string.ui_3_64_characters), valid, trigger.isNotEmpty())
+            Text(
+                stringResource(R.string.trigger_word_phone_only),
+                modifier = Modifier.testTag("trigger_setup_phone_only"),
+                color = Muted,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
         Status(session)
         OnboardingNavigation(

@@ -1,5 +1,6 @@
 // Admins: shows account totals, staff workload, emergency response, live map, escalated chats, and settings.
 import { useEffect, useState } from "react";
+import { encryptionSwitches } from "../../services/EncryptionSwitches";
 import {
   AlertTriangle,
   Briefcase,
@@ -31,12 +32,13 @@ import {
   shakeNamedFields,
 } from "../../components/SharedComponents";
 import type { Role } from "../../domain/DomainModels";
-import { cloudMode } from "../../services/AccountService";
+import { accounts as cloudAccounts, cloudMode } from "../../services/AccountService";
 import { useSession } from "../../session/SessionProvider";
 import { ShapeMark, type Shape, type Tint } from "../shared/safe_app/ShapeMark";
 import {
   createAccount,
   deleteAccount,
+  restoreAccount,
   listAccounts,
   listStaffWorkloads,
   loadAdminSummary,
@@ -45,20 +47,27 @@ import {
 } from "./AdminAccountApi";
 import {
   observeAdminLiveLocations,
+  observeEmergencyAssignments,
   observeEmergencyReports,
+  setEmergencyResolved,
   type AdminLiveLocation,
   type EmergencyReport,
 } from "../../services/EmergencyResponseService";
+import { emergencyPopupKey, type EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import { AdminEmergencyAlertModal } from "./AdminEmergencyAlertModal";
+import { DeleteAccountDialog } from "./DeleteAccountDialog";
+import { PlanReasonDialog } from "./PlanReasonDialog";
 import { AdminEmergencyResponsePanel } from "./AdminEmergencyResponsePanel";
 import { OrganizationLiveMap } from "../shared/OrganizationLiveMap";
-import { OrganizationSettingsPanel } from "../shared/OrganizationSettingsPanel";
+import { StaffAccountSettingsPanel } from "../shared/StaffAccountSettingsPanel";
 import OrganizationSupportInbox from "../shared/OrganizationSupportInbox";
 import {
-  loadPlan,
+  openPlanSection,
+  planReasonRequired,
   staffConsultations,
   type SafetyPlan,
 } from "../../services/SafetyPlanService";
+import { useKeptWhileLocked } from "../../session/useKeptWhileLocked";
 import { ConsultationWorkspace } from "../staff/ConsultationWorkspace";
 import {
   OrganizationWorkspace,
@@ -189,7 +198,9 @@ const initials = (name: string) => {
   return ((words[0]?.[0] ?? "") + (words.length > 1 ? words[words.length - 1][0] : "")).toUpperCase();
 };
 
-function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
+export const acknowledgedEmergenciesKey = (username?: string) => `olive_admin_ack_emergencies_${username || "admin"}`;
+
+export function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
   try {
     const raw = window.localStorage.getItem(storageKey);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
@@ -202,7 +213,7 @@ function readAcknowledgedEmergencyIds(storageKey: string): Set<string> {
 
 export default function AdminPortal() {
   const session = useSession();
-  const ackStorageKey = `olive_admin_ack_emergencies_${session.profile?.username || "admin"}`;
+  const ackStorageKey = acknowledgedEmergenciesKey(session.profile?.username);
   const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(() =>
     readAcknowledgedEmergencyIds(ackStorageKey),
   );
@@ -221,6 +232,12 @@ export default function AdminPortal() {
   const [creating, setCreating] = useState(false);
   const [creatingBusy, setCreatingBusy] = useState(false);
   const [createRole, setCreateRole] = useState<Role>("USER");
+  // With profile encryption on, only the person's own device writes these private details.
+  const [deviceOnlyFields, setDeviceOnlyFields] = useState(false);
+  useEffect(() => {
+    if (!cloudMode || !creating) return;
+    void encryptionSwitches().then((switches) => setDeviceOnlyFields(switches?.encryptProfiles === true));
+  }, [creating]);
   const [removing, setRemoving] = useState<ManagedAccount | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [menuUid, setMenuUid] = useState<string | null>(null);
@@ -235,14 +252,17 @@ export default function AdminPortal() {
     }[]
   >([]);
   const [selectedPlan, setSelectedPlan] = useState<SafetyPlan | null>(null);
+  const [reasonFor, setReasonFor] = useState("");
   const [emergencies, setEmergencies] = useState<EmergencyReport[]>([]);
   const [emergenciesLoading, setEmergenciesLoading] = useState(cloudMode);
   const [emergenciesError, setEmergenciesError] = useState("");
+  const [assignments, setAssignments] = useState<EmergencyAssignments>(null);
+  const [assignmentsFailed, setAssignmentsFailed] = useState(false);
   const [liveLocations, setLiveLocations] = useState<Record<string, AdminLiveLocation>>({});
   const [locationsLoading, setLocationsLoading] = useState(cloudMode);
   const [locationsError, setLocationsError] = useState("");
   const [mapFollowUid, setMapFollowUid] = useState<string | null>(null);
-  const [view, setView] = useState<AdminView>("home");
+  const [view, setView] = useKeptWhileLocked<AdminView>("admin-view", "home");
 
   // Web admin: Reloads the latest account directory and summary totals.
   async function refresh() {
@@ -283,6 +303,20 @@ export default function AdminPortal() {
     let active = true;
     let stopReports = () => {};
     let stopLocations = () => {};
+    let stopAssignments = () => {};
+    void observeEmergencyAssignments(
+      (rows) => {
+        if (!active) return;
+        setAssignments(rows);
+        setAssignmentsFailed(false);
+      },
+      () => { if (active) setAssignmentsFailed(true); },
+    )
+      .then((stop) => {
+        if (active) stopAssignments = stop;
+        else stop();
+      })
+      .catch(() => { if (active) setAssignmentsFailed(true); });
     void observeEmergencyReports(
       (reports) => {
         if (!active) return;
@@ -327,6 +361,7 @@ export default function AdminPortal() {
       active = false;
       stopReports();
       stopLocations();
+      stopAssignments();
     };
   }, []);
 
@@ -350,10 +385,20 @@ export default function AdminPortal() {
 
   const activeEmergencies = emergencies.filter((item) => item.resolvedAt <= 0);
   const activeEmergencyCount = activeEmergencies.length;
-  const popupAlert =
+  const popup =
     !creating && !removing && view !== "emergencies"
-      ? (activeEmergencies.find((item) => !acknowledgedIds.has(item.id)) ?? null)
+      ? (activeEmergencies
+          .map((alert) => ({
+            alert,
+            key: emergencyPopupKey(alert.id, assignments?.[alert.id], cloudAccounts.identity?.uid ?? "", acknowledgedIds),
+          }))
+          .find((item) => item.key !== null) ?? null)
       : null;
+  const popupAlert = popup?.alert ?? null;
+  // Hides the shown round of this one alert in this browser. Other alerts and other administrators are not affected.
+  const acknowledgePopup = () => {
+    if (popup?.key) acknowledgeEmergencies([popup.alert.id, popup.key]);
+  };
 
   const matchingAccounts = accounts.filter(
     (account) =>
@@ -381,6 +426,20 @@ export default function AdminPortal() {
     if (next !== "map") setMapFollowUid(null);
     setView(next);
   };
+
+  const showPlan = (plan: SafetyPlan) => {
+    navigate("plans");
+    setSelectedPlan(plan);
+  };
+  // An administrator who is not assigned gives a reason first, and the server allows it only in an open emergency.
+  const openPlan = (ownerUid: string) => void session.perform(async () => {
+    try {
+      showPlan(await openPlanSection(ownerUid, "primary_documents"));
+    } catch (error) {
+      if (!planReasonRequired(error)) throw error;
+      setReasonFor(ownerUid);
+    }
+  });
 
   const overviewCounts = {
     USER: summary?.counts.USER ?? accounts.filter((account) => account.role === "USER").length,
@@ -451,10 +510,13 @@ export default function AdminPortal() {
           locations={liveLocations}
           loading={emergenciesLoading}
           error={emergenciesError}
+          assignments={assignments}
+          assignmentsFailed={assignmentsFailed}
           onTrackOnMap={(ownerUid) => {
             setMapFollowUid(ownerUid);
             setView("map");
           }}
+          onOpenPlan={openPlan}
         />
       )}
 
@@ -591,6 +653,11 @@ export default function AdminPortal() {
                                       : <Clock size={14} aria-hidden="true" />}
                                     {account.profileComplete ? "Complete" : "Needs setup"}
                                   </span>
+                                  {account.eraseAt && (
+                                    <span className="admin-chip" data-tint="sun">
+                                      Locked. Erased on {new Date(account.eraseAt).toLocaleString()}
+                                    </span>
+                                  )}
                                 </td>
                                 <td role="cell" className="admin-cell-actions">
                                   <div
@@ -616,16 +683,29 @@ export default function AdminPortal() {
                                     {menuUid === account.uid && (
                                       // Keeps focus on the trigger so the menu is not closed before the click lands.
                                       <div className="admin-menu-list" onMouseDown={(event) => event.preventDefault()}>
-                                        <Button
+                                        {account.eraseAt ? <Button
+                                          variant="outline"
+                                          disabled={session.busy}
+                                          onClick={() => {
+                                            setMenuUid(null);
+                                            void session.perform(async () => {
+                                              await restoreAccount(account.uid);
+                                              await refresh();
+                                            });
+                                          }}
+                                        >
+                                          Restore
+                                        </Button> : <Button
                                           variant="outline danger"
                                           disabled={account.protected || session.busy}
                                           onClick={() => {
                                             setMenuUid(null);
+                                            session.clearMessage();
                                             setRemoving(account);
                                           }}
                                         >
                                           <Trash2 size={16} aria-hidden="true" /> Delete
-                                        </Button>
+                                        </Button>}
                                       </div>
                                     )}
                                   </div>
@@ -719,9 +799,7 @@ export default function AdminPortal() {
             plan={selectedPlan}
             busy={session.busy}
             onChange={setSelectedPlan}
-            onOpen={(ownerUid) =>
-              void session.perform(async () => setSelectedPlan(await loadPlan(ownerUid)))
-            }
+            onOpen={openPlan}
           />
         </>
       )}
@@ -738,7 +816,7 @@ export default function AdminPortal() {
         />
       )}
 
-      {view === "settings" && <OrganizationSettingsPanel />}
+      {view === "settings" && <StaffAccountSettingsPanel />}
 
       {creating && (
         <Modal
@@ -800,6 +878,11 @@ export default function AdminPortal() {
                 <option value="ADMIN">Administrator</option>
               </select>
             </label>
+            <p className="field-help">
+              {createRole === "STAFF" || createRole === "ADMIN"
+                ? "Staff and administrator usernames must start with org_."
+                : "Usernames starting with org_ are reserved for staff and administrators."}
+            </p>
             <Field label="Full name" name="fullName" maxLength={120} />
             <BirthdayField />
             {createRole === "STAFF" || createRole === "ADMIN" ? (
@@ -819,7 +902,7 @@ export default function AdminPortal() {
             ) : (
               <>
                 <Field label="City" name="region" maxLength={160} />
-                {createRole === "USER" && (
+                {createRole === "USER" && !deviceOnlyFields && (
                   <>
                     <Field
                       label="People affected (optional)"
@@ -867,78 +950,54 @@ export default function AdminPortal() {
       )}
 
       {removing && (
-        <Modal
-          title="Delete this account?"
-          onClose={() => {
-            if (!deleting) setRemoving(null);
-          }}
-        >
-          <ShapeMark shape="clover" tint="rose" solid><Trash2 size={24} /></ShapeMark>
-          <p>
-            This permanently deletes @{removing.username} and their cloud
-            records. This cannot be undone.
-          </p>
-          {deleting && (
-            <div className="modal-loading" role="status" aria-live="polite">
-              <div
-                className="modal-loading-bar"
-                role="progressbar"
-                aria-label={`Deleting @${removing.username}`}
-              >
-                <span className="modal-loading-bar-fill" />
-              </div>
-              <p className="modal-loading-text">
-                Deleting @{removing.username} and cloud records…
-              </p>
-            </div>
-          )}
-          {session.message && (
-            <p role="alert" className="form-error">{session.message}</p>
-          )}
-            <div className="modal-actions">
-              <Button
-                variant="danger"
-                disabled={deleting || session.busy}
-                onClick={() =>
-                  void session.perform(async () => {
-                    setDeleting(true);
-                    try {
-                      await deleteAccount(removing.uid);
-                      setRemoving(null);
-                      await refresh();
-                    } finally {
-                      setDeleting(false);
-                    }
-                  })
-                }
-              >
-                {deleting ? `Deleting @${removing.username}…` : `Delete @${removing.username}`}
-              </Button>
-              <Button
-                variant="quiet"
-                disabled={deleting}
-                onClick={() => setRemoving(null)}
-              >
-                Cancel
-              </Button>
-            </div>
-          </Modal>
-        )}
+        <DeleteAccountDialog
+          account={removing}
+          busy={deleting || session.busy}
+          deleting={deleting}
+          message={session.message}
+          onClose={() => setRemoving(null)}
+          onDelete={(typed) =>
+            void session.perform(async () => {
+              setDeleting(true);
+              try {
+                await deleteAccount(removing.uid, typed);
+                setRemoving(null);
+                await refresh();
+              } finally {
+                setDeleting(false);
+              }
+            })
+          }
+        />
+      )}
 
       {popupAlert && (
         <AdminEmergencyAlertModal
           alert={popupAlert}
           livePoint={liveLocations[popupAlert.ownerUid] ?? null}
           activeCount={activeEmergencyCount}
-          onDismiss={() => acknowledgeEmergencies([popupAlert.id])}
+          assignments={assignments}
+          assignmentsFailed={assignmentsFailed}
+          onResolve={() => setEmergencyResolved(popupAlert.id, true)}
+          onDismiss={acknowledgePopup}
           onTrack={() => {
-            acknowledgeEmergencies([popupAlert.id]);
+            acknowledgePopup();
             setMapFollowUid(popupAlert.ownerUid);
             setView("map");
           }}
           onOpenResponse={() => {
-            acknowledgeEmergencies(activeEmergencies.map((item) => item.id));
+            acknowledgePopup();
             setView("emergencies");
+          }}
+        />
+      )}
+      {reasonFor && (
+        <PlanReasonDialog
+          busy={session.busy}
+          onClose={() => setReasonFor("")}
+          onSubmit={async (reason) => {
+            showPlan(await openPlanSection(reasonFor, "primary_documents", reason));
+            setReasonFor("");
           }}
         />
       )}

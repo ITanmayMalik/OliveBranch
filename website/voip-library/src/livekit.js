@@ -2,7 +2,7 @@
 
 const { AccessToken, RoomServiceClient } = require('livekit-server-sdk');
 
-function createLiveKitTokenIssuer({ serverUrl, apiKey, apiSecret, ttl = '1h', roomService }) {
+function createLiveKitTokenIssuer({ serverUrl, apiKey, apiSecret, ttl = '5m', roomService, clock = Date.now }) {
     if (!serverUrl || !apiKey || !apiSecret) {
         throw new TypeError('serverUrl, apiKey, and apiSecret are required');
     }
@@ -29,6 +29,18 @@ function createLiveKitTokenIssuer({ serverUrl, apiKey, apiSecret, ttl = '1h', ro
         },
         async endRoom(roomName) {
             await rooms.deleteRoom(roomName);
+        },
+        async listRoomNames() {
+            return (await rooms.listRooms()).map((room) => room.name);
+        },
+        async listIdentities(roomName) {
+            return (await rooms.listParticipants(roomName)).map((participant) => participant.identity);
+        },
+        // Disconnects the person and refuses the room tokens they already hold.
+        async removeParticipant(roomName, identity) {
+            await rooms.removeParticipant(roomName, identity, {
+                revokeTokenTs: BigInt(Math.floor(clock() / 1000) + 1)
+            });
         }
     };
 }

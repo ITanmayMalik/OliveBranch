@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_schedule_warning">账户现在会被锁定，并在 7 天后清除。在此之前，管理员可以恢复账户。锁定期间，对方无法登录，也无法发出紧急警报。</string>
+    <string name="delete_user_data_warning">清除会永久销毁其安全计划、私人笔记和事件记录、保存的文件和照片（包括任何证据）、仅通过安全计划分享的文件、紧急报告、联系人、报平安计时器、活动记录、保存的位置和支持聊天。不会制作任何副本或导出。</string>
+    <string name="delete_other_data_warning">清除会永久删除该 %1$s 账户及其数据。</string>
+    <string name="account_delete_scheduled">%1$s 已锁定，将在 7 天后清除。</string>
+    <string name="account_delete_restored">%1$s 已恢复。</string>
+    <string name="account_delete_pending">已锁定。将于 %1$s 清除。</string>
+    <string name="account_restore">恢复</string>
+    <string name="err_account_restore">无法恢复账户。</string>
+    <string name="delete_checkin_warning">正在运行的平安签到计时器会继续运行，账户锁定期间对方无法停止它。计时结束时，其选定的联系人会收到警报，请先与对方确认。</string>
+    <string name="delete_staff_work_warning">在清除之前，其支持工作仍分配给该账户，因此恢复账户即可找回。工作人员会被签退，受助者可以请求换人。请交接紧急事项。</string>
+    <string name="delete_admin_work_warning">其尚未关闭的升级安全计划和支持聊天会立即转给另一位管理员，恢复账户不会将其收回。聊天中原有成员打开聊天后，新管理员才能阅读内容。如果没有其他处于启用状态且已设置好消息功能的管理员，这些工作会暂时保留在该账户下，直到出现这样的管理员，或账户被清除。</string>
+</resources>

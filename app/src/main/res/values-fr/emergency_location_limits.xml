@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sos_location_title">Votre position dans une alerte d’urgence</string>
+    <string name="sos_location_not_allowed">L’application n’est pas autorisée à utiliser la localisation. Une alerte d’urgence est tout de même envoyée, mais sans votre position.</string>
+    <string name="sos_location_phone_off">La localisation est désactivée sur ce téléphone. Une alerte d’urgence est tout de même envoyée, mais sans votre position tant que vous ne l’activez pas.</string>
+    <string name="sos_location_approximate">Ce téléphone ne donne à l’application qu’une position approximative. Une alerte d’urgence est tout de même envoyée et son rapport peut indiquer une zone approximative, mais votre position n’est pas mise à jour en direct. Dans les paramètres de l’application, ouvrez Autorisations, puis Localisation, et activez la position exacte.</string>
+    <string name="sos_location_in_use">Ce téléphone n’autorise la localisation que lorsque vous utilisez l’application. Une alerte d’urgence est tout de même envoyée et votre position continue d’être mise à jour après que vous quittez l’application. Si Android ferme l’application ou si le téléphone redémarre, les mises à jour s’arrêtent jusqu’à ce que vous rouvriez l’application. Si vous autorisez la localisation en permanence, Android peut continuer après avoir fermé l’application, et après un redémarrage une fois le téléphone déverrouillé.</string>
+    <string name="sos_location_status_limited">Position : activée, avec une limite. Olive Branch la reçoit lorsque ce téléphone a une connexion.</string>
+    <string name="sos_location_status_approximate">Position : non partagée en direct. Ce téléphone n’autorise qu’une position approximative.</string>
+</resources>

@@ -11,6 +11,7 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.checkin.CheckIn
 import com.olive.app.data.checkin.CheckInGateway
 import com.olive.app.data.checkin.CheckInRecipient
+import com.olive.app.data.checkin.CheckInResult
 import com.olive.app.data.checkin.CheckInState
 import com.olive.app.data.checkin.CheckInStore
 import com.olive.app.data.checkin.SavedCheckIn
@@ -67,6 +68,8 @@ class CheckInControllerTest {
             return answer(id)
         }
         override suspend fun updatePlaces(id: String, places: Map<String, String>): CheckIn = answer(id)
+        var reach: suspend (List<String>) -> Map<String, Boolean> = { error("No answer was set") }
+        override suspend fun canReach(people: List<String>) = reach(people)
         override fun observe(uid: String, onChange: (CheckIn?, Boolean) -> Unit, onError: (Exception) -> Unit): AutoCloseable {
             calls += "observe $uid"
             this.onChange = onChange
@@ -291,6 +294,33 @@ class CheckInControllerTest {
         controller.stopObserving()
         controller.stopObserving()
         assertEquals(2, gateway.closed)
+    }
+
+    @Test
+    fun choosingSomeoneAsksAgainEachTimeAndAFailedCheckIsNotAnAnswer() {
+        gateway.reach = { mapOf("ana" to false) }
+        controller.checkReach("ana")
+        idleUntil { "ana" in controller.reach }
+        assertEquals(false, controller.reach["ana"])
+
+        gateway.reach = { throw IOException("Synthetic") }
+        controller.checkReach("ana")
+        idleUntil { "ana" in controller.reach }
+        assertNull(controller.reach["ana"])
+        assertNull(controller.problem)
+        assertFalse(controller.busy)
+    }
+
+    @Test
+    fun peopleWhoWereNotNotifiedAreAlsoToldThroughTheirChat() {
+        val sent = timer.copy(state = CheckInState.SENT, missed = listOf("ana"), results = mapOf("ana" to CheckInResult.NONE))
+        assertEquals(mapOf(CheckInResult.NONE to "ana_name"), controller.outcomes(sent))
+        controller.tellEveryoneOk(sent)
+        finish()
+        assertNull(controller.problem)
+        runBlocking {
+            verify(handle.secureChat).send("chat-a", AccountIdentity("owner", "test_user"), text(R.string.fb_checkin_message_ok), key)
+        }
     }
 
     @Test

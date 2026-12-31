@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cover_sos_help_title">SOS from the cover</string>
+    <string name="cover_sos_help">Tap the title at the top of your cover app three times quickly. In Park Out and Morning Puzzles, use the first page. One short vibration means the alert is saved on this phone. It is sent at once and cannot be cancelled. When Olive Branch has received it, two short vibrations follow and the title shakes slightly.\n\nWidget: hold an empty spot on your Home screen, choose Widgets, then add the one for your cover. Tap its round symbol three times to send. Once received, the symbol moves slightly, with the same two vibrations. From a widget, location is shared at once only if location is allowed all the time.\n\nOn the website, tap the small leaf on the PIN screen three times. Nothing happens if you are signed out. Offline, the alert is kept and tried for 30 minutes. This does not call emergency services.</string>
+    <string name="widget_news_line">Your morning headlines</string>
+    <string name="widget_fitness_line">Log today\'s activity</string>
+    <string name="widget_zen_line">Take a slow breath</string>
+    <string name="widget_puzzle_line">Today\'s parking puzzle</string>
+    <string name="widget_games_line">Today\'s puzzles</string>
+</resources>

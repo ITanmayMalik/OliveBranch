@@ -53,6 +53,22 @@ class PriorityAccessReconciliationTest {
         SafetyPlan(owner, "Synthetic owner", mapOf("primary_documents" to SafetyField(note, 2)))
 
     @Test
+    fun accountRemovalClearsOnlyThatViewersPins() {
+        TestAndroidKeyStore.install().use {
+            val pins = appKeyPins(app)
+            val reader = com.olive.app.security.SealReader("friend", "id", 1, "old")
+            for (uid in listOf("viewer", "other")) {
+                pins.apply(uid, listOf(reader))
+                pins.apply(uid, listOf(reader.copy(publicKey = "new")))
+            }
+            removeAccountData(app, "viewer", SyncCheckpointStore(app), forgetAlerts = false)
+            assertTrue(appKeyPins(app).pending("viewer").isEmpty())
+            assertEquals(listOf(reader.copy(publicKey = "new")), appKeyPins(app).pending("other"))
+            assertFalse(app.getSharedPreferences("key_pins", 0).contains("viewer"))
+        }
+    }
+
+    @Test
     fun accountReconciliationRefreshesTheAuthoritativeTokenAndRejectsPreviousAccounts() = runBlocking<Unit> {
         val reconciler = AccountAccessReconciler(auth)
         reconciler.reconcile("viewer")
@@ -77,10 +93,34 @@ class PriorityAccessReconciliationTest {
                 store.write("different-account", "unchanged", plan("unchanged", "Separate account"))
 
                 reconciler.reconcile("viewer")
-                assertEquals(listOf(owner), store.all("viewer").map { it.ownerUid })
-                assertEquals("Latest plan", store.read("viewer", owner)?.fields?.get("primary_documents")?.value)
+                if (role in setOf(AccountRole.STAFF, AccountRole.ADMIN)) {
+                    // Staff plans are opened through the server only, so no copy stays on the phone.
+                    assertTrue(store.all("viewer").isEmpty())
+                    clearInvocations(repository)
+                    reconciler.reconcile("viewer")
+                    verify(repository, never()).get(owner)
+                } else {
+                    assertEquals(listOf(owner), store.all("viewer").map { it.ownerUid })
+                    assertEquals("Latest plan", store.read("viewer", owner)?.fields?.get("primary_documents")?.value)
+                }
                 assertNotNull(store.read("different-account", "unchanged"))
             }
+        }
+    }
+
+    @Test
+    fun oldStaffCopiesSendWaitingEditsBeforeTheyAreRemoved() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val store = SafetyPlanStore(app, false)
+            val waiting = SafetyPlan("waiting", "", mapOf("primary_grab" to SafetyField("Bag", 1, mutationId = "m1")))
+            store.write("viewer", "waiting", waiting)
+            store.write("viewer", "read", plan("read", "Old copy"))
+            `when`(repository.syncChanges(waiting)).thenAnswer { throw IllegalStateException("Offline") }
+            removeOrganizationPlanCopies(store, repository, "viewer")
+            assertEquals(listOf("waiting"), store.all("viewer").map { it.ownerUid })
+            doReturn(waiting).`when`(repository).syncChanges(waiting)
+            removeOrganizationPlanCopies(store, repository, "viewer")
+            assertTrue(store.all("viewer").isEmpty())
         }
     }
 
@@ -177,7 +217,7 @@ class PriorityAccessReconciliationTest {
                                                 runBlocking {
                                                     when (count) {
                                                         1 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenReturn(ReconciliationOutcome.COMPLETE)
-                                                        2 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseAuthInvalidUserException("USER_NOT_FOUND", "Revoked") }
+                                                        2, 7 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseAuthInvalidUserException("USER_NOT_FOUND", "Revoked") }
                                                         3 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseFirestoreException("Denied", FirebaseFirestoreException.Code.PERMISSION_DENIED) }
                                                         4 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseFirestoreException("Offline", FirebaseFirestoreException.Code.UNAVAILABLE) }
                                                         5 -> `when`(runner.reconcile("viewer", SyncRevisions())).thenAnswer { throw FirebaseNetworkException("Timeout") }
@@ -198,6 +238,14 @@ class PriorityAccessReconciliationTest {
                                                 assertEquals(WorkResult.retry(), worker.doWork())
                                                 assertEquals(WorkResult.retry(), worker.doWork())
                                                 assertEquals(WorkResult.retry(), worker.doWork())
+
+                                                // A phone that is removing a device keeps its data while it signs in again.
+                                                com.olive.app.data.account.ThisDevice.setReconnectNeeded(app, "viewer")
+                                                assertEquals(WorkResult.retry(), worker.doWork())
+                                                com.olive.app.data.account.ThisDevice.setReconnectNeeded(app, null)
+                                                verify(auth).signOut()
+                                                yield()
+                                                assertEquals(listOf("viewer"), revocationEvents)
                                             }
                                         }
                                     }

@@ -17,6 +17,8 @@ import com.olive.app.ui.users.user.location.LocationMapController
 import com.olive.app.security.KeyManager
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import kotlinx.coroutines.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,6 +28,7 @@ import com.olive.app.data.media.PendingVoiceMessage
 import com.olive.app.ui.users.user.documents.MediaTransferController
 import androidx.compose.runtime.*
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.messaging.MessageDeliveryStatus
 import com.olive.app.data.messaging.MessageSendWorker
 import com.olive.app.data.messaging.OutgoingAttachment
 import com.olive.app.data.messaging.isDurableChatAttachment
@@ -64,6 +67,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 }
                 conversation.copy(participantIds = updatedIds, participantUsernames = names)
             } else conversation
+            // Enrollment also replaces keys retained by members removed before this release.
+            repository.prepareChatKeyChange(prepared.id)
             // Use the fallback when room key is unavailable.
             try {
                 val peers = coroutineScope {
@@ -176,15 +181,15 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                 peers.forEach { put(it.uid, KeyManager.decodePublicKey(it.publicKey)) }
                             }
                         }
+                        var grant: ((com.google.firebase.firestore.Transaction, String) -> Unit)? = null
                         documents.saveMultiRecipientEntry(
                             entry,
                             device.uid,
-                            recipients
+                            recipients, deferShare = { grant = it },
                         )
                         val recipientNames = peers.associate {
                             it.uid to (prepared.participantUsernames[it.uid] ?: it.username)
                         }
-                        shareEntryAttachments(entry, device.uid, recipientNames)
                         val prefix =
                             if (entry.kind == PrivateEntryKind.Incident) "SHARED_INCIDENT" else "SHARED_NOTE"
                         chat.send(
@@ -196,8 +201,9 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                     )
                                 }
                             }",
-                            roomKey(conversation)
+                            roomKey(conversation), grant,
                         )
+                        shareEntryAttachments(entry, device.uid, recipientNames)
                         if (epoch == token) message =
                             runtime.application.getString(R.string.private_entry_shared)
                     } catch (error: CancellationException) {
@@ -436,12 +442,15 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
         if (parts.firstOrNull() == "SHARED_MEDIA") {
             val entryId = parts.getOrNull(1) ?: return
             conversation.participantIds.filter { it != currentUid }.forEach { recipient ->
-                runtime.safetyDocumentRepository?.revokeAccess(entryId, currentUid, recipient)
+                runtime.safetyDocumentRepository?.revokeAccess(
+                    entryId, currentUid, recipient, "${conversation.id}~${message.id}",
+                )
             }
             return
         }
         if (parts.firstOrNull() !in setOf("SHARED_NOTE", "SHARED_INCIDENT")) return
         val entryId = parts.getOrNull(1) ?: return
+        if (runtime.secureDocumentRepository?.trackedNote(currentUid, "${conversation.id}~${message.id}") == true) return
         conversation.participantIds.filter { it != currentUid }.forEach { recipient ->
             runtime.secureDocumentRepository?.revokeAccessToEntry(entryId, recipient)
         }
@@ -515,6 +524,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                 val documents = secureDocumentRepository ?: return
                 val repository = messagingRepository ?: return
                 val token = epoch
+                val removesReader = (sharedEntryRecipients[entry.id].orEmpty() - selectedFriends.map { it.uid }.toSet())
+                    .any { it != device.uid }
                 busy = true
                 message = null
                 scope.launch {
@@ -542,7 +553,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                 }
                             }
                             withContext(Dispatchers.IO) {
-                                documents.updateMultiRecipientEntry(entry, device.uid, recipients)
+                                documents.updateMultiRecipientEntry(entry, device.uid, recipients, directSelection = true)
                             }
                             val recipientNames = selectedFriends
                                 .filter { it.uid != device.uid && it.username.isNotBlank() }
@@ -565,11 +576,32 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                         throw cancelled
                     } catch (error: Exception) {
                         if (epoch == token) {
-                            message = entryShareFailure(error)
+                            message = if (removesReader || selectedFriends.isEmpty()) {
+                                application.errorWithReason(R.string.share_access_not_removed, error)
+                            } else entryShareFailure(error)
                         }
                     } finally {
                         if (epoch == token) busy = false
                     }
+                }
+            }
+        }
+    }
+
+    /** Removes every reader of a note moved to the trash, and says so when they may still be able to open it. */
+    fun revokeTrashedEntry(entryId: String, uid: String) = with(runtime) {
+        val token = epoch
+        val wasShared = state.sharedEntryRecipients[entryId].orEmpty().any { it != uid }
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { secureDocumentRepository?.revokeAllRecipients(entryId, uid) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // Wait for the trash result, so its message does not cover this one.
+                while (epoch == token && state.busy) delay(50.milliseconds)
+                if (wasShared && epoch == token) {
+                    state.message = application.errorWithReason(R.string.share_access_not_removed, failure)
                 }
             }
         }
@@ -607,7 +639,8 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
         withContext(Dispatchers.IO) {
             for (attachmentId in attachmentIds) {
                 try {
-                    docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames)
+                    docs.ensureChatMediaAccess(attachmentId, callerUid, recipientUsernames, entry.id)
+                    docs.keepForNote(attachmentId, callerUid, recipientUsernames.keys, entry.id)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -687,8 +720,10 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
             val repository = messagingRepository ?: return
             val otherUids = conversation.participantIds.filter { it != device.uid }
             if (otherUids.isEmpty()) return
+            // A message still waiting to be sent has shared nothing yet. Granting its file here would
+            // make that access look separate from the message, and unsending would leave it in place.
             val shares = messages.asSequence()
-                .filter { !it.unsent }
+                .filter { !it.unsent && it.deliveryStatus == MessageDeliveryStatus.SENT }
                 .mapNotNull { msg ->
                     val parts = msg.body.split(":", limit = 3)
                     val kind = parts.firstOrNull().orEmpty()
@@ -716,7 +751,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                     val noteIds = shares
                         .filter { it.first in setOf("SHARED_NOTE", "SHARED_INCIDENT") }
                         .map { it.second }.distinct()
-                    val noteAttachmentIds = mutableListOf<String>()
+                    val noteAttachments = mutableListOf<Pair<String, String>>() // Note ID to file ID.
                     var allParticipantsResolved = true
                     if (noteIds.isNotEmpty() && secureDocumentRepository != null) {
                         val resolvedKeys = mutableMapOf<String, PublicKey>()
@@ -737,7 +772,7 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                 for (entryId in noteIds) {
                                     runCatching {
                                         secureDocumentRepository?.ensureRecipientsHaveAccess(
-                                            entryId, device.uid, resolvedKeys,
+                                            entryId, device.uid, resolvedKeys, conversation.id,
                                         )
                                     }
                                     val entry = state.privateEntries.firstOrNull { it.id == entryId }
@@ -746,16 +781,16 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                             secureDocumentRepository?.loadAndDecryptEntry(entryId, device.uid)
                                         }.getOrNull()
                                     if (entry != null) {
-                                        noteAttachmentIds += entry.attachmentIds.filter(String::isNotBlank)
+                                        noteAttachments += entry.attachmentIds.filter(String::isNotBlank).map { entryId to it }
                                     }
                                 }
                             }
                         }
                     }
-                    val mediaIds = (shares
+                    val mediaIds = shares
                         .filter { it.first in setOf("SHARED_MEDIA", "SHARED_VOICE") }
-                        .map { it.second } + noteAttachmentIds).distinct()
-                    if (mediaIds.isNotEmpty() && safetyDocumentRepository != null) {
+                        .map { it.second }.distinct()
+                    if ((mediaIds.isNotEmpty() || noteAttachments.isNotEmpty()) && safetyDocumentRepository != null) {
                         val recipientNames = buildMap {
                             for (uid in otherUids) {
                                 val username = usernames[uid]?.takeIf(String::isNotBlank)
@@ -768,6 +803,16 @@ internal class SessionSecureSharing(private val runtime: SessionRuntime) {
                                     runCatching {
                                         safetyDocumentRepository?.ensureChatMediaAccess(
                                             mediaId, device.uid, recipientNames,
+                                        )
+                                    }
+                                }
+                                for ((noteId, mediaId) in noteAttachments.distinct()) {
+                                    runCatching {
+                                        safetyDocumentRepository?.ensureChatMediaAccess(
+                                            mediaId, device.uid, recipientNames, noteId,
+                                        )
+                                        safetyDocumentRepository?.keepForNote(
+                                            mediaId, device.uid, recipientNames.keys, noteId,
                                         )
                                     }
                                 }

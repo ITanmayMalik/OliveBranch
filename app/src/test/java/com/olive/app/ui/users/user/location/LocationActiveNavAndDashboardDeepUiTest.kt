@@ -77,6 +77,17 @@ class LocationActiveNavAndDashboardDeepUiTest {
     }
 
     @Test
+    fun releasedAppsHideTheTestDuration() {
+        compose.setContent {
+            OliveUiTestHost(locationGranted = true) { ShareDurationDialog(onDismiss = {}, inWindow = true, showTestDuration = false, onSelected = {}) }
+        }
+        compose.onNodeWithTag("location_custom_hours").assertExists()
+        compose.onNodeWithTag("location_duration_10_seconds").assertDoesNotExist()
+        // People learn before they share that the last place stays.
+        compose.onNodeWithTag("location_kept_notice").assertExists()
+    }
+
+    @Test
     fun fullScreenLocationMapRendersActiveNavigationAndControls() {
         val own = MapLocationPoint("u1", "You", 53.5444, -113.4909, 1000L, true)
         val dest = MapLocationPoint("dest", "Shelter", 53.5461, -113.4938, 1000L, true)

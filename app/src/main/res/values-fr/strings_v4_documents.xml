@@ -12,7 +12,7 @@
     <string name="docs_v4_share_stopped">Ce fichier n’est plus partagé.</string>
     <string name="docs_v4_stop_sharing">Arrêter le partage</string>
     <string name="docs_v4_share_failed">Ce fichier n’a pas pu être partagé. Vérifiez votre connexion et réessayez.</string>
-    <string name="docs_v4_share_help">Seules les personnes choisies pourront l’ouvrir.</string>
+    <string name="docs_v4_share_help">Les amis choisis pourront l’ouvrir. S’il fait partie de votre plan de sécurité, les contacts sûrs et le personnel affecté qui voient le plan pourront aussi l’ouvrir.</string>
     <string name="docs_v4_share_need_contact">Il vous faut un contact pour partager ce fichier. Ajoutez quelqu’un dans Messages et attendez son accord.</string>
     <string name="docs_v4_add_contact">Ajouter un contact</string>
     <string name="docs_v4_contacts_loading">Chargement de vos contacts</string>

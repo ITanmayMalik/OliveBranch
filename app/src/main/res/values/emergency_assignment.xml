@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Administrators only: who is working on an emergency. -->
+<resources>
+    <string name="emergency_assign_nobody">Nobody is working on this yet.</string>
+    <string name="emergency_assign_mine">You have been working on this since %1$s.</string>
+    <string name="emergency_assign_other">%1$s has been working on this since %2$s.</string>
+    <string name="emergency_assign_asked_other">Asked if they are still working on this: %1$s.</string>
+    <string name="emergency_assign_unanswered_other">%1$s has not answered whether they are still working on this. Someone else can take it.</string>
+    <string name="emergency_assign_question">Are you still working on this?</string>
+    <string name="emergency_assign_question_until">If you do not answer by %1$s, every administrator is alerted and someone else can take over.</string>
+    <string name="emergency_assign_question_late">You did not answer in time. Every administrator was alerted, and someone else can take over.</string>
+    <string name="emergency_assign_take">Assign to me</string>
+    <string name="emergency_assign_still">Still working on it</string>
+    <string name="emergency_assign_back">Hand it back</string>
+    <string name="emergency_assign_checking">Checking who is working on this…</string>
+    <string name="emergency_assign_load_failed">Could not load who is working on this.</string>
+    <string name="emergency_assign_failed">Could not update who is working on this.</string>
+    <string name="emergency_assign_taken">Someone else took it first: %1$s</string>
+    <string name="emergency_assign_moved">This is now with %1$s.</string>
+    <string name="emergency_assign_released">This is no longer assigned to you.</string>
+    <string name="emergency_assign_resolved">This emergency is already resolved.</string>
+    <string name="emergency_assign_notification">Are you still working on this? Open Emergency response to answer.</string>
+    <string name="emergency_assign_suggested">Suggested: %1$s. This is not a response.</string>
+    <string name="emergency_assign_suggested_you">Suggested: you. This is not a response.</string>
+    <string name="emergency_assign_cannot_open">You cannot open the report for this alert. These administrators can: %1$s</string>
+    <string name="emergency_assign_nobody_opens">No administrator can open the report for this alert.</string>
+    <string name="emergency_assign_warning">You will be responsible for this alert without being able to open its report. Take it anyway?</string>
+    <string name="emergency_assign_take_anyway">Take it anyway</string>
+</resources>

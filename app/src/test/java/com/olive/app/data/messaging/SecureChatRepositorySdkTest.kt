@@ -42,6 +42,7 @@ class SecureChatRepositorySdkTest {
             val extra = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair().public
             val expanded = conversation.copy(participantIds = conversation.participantIds + "new",
                 participantUsernames = conversation.participantUsernames + ("new" to "new_fixture"))
+            transport.records["conversations/chat"] = transport.records.getValue("conversations/chat") + ("participantIds" to expanded.participantIds)
             val updated = repository.ensureRoomKey(expanded, "owner", mapOf("owner" to own, "friend" to peer, "new" to extra))
             assertArrayEquals(key.encoded, updated.encoded)
             assertEquals(setOf("owner", "friend", "new"), (transport.records.getValue("conversations/chat")["roomKeys"] as Map<*, *>).keys)
@@ -72,6 +73,18 @@ class SecureChatRepositorySdkTest {
             runBlocking { repository.deliver(outgoing.copy(ciphertext = "another-message")) }
         }
         assertEquals(saved, transport.records.getValue("conversations/chat/messages/stable-id"))
+    }
+
+    @Test
+    fun aTicketMessageCarriesTheNameThatTheServerGaveItsOwner() = runBlocking<Unit> {
+        val key = EncryptionUtils.generateSymmetricKey()
+        val alias = "123456789012345678901234"
+        transport.records["conversations/support-owner-1"] = mapOf(
+            "participantIds" to listOf("owner", "staff"), "participantUsernames" to mapOf("owner" to alias, "staff" to "staff_name"),
+        )
+        repository.send("support-owner-1", AccountIdentity("owner", "owner_fixture"), "Private sample", key)
+        val saved = transport.records.filterKeys { it.startsWith("conversations/support-owner-1/messages/") }.values.single()
+        assertEquals(alias, saved["senderUsername"])
     }
 
     @Test

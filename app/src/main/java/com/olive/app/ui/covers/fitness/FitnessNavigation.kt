@@ -82,6 +82,7 @@ internal fun FitnessHeader(
     onBack: (() -> Unit)?,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
+    sos: Modifier = Modifier,
 ) {
     val appLabel = stringResource(R.string.olive_fitness)
     Row(
@@ -94,7 +95,7 @@ internal fun FitnessHeader(
             if (onBack != null) pageLabel else stringResource(R.string.fitring_title),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.weight(1f).testTag("fitness_page_title").focusRequester(pageFocus).focusable(enabled).semantics {
+            modifier = Modifier.weight(1f).then(sos).testTag("fitness_page_title").focusRequester(pageFocus).focusable(enabled).semantics {
                 heading()
                 paneTitle = pageLabel
                 contentDescription = "$pageLabel, $appLabel"

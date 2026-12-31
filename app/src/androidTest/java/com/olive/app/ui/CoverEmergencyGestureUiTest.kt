@@ -35,7 +35,7 @@ class CoverEmergencyGestureUiTest {
         compose.setContent {
             OliveTheme {
                 CompositionLocalProvider(LocalHapticFeedback provides feedback) {
-                    DiscreetCoverEntry(true, { opens++ }, onEmergency = { emergencies++ },
+                    DiscreetCoverEntry(true, { opens++ }, onEmergency = { onSaved -> emergencies++; onSaved() },
                         onEmergencyFeedback = { feedback.performHapticFeedback(HapticFeedbackType.LongPress) })
                 }
             }

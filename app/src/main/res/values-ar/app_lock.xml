@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The lock page of Safe Contacts, Staff and Admins. It must never name a person, message or alert. -->
+    <string name="app_lock_title">افتح قفل التطبيق</string>
+    <string name="app_lock_setup_title">إعداد قفل للتطبيق</string>
+    <string name="app_lock_setup_body">ستحتاج إليه كلما فتحت التطبيق، وبعد دقيقة من مغادرته.</string>
+    <string name="app_lock_confirm_title">أكّد هويتك</string>
+    <string name="app_lock_confirm_body">يحتاج هذا الحساب الآن إلى قفل للتطبيق. أكّد هويتك أولًا حتى لا يتمكن أي شخص آخر يحمل هذا الهاتف من اختياره.</string>
+    <string name="app_lock_phone_choice">استخدم بصمة هذا الهاتف أو الوجه أو رمز PIN أو النقش أو كلمة المرور. وعندها يستطيع كل من يفتح قفل هذا الهاتف فتح التطبيق.</string>
+    <string name="app_lock_use_phone">استخدام قفل الهاتف</string>
+    <string name="app_lock_phone_help">استخدم بصمتك أو وجهك أو رمز PIN أو النقش أو كلمة المرور لهذا الهاتف.</string>
+    <string name="app_lock_phone_prompt">أكّد هويتك لفتح التطبيق.</string>
+    <string name="app_lock_phone_missing">لا يوجد قفل للشاشة على هذا الهاتف الآن. فعّله من إعدادات Android ثم حاول مرة أخرى.</string>
+    <string name="app_lock_phone_failed">تعذّر التحقق من قفل هاتفك. سيبقى التطبيق مقفلًا. حاول مرة أخرى.</string>
+    <string name="app_lock_password_help">يمكنك أيضًا إدخال كلمة مرور حسابك واختيار رمز PIN. يتطلب ذلك اتصالًا بالإنترنت.</string>
+    <string name="app_lock_password_failed">تعذّر التحقق من كلمة مرورك، لذلك سيبقى التطبيق مقفلًا.</string>
+    <string name="app_lock_confirm">متابعة</string>
+    <string name="app_lock_save_pin">حفظ رمز PIN</string>
+    <string name="app_lock_wait">محاولات خاطئة كثيرة. حاول مرة أخرى بعد %1$s.</string>
+    <string name="app_lock_forgot">هل نسيت رمز PIN؟</string>
+    <string name="app_lock_cannot_unlock">لا يمكنك فتح القفل؟</string>
+    <string name="app_lock_sign_out_help">سجّل الخروج، ثم سجّل الدخول بكلمة مرورك واضبط قفلًا جديدًا. يتطلب تسجيل الدخول اتصالًا بالإنترنت. ستُحذف المسودات والرسائل التي لم تُرسل من هذا الهاتف.</string>
+    <string name="app_lock_sign_out_admin">بعد تسجيل الخروج، لن يتلقى هذا الهاتف أي تنبيهات جديدة حتى تسجّل الدخول مرة أخرى.</string>
+    <string name="app_lock_signing_out">جارٍ تسجيل الخروج…</string>
+    <string name="app_lock_settings">قفل التطبيق</string>
+    <string name="app_lock_change">تغيير قفل التطبيق</string>
+    <string name="app_lock_change_help">اختر رمز PIN جديدًا أو استخدم قفل هذا الهاتف. ستحتاج إلى فتح قفل التطبيق أولًا.</string>
+</resources>

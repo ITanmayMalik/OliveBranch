@@ -75,7 +75,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Your steps, backup and sharing.",
     steps: [
       "Fill in your plan and checklists.",
-      "Choose who can see it.",
+      "Choose which safe contacts can see it.",
       "Ask staff to review it.",
     ],
     targetPage: "SafetyPlan",
@@ -90,7 +90,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     steps: [
       "Add a note or an incident.",
       "Search, filter and pin.",
-      "See edit history or restore from trash.",
+      "See edit history or restore from trash. Attached files are encrypted before upload; the text you write is not end-to-end encrypted yet.",
     ],
     targetPage: "Notes",
     targetLabel: "Notes & incidents",
@@ -117,7 +117,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Invite, chat and share.",
     steps: [
       "Invite a friend or enter a code.",
-      "Send messages, files or voice.",
+      "Send messages, files or voice. Messages are end-to-end encrypted, but who you talk to, and when, is not.",
       "Search or unsend.",
     ],
     targetPage: "Messages",
@@ -131,7 +131,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Check where you are.",
     steps: [
       "Check your location.",
-      "See locations shared with you.",
+      "Shared User locations are available to Safe Contacts on Android, not on web.",
       "Live sharing is in the Android app.",
     ],
     targetPage: "Location",
@@ -144,7 +144,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     title: "Staff help",
     summary: "Chat privately with staff.",
     steps: [
-      "Ask staff for help.",
+      "Only Users open regular tickets. Users and Safe Contacts can request staff from a chat.",
       "Cancel before someone takes it.",
       "Chat in Friends & messages.",
     ],
@@ -161,7 +161,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     steps: [
       "Find help near you.",
       "Search by place or type.",
-      "Add trusted contacts.",
+      "Contacts and Safe Contacts share one page. Saving someone does not connect or alert them.",
     ],
     targetPage: "Hotlines",
     targetLabel: "Hotlines",
@@ -189,7 +189,7 @@ const ALL_TOPICS: WebWalkthroughTopic[] = [
     summary: "Lock, link, passwords and PIN.",
     steps: [
       "Set the auto-lock time.",
-      "Change your trigger or PIN.",
+      "Change your PIN.",
       "Turn on recovery before changing browsers.",
     ],
     targetPage: "Settings",
@@ -267,7 +267,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     id: "plan_share_contacts",
     topicId: "safety_plan",
     title: "Share your plan",
-    body: "Choose who can see it. Stop anytime.",
+    body: "Choose which safe contacts can see it. Stop anytime. You can also see each time staff open it.",
     tourPage: "SafetyPlan",
     targetSelector: "[data-walkthrough-id='safety-share-contacts'], .safety-plan-summary, .safety-plan-empty",
     userOnly: true,
@@ -496,7 +496,7 @@ const ALL_TOUR_STEPS: WebWalkthroughTourStep[] = [
     id: "settings_android_trigger",
     topicId: "cover_entry",
     title: "Trigger phrase",
-    body: "Opens the app from the Android cover.",
+    body: "Opens the app from the Android cover. Change it on your phone.",
     tourPage: "Settings",
     targetSelector: "[data-walkthrough-id='settings-android-trigger']",
     userOnly: true,

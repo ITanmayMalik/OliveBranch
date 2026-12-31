@@ -56,6 +56,8 @@ class MessageSendWorkerExecutionTest {
                             mockConstruction(MediaRepository::class.java).use {
                                 mockConstruction(SafetyDocumentRepository::class.java).use { documents ->
                                     val worker = MessageSendWorker(app, parameters)
+                                    `when`(chats.constructed().single().refreshOutgoing(any<OutgoingMessage>() ?: message))
+                                        .thenAnswer { it.getArgument<OutgoingMessage>(0) }
                                     run(worker, store, chats.constructed().single(), index.constructed().single(),
                                         documents.constructed().single())
                                 }
@@ -81,7 +83,8 @@ class MessageSendWorkerExecutionTest {
             assertEquals(message.id, (delivered.arguments[1] as OutgoingMessage).id)
             assertEquals(mapOf("friend" to "friend_fixture"), delivered.arguments[2])
             assertEquals(MessageDeliveryStatus.SENT, store.get(message.id)?.status)
-            verifyNoInteractions(chat)
+            verify(chat).refreshOutgoing(any<OutgoingMessage>() ?: message)
+            verifyNoMoreInteractions(chat)
         }
     }
 
@@ -118,4 +121,23 @@ class MessageSendWorkerExecutionTest {
             verifyNoInteractions(chat, index, documents)
         }
     }
+    @Test fun refreshedCiphertextIsPersistedBeforeDeliverySoRetriesKeepTheirIdempotencyKey() {
+        val message = outgoing(false)
+        fixture(message) { worker, store, chat, _, _ ->
+            val refreshed = message.copy(ciphertext = "refreshed-ciphertext", keyGeneration = 1)
+            `when`(chat.refreshOutgoing(any<OutgoingMessage>() ?: message)).thenAnswer {
+                it.getArgument<OutgoingMessage>(0).copy(ciphertext = refreshed.ciphertext, keyGeneration = 1)
+            }
+            doAnswer { call ->
+                val sent = call.getArgument<OutgoingMessage>(0)
+                assertEquals(refreshed.ciphertext, sent.ciphertext)
+                assertEquals(refreshed.ciphertext, store.get(message.id)?.ciphertext)
+                assertEquals(1L, store.get(message.id)?.keyGeneration)
+                null
+            }.`when`(chat).deliver(any<OutgoingMessage>() ?: message)
+            assertEquals(Result.success(), worker.doWork())
+            assertEquals(MessageDeliveryStatus.SENT, store.get(message.id)?.status)
+        }
+    }
+
 }

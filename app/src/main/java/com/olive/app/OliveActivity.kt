@@ -25,10 +25,13 @@ import androidx.core.content.ContextCompat
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.LiveLocationService
 import com.olive.app.location.AdminLocationService
+import com.olive.app.location.AlwaysLocationSharing
+import com.olive.app.location.StaffLocationSharing
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.fragment.app.FragmentActivity
 import com.olive.app.data.account.CoverType
 import com.olive.app.data.account.AccountRole
@@ -38,6 +41,8 @@ import com.olive.app.security.trustedSystemHandoffActive
 import com.olive.app.ui.covers.CoverLauncher
 import com.olive.app.ui.users.shared.navigation.OliveRoot
 import com.olive.app.ui.shared.OliveTheme
+import com.olive.app.ui.users.shared.messaging.ConnectionDialogs
+import com.olive.app.ui.users.user.account.AccountDeviceDialogs
 import com.olive.app.ui.users.user.account.PasswordRecoveryUnlockDialog
 import com.olive.app.ui.users.shared.navigation.SessionViewModel
 import com.olive.app.ui.users.shared.navigation.SessionScreen
@@ -70,10 +75,11 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Prevents Android from showing private content in the recent apps preview.
  *
+ * @param appLocked Whether this account opens behind the app lock, whose preview is always blank.
  * @return True when the app should blank recent preview.
  */
-internal fun shouldBlankRecentPreview(protectionEnabled: Boolean, sensitive: Boolean) =
-    protectionEnabled && sensitive
+internal fun shouldBlankRecentPreview(protectionEnabled: Boolean, sensitive: Boolean, appLocked: Boolean = false) =
+    (protectionEnabled || appLocked) && sensitive
 
 /**
  * Keeps FLAG_SECURE active whenever protected private UI, quick exit, or a recent apps cover is displayed.
@@ -125,6 +131,8 @@ class OliveActivity : FragmentActivity() {
 
     private val screenCaptureProtectionEnabled get() =
         com.olive.app.security.ScreenCapturePreferences.enabled(this, session.coverAccountId)
+    // Signed-in accounts without a cover open behind the app lock instead.
+    private val usesAppLock get() = session.coverAccountId != null && !session.usesCover
     private val capturePreferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         applyScreenCaptureProtection()
         syncScreenCaptureCallbacks()
@@ -236,17 +244,24 @@ class OliveActivity : FragmentActivity() {
                 if (notificationAccountId != null) permissions.afterOnboarding()
                 session.syncLocalNotificationHandler()
             }
-            // User accounts keep the admin only location feed running after Android grants location access.
+            // User accounts keep the location feed for staff and admins running only after they agreed, or during an SOS.
             LaunchedEffect(
                 notificationAccountId,
                 locationAccountName,
                 selectedRole,
                 locationPermissionVersion,
             ) {
-                if (!session.localMode && notificationAccountId != null && selectedRole == AccountRole.USER &&
-                    permissions.hasLocation() && permissions.hasBackgroundLocation()
-                ) {
-                    AdminLocationService.start(this@OliveActivity, notificationAccountId, locationAccountName)
+                if (!session.localMode && notificationAccountId != null && selectedRole == AccountRole.USER) {
+                    // In the background the service follows the same state itself.
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        StaffLocationSharing.follow(this@OliveActivity, notificationAccountId).collect { state ->
+                            if (state.mayTrack && AdminLocationService.canStart(this@OliveActivity, state.emergency)) {
+                                AdminLocationService.start(this@OliveActivity, notificationAccountId, locationAccountName)
+                            } else if (AdminLocationService.active(this@OliveActivity)) {
+                                AdminLocationService.stop(this@OliveActivity)
+                            }
+                        }
+                    }
                 } else if (AdminLocationService.active(this@OliveActivity)) {
                     AdminLocationService.stop(this@OliveActivity)
                 }
@@ -269,7 +284,9 @@ class OliveActivity : FragmentActivity() {
                         }
                     }
                     OliveRoot(session, locationPermissionVersion, closeApp = ::closeAfterQuickExit)
-                    PasswordRecoveryUnlockDialog(session)
+                    if (session.screen != SessionScreen.Locked) PasswordRecoveryUnlockDialog(session)
+                    AccountDeviceDialogs(session)
+                    ConnectionDialogs(session)
                 }
             }
         }
@@ -355,11 +372,8 @@ class OliveActivity : FragmentActivity() {
                 Intent(this, LiveLocationService::class.java).setAction(LiveLocationService.PING)
             )
         }
-        if (!session.localMode && permissions.hasLocation() && permissions.hasBackgroundLocation() &&
-            AdminLocationService.active(this)
-        ) {
-            ContextCompat.startForegroundService(this, Intent(this, AdminLocationService::class.java))
-        }
+        if (!session.localMode) AlwaysLocationSharing.resume(this, inBackground = false)
+        if (!session.localMode) AdminLocationService.resume(this)
     }
 
     /**
@@ -376,6 +390,7 @@ class OliveActivity : FragmentActivity() {
     override fun onStart() {
         activityStarted = true
         activityStopped = false
+        session.appLock.returned()
         super.onStart()
         applyScreenCaptureProtection()
         syncScreenCaptureCallbacks()
@@ -386,6 +401,7 @@ class OliveActivity : FragmentActivity() {
      */
     override fun onStop() {
         activityStarted = false
+        session.appLock.left(systemHandoff = systemHandoffActive())
         if (!systemHandoffActive() && (session.deviceLockRequest != null ||
                     session.screen in setOf(
                 SessionScreen.Pin,
@@ -508,7 +524,7 @@ class OliveActivity : FragmentActivity() {
      * Lifecycle methods register the capture callbacks separately.
      */
     private fun applyScreenCaptureProtection() {
-        val protect = shouldApplySecureWindowFlag(
+        val protect = recentPrivacyCover != null || shouldApplySecureWindowFlag(
             protectionEnabled = screenCaptureProtectionEnabled,
             sensitive = session.sensitive,
             closingForQuickExit = closingForQuickExit,
@@ -516,14 +532,14 @@ class OliveActivity : FragmentActivity() {
         )
         if (protect) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!protect)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!protect && !usesAppLock)
     }
 
     /**
-     * When capture protection is enabled, cover sensitive content and remove its native accessibility descendants together.
+     * When capture protection or the app lock is in use, cover sensitive content and remove its native accessibility descendants together.
      */
     private fun showRecentPrivacyCover() {
-        if (!shouldBlankRecentPreview(screenCaptureProtectionEnabled, session.sensitive)) return
+        if (!shouldBlankRecentPreview(screenCaptureProtectionEnabled, session.sensitive, usesAppLock)) return
         accessibilityContent.importantForAccessibility =
             View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         privacyCoverEpoch++
@@ -627,12 +643,12 @@ class OliveActivity : FragmentActivity() {
 }
 
 /**
- * Deletes captures and opened documents that a stopped process left behind. Queued uploads are stored elsewhere.
+ * Deletes captures, opened documents and unencrypted SOS reports that a stopped process left behind. Queued uploads are stored elsewhere.
  *
  * @param cacheDir App cache folder that holds the temporary files.
  */
 internal fun deletePrivateLeftovers(cacheDir: java.io.File) {
-    listOf("captured-media", "profile-photo-capture", "opened-documents").forEach { folder ->
+    listOf("captured-media", "profile-photo-capture", "opened-documents", "emergency-reports").forEach { folder ->
         java.io.File(cacheDir, folder).listFiles()?.forEach(java.io.File::delete)
     }
 }

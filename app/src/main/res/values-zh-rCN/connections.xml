@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Removing and blocking people. Shown only inside the open private app. -->
+<resources>
+    <string name="connection_menu">移除或屏蔽 %1$s</string>
+    <string name="connection_remove">移除</string>
+    <string name="connection_remove_named">移除 %1$s</string>
+    <string name="connection_remove_title">要移除 %1$s 吗？</string>
+    <string name="connection_block">屏蔽</string>
+    <string name="connection_block_named">屏蔽 %1$s</string>
+    <string name="connection_block_title">要屏蔽 %1$s 吗？</string>
+    <string name="connection_ends_intro">以下内容将对你们双方结束：</string>
+    <string name="connection_ends_location">实时位置和最后已知位置。</string>
+    <string name="connection_ends_chat">你们的私人聊天和通话。双方仍可查看旧消息。</string>
+    <string name="connection_ends_plan">对彼此安全计划的访问。</string>
+    <string name="connection_ends_files">你们互相分享的笔记、照片和文件。如果您需要对方分享的内容，请先保存。</string>
+    <string name="connection_ends_tickets">其中一方添加了另一方的支持工单。</string>
+    <string name="connection_ends_checkin">你们之间的签到计时器提醒。</string>
+    <string name="connection_ends_invite">您当前的邀请码也会失效。您可以创建新的邀请码。</string>
+    <string name="connection_block_effect">在您取消屏蔽之前，对方也无法使用您的邀请码，也不能被加入您的群聊。</string>
+    <string name="connection_groups_stay">群聊保持不变。接下来您会看到你们仍同在哪些群聊中。</string>
+    <string name="connection_sos">SOS 仍可使用，并仍会提醒管理员。</string>
+    <string name="connection_not_told">应用不会告诉对方，但对方可能会察觉。</string>
+    <string name="connection_safety">如果您与此人同住或害怕此人，突然的变化可能会被察觉，请选择对您安全的时机。</string>
+    <string name="connection_working">正在结束你们共享的所有内容…</string>
+    <string name="connection_unfinished">尚未完成，因此有些内容可能仍在共享。请检查网络连接后重试。</string>
+    <string name="connection_try_again">重试</string>
+    <string name="connection_removed_done">已移除 %1$s</string>
+    <string name="connection_blocked_done">已屏蔽 %1$s</string>
+    <string name="connection_done_nobody">您的签到计时器已停止，因为没有可提醒的人了。如仍需要，请与其他人重新开始。</string>
+    <string name="connection_done_fewer">您的签到计时器仍在运行，但不会提醒此人。</string>
+    <string name="connection_done_no_groups">你们之间的一切共享已结束。你们没有共同的群聊。</string>
+    <string name="connection_done_groups">你们仍同在这些群聊中：</string>
+    <string name="connection_done_leave">对方仍可在其中阅读和发言。要退出群聊，请打开群聊，再打开聊天信息并点按“退出群组”。</string>
+    <string name="connection_blocked_title">已屏蔽的人</string>
+    <string name="connection_blocked_help">被您屏蔽的人无法与您建立联系，也无法在私人聊天中给您发消息或打电话。应用不会告诉他们。</string>
+    <string name="connection_blocked_loading">正在加载…</string>
+    <string name="connection_blocked_load_failed">无法加载已屏蔽的人。请检查网络连接。</string>
+    <string name="connection_blocked_empty">您没有屏蔽任何人。</string>
+    <string name="connection_unblock">取消屏蔽</string>
+    <string name="connection_unblock_named">取消屏蔽 %1$s</string>
+    <string name="connection_unblock_title">要取消屏蔽 %1$s 吗？</string>
+    <string name="connection_unblock_effect">这不会恢复联系，也不会重新共享任何内容。要重新联系，其中一方需要对方的新邀请码。</string>
+    <string name="connection_unblock_failed">未能取消屏蔽。请检查网络连接后重试。</string>
+    <string name="connection_invite_blocked">您已屏蔽此人。请先在设置中取消屏蔽，然后再使用此邀请码。</string>
+    <string name="connection_checkin_nobody_title">不会提醒任何人</string>
+    <string name="connection_checkin_nobody_body">您的计时器已停止，因为已无法提醒您选择的人。如仍需要，请开始新的计时器。</string>
+    <string name="connection_checkin_fewer_people">您选择的其中一人已无法提醒。如果时间到了，我们只会提醒：%1$s</string>
+</resources>

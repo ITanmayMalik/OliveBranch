@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_until_on">正在与%1$s共享，直到%2$s</string>
+    <string name="location_until_silent">与%1$s的共享持续到%2$s，但最近没有发送位置</string>
+    <string name="location_ended">%1$s仍能看到你最后已知的位置</string>
+    <string name="location_short_ended">能看到你最后的位置</string>
+    <string name="location_request_message">你可以与我共享你的位置吗？由你决定。只有你在 Android 应用中选择共享，才会共享。</string>
+    <string name="location_request_choice">请求位置</string>
+    <string name="location_request_ask">向%1$s请求位置？</string>
+    <string name="location_request_ask_body">是否共享、共享多久，由对方决定。如果对方共享，位置会显示在你的地图上。在此之前，你只会看到“已请求”。</string>
+    <string name="location_request_already_asked">你在过去 24 小时内已经请求过。如果对方共享，位置会显示在你的地图上。</string>
+    <string name="location_request_send">请求</string>
+    <string name="location_request_sent">已请求</string>
+    <string name="location_request_sent_body">如果对方共享位置，会显示在你的地图上。</string>
+    <string name="location_request_title">%1$s请求查看你的位置</string>
+    <string name="location_request_body">除非你选择共享，否则不会共享任何内容。选择“暂不”不会发送任何信息，只有此手机会记住。</string>
+    <string name="location_request_timed">共享一段时间</string>
+    <string name="location_request_not_now">暂不</string>
+    <string name="location_request_starting">正在开始共享…</string>
+    <string name="location_request_already">与%1$s的共享已经打开。你可以在位置页面更改。</string>
+    <string name="location_request_answered">你已回应此请求。你的选择只保存在此手机上。</string>
+    <string name="location_request_closed">此请求已失效。你仍可在位置页面共享。</string>
+    <string name="location_short_until">共享到%1$s</string>
+</resources>

@@ -1,5 +1,5 @@
 {
-  "functions": { "source": "functions" },
+  "functions": { "source": "functions", "predeploy": ["node \"$RESOURCE_DIR/scripts/check-deploy-settings.js\""] },
   "firestore": { "rules": "firebase/firestore.rules", "indexes": "firebase/firestore.indexes.json" },
   "database": { "rules": "firebase/database.rules.json" },
   "storage": { "rules": "firebase/storage.rules" }

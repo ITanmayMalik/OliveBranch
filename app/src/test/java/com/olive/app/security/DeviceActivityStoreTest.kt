@@ -45,6 +45,25 @@ class DeviceActivityStoreTest {
     }
 
     @Test
+    fun closedPhoneLockPromptsAreCountedApartFromPinAttempts() {
+        withStore { store ->
+            val entry = TriggerEvent(id = "entry", source = "fixture")
+            store.recordTrigger("owner", entry)
+            store.recordDeviceLockAttempt("owner", entry.id, true)
+            assertEquals(entry, store.triggerHistory("owner").single())
+            store.recordDeviceLockAttempt("owner", entry.id, false)
+            store.recordTriggerAttempt("owner", entry.id, true)
+            store.mergeHistory("owner", listOf(HistoryRecord("triggers", entry.id, entry.toJson().toString())))
+            val event = store.triggerHistory("owner").single()
+            assertEquals(1, event.phoneLockDismissals)
+            assertEquals(0, event.pinAttempts)
+            assertFalse(event.phoneLockUnlocked)
+            store.recordDeviceLockAttempt("owner", entry.id, true)
+            assertTrue(store.triggerHistory("owner").single().phoneLockUnlocked)
+        }
+    }
+
+    @Test
     fun mergingHistoryKeepsLocalEditsAndShowsAnAcceptedPinOnlyAfterAFailedAttempt() {
         withStore { store ->
             val clean = TriggerEvent(id = "clean", source = "fixture")

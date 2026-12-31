@@ -173,6 +173,7 @@ exports.syncAccountInvalidation = onDocumentWritten("accountDirectory/{username}
   await invalidate(audience, "account", audience);
 });
 
+exports.invalidate = invalidate;
 exports._test = {
   strings,
   safetyAudience,

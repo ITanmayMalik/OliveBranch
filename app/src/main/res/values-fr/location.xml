@@ -26,7 +26,6 @@
     <string name="location_saved_address_unavailable">L’emplacement enregistré n’a pas pu être placé sur la carte. Sélectionnez une suggestion d’adresse dans les paramètres du compte et réessayez.</string>
 <string name="location_notification_channel">Services de localisation</string>
     <string name="location_notification_title">Localisation active</string>
-    <string name="location_notification_text">Votre position est partagée avec les administrateurs en arrière-plan.</string>
     <string name="location_choose_duration">Pendant combien de temps souhaitez-vous partager votre position ?</string>
     <string name="location_one_hour">1 heure</string>
     <plurals name="location_hours">
@@ -51,4 +50,9 @@
     <string name="location_compass_heading_up">Direction suivie</string>
     <string name="location_compass_toggle_north_desc">Carte verrouillée au nord. Appuyez pour suivre votre direction de marche.</string>
     <string name="location_compass_toggle_heading_desc">Carte orientée selon votre direction. Appuyez pour verrouiller au nord.</string>
+    <string name="location_kept_visible">Vos contacts voient encore votre dernière position connue</string>
+    <string name="location_kept_removing">Suppression de votre dernière position. Vos contacts peuvent la voir jusqu\'à ce que ce téléphone soit en ligne.</string>
+    <string name="location_kept_remove">Supprimer</string>
+    <string name="location_kept_remove_description">Supprimer votre dernière position connue</string>
+    <string name="location_kept_notice">Une fois le temps écoulé, ces personnes voient encore votre dernière position jusqu\'à ce que vous la supprimiez ici.</string>
 </resources>

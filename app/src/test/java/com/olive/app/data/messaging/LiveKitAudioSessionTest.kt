@@ -5,6 +5,7 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Looper
+import io.livekit.android.e2ee.E2EEManager
 import io.livekit.android.events.BroadcastEventBus
 import io.livekit.android.events.RoomEvent
 import io.livekit.android.events.DisconnectReason
@@ -12,6 +13,8 @@ import io.livekit.android.room.Room
 import io.livekit.android.room.participant.LocalParticipant
 import io.livekit.android.room.participant.Participant
 import io.livekit.android.room.participant.RemoteParticipant
+import io.livekit.android.room.track.LocalTrackPublication
+import io.livekit.android.room.track.Track
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
@@ -46,12 +49,14 @@ class LiveKitAudioSessionTest {
         val room = mock(Room::class.java)
         val local = mock(LocalParticipant::class.java)
         `when`(room.localParticipant).thenReturn(local)
+        `when`(room.e2eeManager).thenReturn(mock(E2EEManager::class.java))
+        `when`(local.getTrackPublication(Track.Source.MICROPHONE)).thenReturn(mock(LocalTrackPublication::class.java))
         `when`(local.setMicrophoneEnabled(true)).thenReturn(true)
         `when`(room.events).thenReturn(BroadcastEventBus<RoomEvent>())
         `when`(room.remoteParticipants).thenReturn(emptyMap())
 
-        val session = LiveKitAudioSession(context) { room }
-        session.connect(details)
+        val session = LiveKitAudioSession(context) { EncryptedRoom(room) { true } }
+        session.connect(details, "test-secret")
         verify(audio).setCommunicationDevice(earpiece)
         session.setSpeakerEnabled(true)
         assertEquals("Could not change the call audio route",
@@ -81,15 +86,17 @@ class LiveKitAudioSessionTest {
         val remote = mock(RemoteParticipant::class.java)
         val eventBus = BroadcastEventBus<RoomEvent>()
         `when`(room.localParticipant).thenReturn(local)
+        `when`(room.e2eeManager).thenReturn(mock(E2EEManager::class.java))
+        `when`(local.getTrackPublication(Track.Source.MICROPHONE)).thenReturn(mock(LocalTrackPublication::class.java))
         `when`(local.setMicrophoneEnabled(anyBoolean())).thenReturn(true)
         `when`(room.remoteParticipants).thenReturn(emptyMap())
         `when`(room.events).thenReturn(eventBus)
-        val session = LiveKitAudioSession(app) { room }
+        val session = LiveKitAudioSession(app) { EncryptedRoom(room) { true } }
         val counts = mutableListOf<Int>()
         val disconnects = mutableListOf<String?>()
         session.setOnParticipantCountChanged { counts += it }
         session.setOnDisconnected { disconnects += it }
-        session.connect(details)
+        session.connect(details, "test-secret")
         assertEquals(AudioManager.MODE_IN_COMMUNICATION, audio.mode)
         assertFalse(audio.isSpeakerphoneOn)
         session.setSpeakerEnabled(true)
@@ -123,10 +130,10 @@ class LiveKitAudioSessionTest {
             throw IllegalStateException("Room initialization failed")
         }
         shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
-        assertTrue(runCatching { session.connect(details) }.isFailure)
+        assertTrue(runCatching { session.connect(details, "test-secret") }.isFailure)
         assertEquals(0, creates)
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
-        assertEquals("Room initialization failed", runCatching { session.connect(details) }.exceptionOrNull()?.message)
+        assertEquals("Room initialization failed", runCatching { session.connect(details, "test-secret") }.exceptionOrNull()?.message)
         assertEquals(1, creates)
         assertEquals(AudioManager.MODE_NORMAL, audio.mode)
     }
@@ -139,11 +146,32 @@ class LiveKitAudioSessionTest {
         val room = mock(Room::class.java)
         val local = mock(LocalParticipant::class.java)
         `when`(room.localParticipant).thenReturn(local)
+        `when`(room.e2eeManager).thenReturn(mock(E2EEManager::class.java))
+        `when`(local.getTrackPublication(Track.Source.MICROPHONE)).thenReturn(mock(LocalTrackPublication::class.java))
         `when`(local.setMicrophoneEnabled(true)).thenReturn(false)
-        val session = LiveKitAudioSession(app) { room }
+        `when`(room.events).thenReturn(BroadcastEventBus<RoomEvent>())
+        val session = LiveKitAudioSession(app) { EncryptedRoom(room) { true } }
 
-        assertEquals("LiveKit could not publish microphone audio", runCatching { session.connect(details) }.exceptionOrNull()?.message)
+        assertEquals("LiveKit could not publish microphone audio", runCatching { session.connect(details, "test-secret") }.exceptionOrNull()?.message)
         verify(room).disconnect()
         assertEquals(AudioManager.MODE_NORMAL, audio.mode)
+    }
+
+    @Test
+    fun aRoomThatIsNotEncryptedIsLeftBeforeTheMicrophoneOpens() = runBlocking<Unit> {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        for (keyAccepted in listOf(true, false)) {
+            val room = mock(Room::class.java)
+            val local = mock(LocalParticipant::class.java)
+            `when`(room.localParticipant).thenReturn(local)
+            `when`(room.events).thenReturn(BroadcastEventBus<RoomEvent>())
+            val session = LiveKitAudioSession(app) { EncryptedRoom(room) { keyAccepted } }
+
+            assertTrue(runCatching { session.connect(details, "test-secret") }.exceptionOrNull() is VoipEncryptionException)
+            verify(local, never()).setMicrophoneEnabled(true)
+            verify(local, never()).getOrCreateDefaultAudioTrack()
+            verify(room).disconnect()
+        }
     }
 }

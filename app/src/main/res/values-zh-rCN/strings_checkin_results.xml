@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Check-in timer: who can be notified, and what was really sent to each person. -->
+<resources>
+    <string name="checkin_reach_some">目前无法通知 %1$s。对方只有自己打开应用才会看到您的消息。请再选择其他人。</string>
+    <string name="checkin_reach_nobody">目前无法通知您选择的任何人。他们只有自己打开应用才会看到您的消息。请再选择其他人。</string>
+    <string name="checkin_reach_unchecked">我们无法确认能否通知 %1$s。请不要只依靠此人。</string>
+    <string name="checkin_result_title">时间已到</string>
+    <string name="checkin_result_both">已发送通知和电子邮件给：%1$s</string>
+    <string name="checkin_result_push">已发送通知给：%1$s</string>
+    <string name="checkin_result_email">已发送电子邮件给：%1$s</string>
+    <string name="checkin_result_trying">尚未发送，我们仍在尝试：%1$s</string>
+    <string name="checkin_result_unknown">您的消息已在与 %1$s 的聊天中。我们不知道对方是否收到通知。</string>
+    <string name="checkin_result_not_seen">已发送不代表已看到。我们无法得知是否有人读过。如果您安全，请现在告诉他们。</string>
+    <string name="checkin_result_failed">无法通知：%1$s。您的消息已在聊天中，但对方可能不会很快看到。</string>
+    <string name="checkin_result_nobody_title">无法通知任何人</string>
+    <string name="checkin_result_nobody">时间已到，但我们无法通知任何人。如果您需要帮助，请自己联系他人、发送 SOS 或拨打求助热线。</string>
+</resources>

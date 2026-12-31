@@ -7,17 +7,6 @@ export const toBase64 = (value: Uint8Array) =>
 // Turns stored Base64 text back into bytes for decryption.
 export const fromBase64 = (value: string) =>
   Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
-// Makes a one-way hash of the private trigger. The trigger itself is never saved.
-export async function triggerHash(value: string) {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const source = await crypto.subtle.importKey(
-    "raw", encoder.encode(value.toLowerCase().replace(/\s/gu, "")), "PBKDF2", false, ["deriveBits"],
-  );
-  const bytes = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 600_000 }, source, 256,
-  );
-  return `600000:${toBase64(salt)}:${toBase64(new Uint8Array(bytes))}`;
-}
 // Makes a strong encryption key from a secret and random salt. Repeating the work slows password guessing.
 export async function deriveKey(secret: string, salt: Uint8Array) {
   const source = await crypto.subtle.importKey(
@@ -39,6 +28,13 @@ export async function deriveKey(secret: string, salt: Uint8Array) {
     false,
     ["encrypt", "decrypt"],
   );
+}
+// Shows the server that the right PIN was typed, without sending it the PIN or anything that opens a saved key.
+export async function pinProof(pin: string, salt: string) {
+  const source = await crypto.subtle.importKey("raw", encoder.encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return toBase64(new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: 600_000 }, source, 256,
+  )));
 }
 // Loads raw key bytes into the browser's AES encryption tool.
 export async function importKey(raw: Uint8Array) {
@@ -80,12 +76,19 @@ export async function wrapKey(
     box: await encrypt(await deriveKey(secret, salt), toBase64(raw)),
   };
 }
+// A PIN is too short to resist guessing, so its box gets a second lock. A copy of the saved text alone cannot be guessed at.
+export async function guardKey(wrapped: WrappedKey): Promise<WrappedKey> {
+  if (wrapped.guard) return wrapped;
+  const guard = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return { salt: wrapped.salt, box: await encrypt(guard, wrapped.box), guard };
+}
 // Opens a protected key with the same user secret and salt that locked it.
 export async function unwrapKey(secret: string, wrapped: WrappedKey) {
+  const box = wrapped.guard ? await decrypt<Envelope>(wrapped.guard, wrapped.box) : wrapped.box;
   return fromBase64(
     await decrypt<string>(
       await deriveKey(secret, fromBase64(wrapped.salt)),
-      wrapped.box,
+      box,
     ),
   );
 }

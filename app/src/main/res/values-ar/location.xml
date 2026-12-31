@@ -26,7 +26,6 @@
     <string name="location_saved_address_unavailable">تعذر وضع الموقع المحفوظ على الخريطة. اختر اقتراح عنوان في إعدادات الحساب وحاول مرة أخرى.</string>
 <string name="location_notification_channel">خدمات الموقع</string>
     <string name="location_notification_title">الموقع نشط</string>
-    <string name="location_notification_text">تتم مشاركة موقعك مع المسؤولين في الخلفية.</string>
     <string name="location_choose_duration">ما المدة التي تريد مشاركة موقعك خلالها؟</string>
     <string name="location_one_hour">ساعة واحدة</string>
     <plurals name="location_hours">
@@ -54,4 +53,9 @@
     <string name="location_compass_heading_up">تدوير بالاتجاه</string>
     <string name="location_compass_toggle_north_desc">الخريطة ثابتة نحو الشمال. اضغط للتدوير حسب اتجاه المشي.</string>
     <string name="location_compass_toggle_heading_desc">الخريطة تدور حسب اتجاه المشي. اضغط للتثبيت نحو الشمال.</string>
+    <string name="location_kept_visible">لا يزال بإمكان جهات اتصالك رؤية آخر موقع معروف لك</string>
+    <string name="location_kept_removing">جارٍ إزالة آخر موقع لك. قد تراه جهات اتصالك إلى أن يتصل هذا الهاتف بالإنترنت.</string>
+    <string name="location_kept_remove">إزالة</string>
+    <string name="location_kept_remove_description">إزالة آخر موقع معروف لك</string>
+    <string name="location_kept_notice">بعد انتهاء الوقت، يمكنهم رؤية آخر موقع لك إلى أن تزيله من هنا.</string>
 </resources>

@@ -15,9 +15,9 @@
       }
     },
     "adminLiveLocations": {
-      ".read": "auth != null && (auth.token.role === 'ADMIN' || auth.token.role === 'STAFF')",
+      ".read": "auth != null && (auth.token.role === 'ADMIN' || auth.token.role === 'STAFF') && (!root.child('endedSessions').child(auth.uid).exists() || auth.token.auth_time >= root.child('endedSessions').child(auth.uid).val())",
       "$ownerUid": {
-        ".write": "auth != null && auth.uid === $ownerUid && (auth.token.role === 'USER' || (auth.token.role === null && auth.token.email !== null && auth.token.email.matches(/.*@users\\.olive\\.invalid$/)))",
+        ".write": "auth != null && auth.uid === $ownerUid && (auth.token.role === 'USER' || (auth.token.role === null && auth.token.email !== null && auth.token.email.matches(/.*@users\\.olive\\.invalid$/))) && (!newData.exists() || newData.parent().parent().child('staffLocationConsent').child($ownerUid).exists() || newData.parent().parent().child('openEmergencies').child($ownerUid).exists() || (data.exists() && newData.child('active').val() === false && newData.child('name').val() === data.child('name').val() && newData.child('latitude').val() === data.child('latitude').val() && newData.child('longitude').val() === data.child('longitude').val() && newData.child('accuracy').val() === data.child('accuracy').val()))",
         ".validate": "newData.hasChildren(['name','latitude','longitude','accuracy','updatedAt','active'])",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120" },
         "latitude": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
@@ -28,27 +28,67 @@
         "$other": { ".validate": false }
       }
     },
-    "liveLocations": {
+    "staffLocationConsent": {
       "$ownerUid": {
-        ".read": "auth != null && (auth.uid === $ownerUid || data.child('authorized').child(auth.uid).val() === true)",
+        ".read": "auth != null && auth.uid === $ownerUid",
+        ".write": "auth != null && auth.uid === $ownerUid && (!newData.exists() || (auth.token.role === 'USER' || (auth.token.role === null && auth.token.email !== null && auth.token.email.matches(/.*@users\\.olive\\.invalid$/))))",
+        ".validate": "newData.hasChildren(['version','agreedAt'])",
+        "version": { ".validate": "newData.isNumber() && newData.val() >= 1" },
+        "agreedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "openEmergencies": {
+      "$ownerUid": {
+        ".read": "auth != null && auth.uid === $ownerUid",
+        ".write": false
+      }
+    },
+    "endedConnections": {
+      ".read": false,
+      ".write": false
+    },
+    "liveLocations": {
+      ".indexOn": ["expiresAt", "trailExpiresAt"],
+      "$ownerUid": {
+        ".read": "auth != null && (auth.uid === $ownerUid || (data.child('authorized').child(auth.uid).val() === true && !root.child('endedConnections').child($ownerUid).child(auth.uid).child('id').exists() && (!root.child('endedConnections').child($ownerUid).child(auth.uid).exists() || root.child('endedConnections').child($ownerUid).child(auth.uid).child('expiresAt').val() !== data.child('expiresAt').val()) && (data.child('expiresAt').isNumber() || (!data.child('expiresAt').exists() && data.child('active').val() === true && data.child('updatedAt').val() > now - 300000))))",
         ".write": "auth != null && auth.uid === $ownerUid",
-        ".validate": "!newData.exists() || newData.hasChildren(['ciphertext','updatedAt','active','authorized'])",
+        ".validate": "!newData.exists() || (newData.hasChildren(['ciphertext','updatedAt','active','authorized']) && (!newData.child('expiresAt').exists() || (newData.child('expiresAt').val() > now && newData.child('trailExpiresAt').val() === newData.child('expiresAt').val()) || (newData.child('active').val() === false && newData.child('expiresAt').val() === data.child('expiresAt').val() && newData.child('ciphertext').val() === data.child('ciphertext').val() && newData.child('updatedAt').val() === data.child('updatedAt').val())))",
         "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
         "updatedAt": { ".validate": "newData.isNumber()" },
         "active": { ".validate": "newData.isBoolean()" },
+        "expiresAt": { ".validate": "newData.isNumber() && newData.val() <= now + 262800000" },
+        "trailExpiresAt": { ".validate": "newData.isNumber() && newData.val() === newData.parent().child('expiresAt').val()" },
         "authorized": {
           "$contactUid": { ".validate": "newData.val() === true && $contactUid !== $ownerUid" }
         },
         "$other": { ".validate": false }
       }
     },
+    "liveLocationAlways": {
+      "$ownerUid": {
+        ".read": "auth != null && auth.uid === $ownerUid",
+        ".write": "auth != null && auth.uid === $ownerUid",
+        "$contactUid": {
+          ".read": "auth != null && auth.uid === $contactUid && !root.child('endedConnections').child($ownerUid).child($contactUid).child('id').exists()",
+          ".validate": "$contactUid !== $ownerUid && !root.child('endedConnections').child($ownerUid).child($contactUid).child('id').exists() && newData.hasChildren(['shareId','wrappedKey','ciphertext','updatedAt','active']) && ((newData.child('shareId').val() === data.child('shareId').val() && newData.child('wrappedKey').val() === data.child('wrappedKey').val() && newData.child('expiresAt').val() === data.child('expiresAt').val() && (!newData.child('expiresAt').exists() || newData.child('expiresAt').val() > now || (newData.child('active').val() === false && newData.child('ciphertext').val() === data.child('ciphertext').val() && newData.child('updatedAt').val() === data.child('updatedAt').val()))) || (newData.child('shareId').val() !== data.child('shareId').val() && newData.child('wrappedKey').val() !== data.child('wrappedKey').val() && (!newData.child('expiresAt').exists() || newData.child('expiresAt').val() > now)))",
+          "shareId": { ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64" },
+          "wrappedKey": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 4096" },
+          "updatedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+          "active": { ".validate": "newData.isBoolean()" },
+          "expiresAt": { ".validate": "newData.isNumber() && newData.val() <= now + 262800000" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
     "liveLocationTrails": {
       "$ownerUid": {
-        ".read": "auth != null && (auth.uid === $ownerUid || root.child('liveLocations').child($ownerUid).child('authorized').child(auth.uid).val() === true)",
+        ".read": "auth != null && (auth.uid === $ownerUid || (root.child('liveLocations').child($ownerUid).child('authorized').child(auth.uid).val() === true && !root.child('endedConnections').child($ownerUid).child(auth.uid).child('id').exists() && (!root.child('endedConnections').child($ownerUid).child(auth.uid).exists() || root.child('endedConnections').child($ownerUid).child(auth.uid).child('expiresAt').val() !== root.child('liveLocations').child($ownerUid).child('expiresAt').val()) && ((root.child('liveLocations').child($ownerUid).child('expiresAt').isNumber() && root.child('liveLocations').child($ownerUid).child('expiresAt').val() > now) || (!root.child('liveLocations').child($ownerUid).child('expiresAt').exists() && root.child('liveLocations').child($ownerUid).child('active').val() === true && root.child('liveLocations').child($ownerUid).child('updatedAt').val() > now - 300000))))",
         ".write": "auth != null && auth.uid === $ownerUid",
         ".indexOn": ["updatedAt"],
         "$pointId": {
-          ".validate": "newData.hasChildren(['ciphertext','updatedAt'])",
+          ".validate": "newData.hasChildren(['ciphertext','updatedAt']) && (!newData.parent().parent().parent().child('liveLocations').child($ownerUid).child('expiresAt').exists() || newData.parent().parent().parent().child('liveLocations').child($ownerUid).child('expiresAt').val() > now)",
           "ciphertext": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2048" },
           "updatedAt": { ".validate": "newData.isNumber()" },
           "$other": { ".validate": false }

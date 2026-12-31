@@ -16,6 +16,8 @@ export interface ManagedAccount {
   completedSafetyPlans?: number;
   supportChats?: number;
   closedSupportChats?: number;
+  /** When a locked account is erased. Missing when no deletion is waiting. */
+  eraseAt?: number;
 }
 
 export interface AdminDashboardSummary {
@@ -32,13 +34,13 @@ export interface AdminDashboardSummary {
 }
 
 // Sends a signed-in admin request to the protected Cloud Function.
-async function callAdmin(name: string, input: unknown = {}) {
+async function callAdmin(name: string, input: unknown = {}, timeout?: number) {
   if (!cloudMode) {
     throw new Error("Organization management requires a Firebase-connected account.");
   }
   const { functions } = await firebase();
   const { httpsCallable } = await import("firebase/functions");
-  return (await httpsCallable(functions, name)(input)).data;
+  return (await httpsCallable(functions, name, timeout ? { timeout } : undefined)(input)).data;
 }
 
 // Lists accounts for web admin.
@@ -68,7 +70,13 @@ export async function createAccount(input: Record<string, FormDataEntryValue>) {
   await callAdmin("adminCreateAccount", input);
 }
 
-// Deletes account.
-export async function deleteAccount(uid: string) {
-  await callAdmin("adminDeleteAccount", { uid });
+// Unlocks an account that is still waiting to be erased.
+export async function restoreAccount(uid: string) {
+  await callAdmin("adminRestoreAccount", { uid });
+}
+
+// Locks an account now; the server erases it after 7 days. The server compares the typed username again.
+// An erasure that already started is finished at once, and many files take longer than the usual limit.
+export async function deleteAccount(uid: string, confirmUsername: string) {
+  await callAdmin("adminDeleteAccount", { uid, confirmUsername }, 540_000);
 }

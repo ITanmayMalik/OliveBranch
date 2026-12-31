@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_add_starts_group">This starts a new group chat for you, %1$s and the person you add. Your messages in this chat stay between you and %1$s.</string>
+    <string name="chat_add_shows_history">Anyone you add can read the earlier messages in this chat.</string>
+</resources>

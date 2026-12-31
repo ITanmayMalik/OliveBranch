@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_key_changed_title">Check before sharing</string>
+    <string name="safety_key_changed">The encryption key for %1$s has changed. This can happen after a password reset. Until you accept it, new changes are not encrypted for the new key, so they may not be able to open them. If you are not sure, check with them another way first.</string>
+    <string name="safety_key_accept">Accept new key</string>
+    <string name="safety_key_own_account">your own account</string>
+    <string name="safety_key_someone">someone who can read this plan</string>
+</resources>

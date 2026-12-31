@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The devices on an account. Shown only inside the open private app. -->
+<resources>
+    <string name="devices_title">Tus dispositivos</string>
+    <string name="devices_help">Teléfonos y navegadores que iniciaron sesión en tu cuenta.</string>
+    <string name="devices_loading">Cargando tus dispositivos…</string>
+    <string name="devices_load_failed">No se pudieron cargar tus dispositivos. Revisa tu conexión.</string>
+    <string name="devices_this">Este dispositivo</string>
+    <string name="devices_new">Nuevo</string>
+    <string name="devices_phone">Aplicación del teléfono</string>
+    <string name="devices_web">Navegador web</string>
+    <string name="devices_unknown">Dispositivo desconocido</string>
+    <string name="devices_seen">Primer uso: %1$s\nÚltimo uso: %2$s</string>
+    <string name="devices_key_only">Puede abrir tus chats, pero no se registró su inicio de sesión. Puede ser una aplicación antigua. Añadido: %1$s</string>
+    <string name="devices_time_unknown">desconocido</string>
+    <string name="devices_remove">Quitar</string>
+    <string name="devices_remove_named">Quitar %1$s</string>
+    <string name="devices_question_title">Un dispositivo nuevo se unió a tu cuenta</string>
+    <string name="devices_question">%1$s\nPrimer uso: %2$s\n\n¿Fuiste tú?</string>
+    <string name="devices_yes">Sí, fui yo</string>
+    <string name="devices_no_remove">No, quitarlo</string>
+    <string name="devices_later">Preguntar más tarde</string>
+    <string name="devices_remove_title">¿Quitar %1$s?</string>
+    <string name="devices_remove_effect">Pierde el acceso a tu cuenta y no recibe mensajes nuevos.\n\nTodos tus otros teléfonos y navegadores también deberán iniciar sesión de nuevo. Solo este sigue conectado.</string>
+    <string name="devices_remove_sos">Otro teléfono no puede enviar un SOS desde la aplicación hasta que inicies sesión en él de nuevo. Todo lo que aún no haya enviado, incluido un SOS, se pierde.</string>
+    <string name="devices_remove_limits">El dispositivo quitado puede conservar los mensajes, archivos y claves de chat que ya tiene. Algunas partes de la cuenta pueden seguir abiertas en él hasta una hora. Si no es tuyo, cambia también tu contraseña: quien la conozca puede volver a iniciar sesión.</string>
+    <string name="devices_removed">Dispositivo quitado. Si no era tuyo, cambia tu contraseña ahora.</string>
+    <string name="devices_wrong_password">Esa contraseña no es correcta. No se cambió nada.</string>
+    <string name="devices_unfinished">No se terminó de quitar. Si el dispositivo sigue en la lista, quítalo de nuevo.</string>
+    <string name="devices_signed_out_title">Inicia sesión de nuevo en este teléfono</string>
+    <string name="devices_signed_out">Tu sesión en este teléfono terminó. Esto ocurre cuando se quita un dispositivo de tu cuenta.</string>
+    <string name="devices_signed_out_removed">El dispositivo se quitó, pero este teléfono no pudo iniciar sesión de nuevo.</string>
+    <string name="devices_signed_out_unsure">Es posible que no se haya terminado de quitar, y este teléfono no pudo iniciar sesión de nuevo.</string>
+    <string name="devices_signed_out_effect">Hasta que inicies sesión, es posible que la aplicación no envíe mensajes ni un SOS desde este teléfono.</string>
+    <string name="devices_sign_in">Iniciar sesión</string>
+    <string name="devices_not_now">Ahora no</string>
+    <string name="devices_signed_back_in">Has vuelto a iniciar sesión. Si no quitaste un dispositivo tú, puede que otra persona sepa tu contraseña. Cámbiala ahora.</string>
+</resources>

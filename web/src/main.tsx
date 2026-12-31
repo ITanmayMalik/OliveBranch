@@ -13,6 +13,7 @@ import { SessionProvider, useSession } from "./session/SessionProvider";
 import { AuthPage, Setup } from "./users/shared/auth/AccountEntryPage";
 import { Button, Field, Modal, shakeFormElement } from "./components/SharedComponents";
 import BrowserPinGate from "./users/shared/auth/BrowserPinGate";
+import { AppLockPage, AppLockSetup } from "./users/shared/auth/AppLockPages";
 import PublicCoverPage from "./public/PublicCoverPage";
 import { siteMode, type SiteMode } from "./sites/SiteRouting";
 import "./styles.css";
@@ -22,13 +23,20 @@ const Download = lazy(() => import("./public/AppDownloadInstructions"));
 const SafeApp = lazy(() => import("./users/shared/safe_app/SafeAppLayout"));
 const AdminPortal = lazy(() => import("./users/admin/AdminDashboardPage"));
 const StaffPortal = lazy(() => import("./users/staff/StaffDashboardPage"));
+// Loaded with the private pages, so a cover never contains or fetches it.
+const NewDeviceWarning = lazy(() =>
+  import("./users/shared/AccountDevices").then(
+    (module) => ({ default: module.NewDeviceWarning }),
+    // The app must open even when this part cannot be loaded.
+    () => ({ default: () => null }),
+  ));
 // Little Grove is the browser cover for every account.
 function Cover() {
   const s = useSession();
   return <PublicCoverPage onPrivateEntry={() => { void s.perform(s.beginEntry); }} />;
 }
 
-// All roles use the same zero-knowledge, tab-scoped recovery modal before using the workspace.
+// All roles use the same tab-scoped encrypted-access recovery modal before using the workspace.
 function EncryptedAccessRecovery() {
   const s = useSession();
   const [password, setPassword] = useState("");
@@ -111,6 +119,8 @@ function Routes({ mode }: { mode: SiteMode }) {
   const s = useSession();
   let content: ReactNode;
   if (mode === "download") content = <Download />;
+  else if (s.phase === "lock") content = <AppLockPage />;
+  else if (s.phase === "lock-setup") content = <AppLockSetup />;
   else if (mode === "admin") {
     if (s.phase === "portal" && s.profile)
       content = s.profile.role === "ADMIN" ? <AdminPortal /> : <StaffPortal />;
@@ -127,6 +137,9 @@ function Routes({ mode }: { mode: SiteMode }) {
       <a className="skip-link" href="#main">
         Skip to content
       </a>
+      {s.cloudMode && (s.phase === "safe" || s.phase === "portal") && (
+        <Suspense fallback={null}><NewDeviceWarning /></Suspense>
+      )}
       <Suspense
         fallback={
           <div className="app-loading" role="status">

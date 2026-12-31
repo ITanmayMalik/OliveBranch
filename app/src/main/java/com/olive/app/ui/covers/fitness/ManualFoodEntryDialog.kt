@@ -146,10 +146,21 @@ internal fun ManualFoodEntryDialog(onDismiss: () -> Unit, onContinue: (Nutrition
     }, onError = { scanning = false; scanMessage = R.string.nutrition_scan_failed })
     val large = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
     var manualShake by remember { mutableIntStateOf(0) }
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val checkCoverText = LocalCoverTextCheck.current
     val submit = {
         val food = draft.food()
         if (food == null) { manualShake += 1 }
-        else { onContinue(food) }
+        else if (!checking) {
+            checking = true
+            scope.launch {
+                try {
+                    // A food named with the private phrase opens private entry and is never saved or synced.
+                    if (checkCoverText(food.name) || checkCoverText(food.servingDescription)) onDismiss() else onContinue(food)
+                } finally { checking = false }
+            }
+        }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().testTag("manual_food_dialog"), color = FitColors.page, contentColor = FitColors.ink) {

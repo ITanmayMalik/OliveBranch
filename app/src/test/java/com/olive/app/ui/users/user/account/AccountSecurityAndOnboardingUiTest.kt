@@ -90,6 +90,7 @@ class AccountSecurityAndOnboardingUiTest {
             stage = 1
             compose.waitForIdle()
             compose.onNodeWithTag("trigger_setup_submit").performScrollTo().performClick()
+            compose.onNodeWithTag("trigger_setup_phone_only").performScrollTo().assertExists()
             compose.onNodeWithTag("trigger").performTextInput("olive trigger")
             compose.onNodeWithTag("trigger_setup_submit").performScrollTo().performClick()
 

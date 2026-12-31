@@ -57,9 +57,8 @@ internal object CheckInReminders {
                 setAlarm(context)
             }
             CheckInState.OK, CheckInState.CANCELLED -> {
-                if (saved?.sharesLocation == true && LiveLocationController.active(context)) {
-                    runCatching { LiveLocationController.stop(context) }
-                }
+                // Also when the map's time ran out first, because the last place would still be visible.
+                if (saved?.sharesLocation == true) runCatching { LiveLocationController.stop(context, uid) }
                 forget(context, result.id)
             }
             // The live map stays on, because now the people need it.
@@ -117,6 +116,10 @@ internal object CheckInReminders {
             "check_in_sent" -> if (id.isNotBlank()) {
                 forget(context, id)
                 showResult(context, R.string.fb_checkin_cover_late, brief = false)
+            }
+            "check_in_nobody" -> if (id.isNotBlank()) {
+                settle(context, uid, CheckIn(id, CheckInState.CANCELLED, 0L))
+                showResult(context, R.string.fb_checkin_cover_not_saved, brief = false)
             }
         }
         return true
@@ -234,6 +237,7 @@ internal class CheckInWorker(context: Context, parameters: WorkerParameters) : C
                 else gateway.extend(id, CHECK_IN_EXTRA_MINUTES, inputData.getLong(KEY_DUE, 0L))
             CheckInReminders.settle(applicationContext, uid, result)
             if (result.state == CheckInState.SENT) show(R.string.fb_checkin_cover_late, brief = false)
+            else if (result.nobodyLeft && outcome == null) show(R.string.fb_checkin_cover_not_saved, brief = false)
             else show(R.string.fb_checkin_cover_saved, brief = true)
             Result.success()
         } catch (cancelled: CancellationException) {

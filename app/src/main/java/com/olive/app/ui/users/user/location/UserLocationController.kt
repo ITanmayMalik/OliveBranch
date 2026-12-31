@@ -31,12 +31,15 @@ import com.olive.app.data.location.LocationSharingDataSource
 import com.olive.app.data.location.LocationStabilityFilter
 import com.olive.app.data.location.LocationTrailPoint
 import com.olive.app.data.location.MapLocationPoint
+import com.olive.app.data.location.ServerClock
 import com.olive.app.data.location.MapboxDirectionsClient
 import com.olive.app.data.location.RouteProfile
 import com.olive.app.data.location.SavedLocationUnavailableException
 import com.olive.app.data.location.distanceFromRouteMeters
 import com.olive.app.data.messaging.ChatSubscription
 import com.olive.app.data.messaging.Friend
+import com.olive.app.location.LastKnownPlace
+import com.olive.app.location.LiveLocationCleanup
 import com.olive.app.location.LiveLocationController
 import com.olive.app.location.LiveLocationState
 import kotlinx.coroutines.*
@@ -67,6 +70,7 @@ internal data class LocationMapState(
     val selected: Set<String> = emptySet(),
     val liveActive: Boolean = false,
     val expiresAt: Long = 0L,
+    val lastKnown: LastKnownPlace = LastKnownPlace.NONE,
     val staticSharing: Boolean = false,
     val working: Boolean = false,
     val error: String? = null,
@@ -99,6 +103,7 @@ internal class LocationMapController(
     private val requestRoute: (suspend (MapLocationPoint, MapLocationPoint) -> LocationRoute?)? = DEFAULT_ROUTE_REQUEST,
 ) {
     private val applicationContext = context.applicationContext
+    val always = AlwaysSharingController(applicationContext, scope, repository)
     private var locationJob: Job? = null
     private var liveLocationUpdates: DeviceLocationUpdates? = null
     private var navigationJob: Job? = null
@@ -128,6 +133,12 @@ internal class LocationMapController(
                 state = state.copy(livePoint = it)
             }
         }
+        scope.launch {
+            LiveLocationCleanup.changes.collect {
+                val sharedWith = LiveLocationController.selected(applicationContext).takeIf { state.liveActive && pendingStart == null }
+                state = state.copy(lastKnown = lastKnownOf(state.ownerUid), selected = sharedWith?.ifEmpty { null } ?: state.selected)
+            }
+        }
     }
 
     /**
@@ -152,11 +163,13 @@ internal class LocationMapController(
                 .intersect(friendIds),
             liveActive = starting != null || LiveLocationController.active(applicationContext),
             expiresAt = starting?.expiresAt ?: LiveLocationController.expiresAt(applicationContext),
+            lastKnown = lastKnownOf(uid),
             working = starting != null,
             staticSharing = repository?.staticSharingEnabled(uid) == true,
             privateDestination = queuedDestination,
         )
         if (!configuration.localMode) {
+            if (configuration.profile.role == AccountRole.USER) LiveLocationCleanup.reconcile(applicationContext, uid)
             subscription = if (configuration.profile.role == AccountRole.USER)
                 repository?.observeStaticContacts(
                     uid,
@@ -642,23 +655,26 @@ internal class LocationMapController(
             pendingStart = PendingStart(uid, recipientUids, expected)
             state = state.copy(liveActive = true, expiresAt = expected)
             var recipientsRequested = false
-            var serviceStarted = false
             try {
                 // A stopped attempt must finish revoking before this one grants access again.
                 previousStart?.join()
                 recipientsRequested = true
+                // The empty share comes first: a contact who looks for a share that is not there yet is refused.
+                val serverEnd = LiveLocationCleanup.open(applicationContext, uid, durationMillis) { expiry ->
+                    checkNotNull(repository).openLiveShare(uid, recipientUids, expiry)
+                }
                 val key = checkNotNull(checkNotNull(repository).setLiveRecipients(uid, recipients))
                 ensureActive()
                 val startedAt = System.currentTimeMillis()
-                val end = startedAt + durationMillis
-                serviceStarted = true
+                val end = ServerClock.toDevice(serverEnd)
                 LiveLocationController.start(
                     applicationContext,
                     uid,
                     configuration.profile.fullName,
                     recipientUids,
                     end,
-                    key
+                    key,
+                    serverEnd,
                 )
                 withTimeout(20.seconds) {
                     LiveLocationState.current.filterNotNull()
@@ -675,7 +691,7 @@ internal class LocationMapController(
             } catch (failure: Exception) {
                 if (!isActive) {
                     // Stopped while starting: undo what was done and leave the screen state alone.
-                    if (serviceStarted) runCatching { LiveLocationController.stop(applicationContext) }
+                    if (recipientsRequested) runCatching { LiveLocationController.stop(applicationContext, uid) }
                     if (recipientsRequested) withContext(NonCancellable) {
                         withTimeoutOrNull(5.seconds) {
                             runCatching { repository?.setLiveRecipients(uid, emptyList()) }
@@ -684,7 +700,7 @@ internal class LocationMapController(
                     }
                     throw CancellationException("Live location start was stopped")
                 }
-                LiveLocationController.stop(applicationContext)
+                LiveLocationController.stop(applicationContext, uid)
                 pendingStart = null
                 state = state.copy(liveActive = false, expiresAt = 0L)
                 runCatching { repository?.setLiveRecipients(uid, emptyList()) }
@@ -702,6 +718,9 @@ internal class LocationMapController(
         }
     }
 
+    private fun lastKnownOf(uid: String?) =
+        uid?.let { LiveLocationCleanup.lastKnown(applicationContext, it) } ?: LastKnownPlace.NONE
+
     /** Cancels a share that has not finished starting; the cancelled job removes its own access. */
     private fun cancelPendingStart(): Boolean {
         if (pendingStart == null && !state.working) return false
@@ -717,7 +736,7 @@ internal class LocationMapController(
     fun stopSharing() {
         val uid = state.ownerUid
         val wasStarting = cancelPendingStart()
-        LiveLocationController.stop(applicationContext)
+        LiveLocationController.stop(applicationContext, uid)
         state = state.copy(
             liveActive = false,
             expiresAt = 0L,
@@ -769,8 +788,11 @@ internal class LocationMapController(
         expiryJob?.cancel()
         expiryJob = scope.launch {
             while (state.liveActive && isActive) {
-                if (state.expiresAt <= System.currentTimeMillis()) state =
-                    state.copy(liveActive = false)
+                if (state.expiresAt <= System.currentTimeMillis()) {
+                    state = state.copy(liveActive = false)
+                    // Usually the service has already done this, but Android may have closed it.
+                    state.ownerUid?.let { LiveLocationCleanup.reconcile(applicationContext, it) }
+                }
                 delay(1.seconds)
             }
         }

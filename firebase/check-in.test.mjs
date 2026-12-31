@@ -26,7 +26,7 @@ before(async () => {
   const imports = {
     'firebase-functions/v2/https': {onCall: (_, fn) => fn, HttpsError},
     'firebase-functions/v2/scheduler': {onSchedule: (_, fn) => fn},
-    './firebaseAdminClient': {db, FieldValue, messaging: {sendEachForMulticast: async () => ({responses: []})}},
+    './firebaseAdminClient': {db, auth: {getUser: async uid => ({uid, disabled: false})}, FieldValue, messaging: {sendEachForMulticast: async () => ({responses: []})}},
     './safetyPlanAccess': {safetyCaller: async request => ({uid: request.auth.uid, role: 'USER'})},
     './emailService': {EMAIL_SECRETS: [], resolveEmailRecipient: async () => null},
   };

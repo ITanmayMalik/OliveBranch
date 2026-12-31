@@ -49,23 +49,24 @@ async function deleteAccount(idToken, account) {
   const response = await fetch(
       `https://northamerica-northeast1-${projectId}.cloudfunctions.net/adminDeleteAccount`,
       {method: "POST", headers: {Authorization: `Bearer ${idToken}`, "Content-Type": "application/json"},
-        body: JSON.stringify({data: {uid: user.uid}})},
+        body: JSON.stringify({data: {uid: user.uid, confirmUsername: account.username}})},
   );
   const body = await response.json();
   if (!response.ok || body.error) throw new Error(`Delete ${account.username} failed: ${JSON.stringify(body)}`);
   await Promise.all([
     database.ref(`adminLiveLocations/${user.uid}`).remove(),
+    database.ref(`staffLocationConsent/${user.uid}`).remove(),
     database.ref(`liveLocations/${user.uid}`).remove(),
     database.ref(`liveLocationTrails/${user.uid}`).remove(),
     database.ref(`users/${user.uid}`).remove(),
   ]);
-  console.log(`Deleted: ${account.username}`);
+  console.log(`Locked, to be erased in 7 days: ${account.username}`);
 }
 
 (async () => {
   const idToken = await adminIdToken();
   for (const account of accounts) await deleteAccount(idToken, account);
-  console.log(`Deleted all generated load-test accounts from ${projectId}.`);
+  console.log(`Scheduled the erasure of all generated load-test accounts from ${projectId}.`);
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

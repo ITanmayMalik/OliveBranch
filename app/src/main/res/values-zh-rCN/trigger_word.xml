@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="trigger_word_phone_only">这个词只保存在这部手机上。换新手机后，您需要重新选择。在伪装界面上双击橄榄图标同样有效。</string>
+</resources>

@@ -3,6 +3,7 @@
 const { applicationDefault, cert, getApps, initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getDatabase } = require('firebase-admin/database');
+const { initializeFirestore } = require('firebase-admin/firestore');
 const { getMessaging } = require('firebase-admin/messaging');
 const { FirebaseCallStore } = require('./calls');
 
@@ -12,6 +13,8 @@ const INVALID_TOKEN_CODES = new Set([
     'auth/id-token-revoked',
     'auth/invalid-id-token'
 ]);
+
+const CHAT_LOOKUP_TIMEOUT_MS = 8_000;
 
 function parseServiceAccountJson(value) {
     if (typeof value !== 'string' || value.trim().length === 0) return null;
@@ -32,11 +35,13 @@ function createFirebaseAdapters({
     database,
     auth,
     messaging,
+    firestore,
     callsPath,
-    usersPath
+    usersPath,
+    chatLookupTimeoutMs = CHAT_LOOKUP_TIMEOUT_MS
 }) {
-    if (!database || !auth || !messaging) {
-        throw new TypeError('database, auth, and messaging are required');
+    if (!database || !auth || !messaging || !firestore) {
+        throw new TypeError('database, auth, messaging, and firestore are required');
     }
 
     const callStore = new FirebaseCallStore(database, { callsPath, usersPath });
@@ -62,6 +67,32 @@ function createFirebaseAdapters({
             }));
             return results.every(Boolean);
         },
+        // Reads the chat itself, which only the app's own rules and Functions can change. A slow lookup fails instead of
+        // starting a call long after the caller gave up.
+        async loadConversation(conversationId) {
+            if (typeof conversationId !== 'string' || !/^[A-Za-z0-9_-]{1,400}$/.test(conversationId)) return null;
+            let timer;
+            const timeout = new Promise((_resolve, reject) => {
+                timer = setTimeout(() => reject(new Error('The chat lookup timed out')), chatLookupTimeoutMs);
+            });
+            try {
+                const snapshot = await Promise.race([
+                    firestore.collection('conversations').doc(conversationId).get(),
+                    timeout
+                ]);
+                return snapshot.exists ? snapshot.data() : null;
+            } finally {
+                clearTimeout(timer);
+            }
+        },
+        async loadUsername(uid) {
+            // The account directory is written only by the server. A display name can be changed by its owner.
+            const rows = await firestore.collection('accountDirectory').where('uid', '==', uid).get();
+            const address = ((await auth.getUser(uid)).email || '').toLowerCase();
+            const signIn = /^([a-z0-9_]{4,24})@(users|safe|staff|admin)\.olive\.invalid$/.exec(address)?.[1] || '';
+            const row = rows.docs.find((entry) => entry.id === signIn) || rows.docs[0];
+            return row?.id || signIn;
+        },
         async sendInvitation({ recipientId, callId, callerId, callName }) {
             const tokens = await callStore.getFcmTokens(recipientId);
             if (tokens.length === 0) {
@@ -78,7 +109,9 @@ function createFirebaseAdapters({
                     callerId,
                     recipientId,
                     callName: callName || ''
-                }
+                },
+                // Without this an idle phone may hold the message back and ring late.
+                android: { priority: 'high' }
             });
             if (result.successCount === 0) {
                 const error = new Error('Firebase could not deliver the call invitation');
@@ -107,6 +140,8 @@ function initializeFirebaseAdapters({
         database: getDatabase(app),
         auth: getAuth(app),
         messaging: getMessaging(app),
+        // Plain HTTPS reads, because the hosting provider may not allow gRPC. The emulator only accepts gRPC here.
+        firestore: initializeFirestore(app, { preferRest: !process.env.FIRESTORE_EMULATOR_HOST }),
         callsPath,
         usersPath
     });

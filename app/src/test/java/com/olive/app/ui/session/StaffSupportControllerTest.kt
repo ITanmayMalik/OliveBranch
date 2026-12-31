@@ -55,6 +55,11 @@ class StaffSupportControllerTest {
             controller.removeParticipant("chat", "friend")
             f.await { controller.saving == 0 }
             verify(repo).removeParticipant("chat", "friend")
+            org.mockito.Mockito.doReturn("new-group").`when`(repo).addParticipant("chat", "friend")
+            var joined = ""
+            controller.addParticipant("chat", "friend") { joined = it }
+            f.await { controller.saving == 0 }
+            assertEquals("new-group", joined)
             `when`(repo.requestStaffForConversation("chat")).thenReturn("new-ticket")
             var opened = ""
             controller.requestStaffForConversation("chat") { opened = it }

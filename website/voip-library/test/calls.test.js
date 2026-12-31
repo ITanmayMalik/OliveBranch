@@ -69,6 +69,7 @@ test('FirebaseCallStore creates calls and tracks invitation responses', async ()
         callerId: 'alice',
         callerName: 'Alice',
         conversationId: 'conversation-1',
+        callKey: 'test-call-key-0001',
         participantIds: ['bob', 'carol']
     });
     assert.deepEqual(call, {
@@ -77,6 +78,7 @@ test('FirebaseCallStore creates calls and tracks invitation responses', async ()
         callerId: 'alice',
         callerName: 'Alice',
         conversationId: 'conversation-1',
+        callKey: 'test-call-key-0001',
         status: 'active',
         participants: {
             bob: { status: 'pending' },
@@ -253,4 +255,28 @@ test('participant status recognizes the caller and explicit participant records'
     assert.equal(getParticipantStatus(call, 'carol'), 'pending');
     assert.equal(getParticipantStatus(call, 'dan'), 'declined');
     assert.equal(getParticipantStatus(call, 'eve'), undefined);
+});
+
+test('an outdated invitee ends the call only when nobody else can answer', async () => {
+    for (const initialTransactionNull of [false, true]) {
+        const values = {
+            'calls/call-1': {
+                callId: 'call-1',
+                status: 'active',
+                callerId: 'alice',
+                createdAt: 100,
+                participants: { bob: { status: 'pending' }, carol: { status: 'pending' } }
+            }
+        };
+        const store = new FirebaseCallStore(fakeDatabase(values, { initialTransactionNull }), { clock: () => 200 });
+
+        assert.equal((await store.refuseOutdated('call-1', 'bob')).status, 'active');
+        assert.equal(getParticipantStatus(values['calls/call-1'], 'bob'), 'declined');
+        assert.equal(await store.refuseOutdated('call-1', 'bob'), null);
+        assert.equal(await store.refuseOutdated('call-1', 'alice'), null);
+        const ended = await store.refuseOutdated('call-1', 'carol');
+        assert.equal(ended.status, 'ended');
+        assert.equal(ended.endReason, 'app_outdated');
+        assert.equal(ended.endedAt, 200);
+    }
 });

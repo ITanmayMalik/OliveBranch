@@ -42,7 +42,28 @@ service cloud.firestore {
 
     function owner(uid) { return request.auth != null && request.auth.uid == uid; }
 
-    function signedIn() { return request.auth != null; }
+    // A removed staff member or admin keeps a valid ID token for up to an hour, so theirs is checked every time.
+    function signedIn() { return request.auth != null && (!organizationToken() || sessionNotEnded()); }
+
+    function organizationToken() { return request.auth.token.get('role', '') in ['STAFF', 'ADMIN']; }
+
+    function currentAdmin() {
+      return request.auth != null && request.auth.token.get('role', '') == 'ADMIN' && sessionNotEnded();
+    }
+
+    // Removing a device ends every session at once, but an ID token still works for up to an hour.
+    // This refuses it sooner for chat keys, messages and push addresses. Never use it for SOS or location.
+    function sessionNotEnded() {
+      let account = /databases/$(database)/documents/accountLoginDevices/$(request.auth.uid);
+      return !exists(account)
+        || request.auth.token.get('auth_time', 0) >= get(account).data.get('validAfter', 0);
+    }
+
+    // A locked account can still be restored, so the token it has left removes and rewrites nothing that would be
+    // lost. Stopping a location share or a push address stays possible.
+    function unlocked() {
+      return !exists(/databases/$(database)/documents/accountDeletions/$(request.auth.uid));
+    }
 
     match /friendInviteOwners/{uid} {
       allow get: if owner(uid);
@@ -71,7 +92,8 @@ service cloud.firestore {
         && safetyContactUidAt(data.safeContactUids, 9);
     }
 
-    // Safety-plan listeners may read only the same owner, shared-contact, or assigned support plan as the callable API.
+    // Only the owner and approved safe contacts read a plan here. Staff and administrators open it through a callable
+    // that records the opening, so a direct read that skips the log is refused.
     match /safetyPlans/{ownerUid} {
       allow get: if signedIn() && request.auth.uid == ownerUid
         && request.auth.token.role == 'USER' && resource == null;
@@ -80,14 +102,16 @@ service cloud.firestore {
         || (request.auth.token.role == 'SAFE_CONTACT'
           && resource.data.safeContactUids is list
           && request.auth.uid in resource.data.safeContactUids)
-        || (request.auth.token.role == 'STAFF'
-          && resource.data.staffUid == request.auth.uid
-          && resource.data.consultationRequested == true)
-        || request.auth.token.role == 'ADMIN'
       );
       allow list: if false;
       // All plan edits still pass through the callable that validates field revisions and role access.
       allow create, update, delete: if false;
+
+      // Who opened or edited the plan. Trusted Functions write it, and no client can change or delete it.
+      match /accessLog/{entryId} {
+        allow read: if owner(ownerUid) && request.auth.token.role == 'USER';
+        allow write: if false;
+      }
     }
 
     // Account sync markers contain no profile or note text; they only tell signed-in clients to reload Storage data.
@@ -271,7 +295,7 @@ service cloud.firestore {
           && data.token is string && data.token.size() > 0 && data.token.size() <= 512;
       }
       allow get, list: if owner(uid);
-      allow create, update: if owner(uid) && validNotificationToken(request.resource.data);
+      allow create, update: if owner(uid) && validNotificationToken(request.resource.data) && sessionNotEnded();
       allow delete: if owner(uid);
     }
 
@@ -370,10 +394,8 @@ service cloud.firestore {
 
         && p.region is string && p.region.size() <= 200
 
-        && p.triggerHash is string
-        && (p.triggerHash.matches('[a-f0-9]{64}')
-          || p.triggerHash.matches('600000:[A-Za-z0-9+/]{22}==:[A-Za-z0-9+/]{43}=')
-          || (('role' in p) && p.role in ['SAFE_CONTACT','STAFF','ADMIN'] && p.triggerHash == ''))
+        // The secret word that opens the app from a cover is checked on the phone only.
+        && p.triggerHash == ''
 
         && (!('role' in p) || p.role in ['USER','SAFE_CONTACT']
           || (p.role in ['STAFF','ADMIN'] && p.role == request.auth.token.role))
@@ -435,11 +457,11 @@ service cloud.firestore {
       allow create: if owner(uid) && validProfile(request.resource.data)
         && request.resource.data.username.matches('[a-z0-9_]{8,24}');
 
-      allow update: if owner(uid) && validProfile(request.resource.data)
+      allow update: if owner(uid) && unlocked() && validProfile(request.resource.data)
 
         && request.resource.data.username == resource.data.username;
 
-      allow delete: if owner(uid);
+      allow delete: if owner(uid) && unlocked();
 
     }
 
@@ -500,12 +522,12 @@ service cloud.firestore {
       // it with PERMISSION_DENIED. Schema validation remains mandatory for direct reads and all client
       // writes; callable-created encrypted records are validated before the Admin SDK publishes them.
       allow list: if signedIn() && request.auth.uid in resource.data.allowed_users;
-      allow update: if signedIn() && resource.data.owner_id == request.auth.uid
+      allow update: if signedIn() && unlocked() && resource.data.owner_id == request.auth.uid
         && request.resource.data.owner_id == resource.data.owner_id
         && request.resource.data.storage_path == resource.data.storage_path
         && validFileMetadata(request.resource.data, fileId);
       // Encrypted R2 objects must be deleted through the callable so metadata cannot be orphaned.
-      allow delete: if signedIn() && resource.data.owner_id == request.auth.uid
+      allow delete: if signedIn() && unlocked() && resource.data.owner_id == request.auth.uid
         && resource.data.keys().hasAll(['storage_path']);
     }
 
@@ -517,6 +539,12 @@ service cloud.firestore {
 
     // Upload sessions contain internal R2 identifiers and are callable-only.
     match /mediaUploads/{jobId} { allow read, write: if false; }
+
+    // Keep message links private to the sender. The revocation trigger verifies entry ownership.
+    match /noteShareOwners/{uid}/{kind}/{id} {
+      allow get, create, update, delete: if signedIn() && owner(uid) && sessionNotEnded()
+        && kind in ['entries', 'messages'];
+    }
 
     match /privateEntries/{entryId} {
       function validPrivateEntry(data) {
@@ -532,26 +560,38 @@ service cloud.firestore {
           && (!('deviceWrappedKeys' in data) || (data.deviceWrappedKeys is map && data.deviceWrappedKeys.size() <= 250))
           && (!('accountWrappedKeys' in data) || (data.accountWrappedKeys is map && data.accountWrappedKeys.keys().hasOnly(data.allowedUsers)));
       }
-      // Someone the entry was shared with may add key copies, but never change or remove one.
-      function onlyAddsKeys(field) {
-        let changes = request.resource.data.get(field, {}).diff(resource.data.get(field, {}));
-        return changes.changedKeys().size() == 0 && changes.removedKeys().size() == 0;
+      // Someone the entry was shared with may save more copies of the key they already have, for a new phone or for
+      // their own account recovery. Only the owner decides who can read it, so wrappedKeys stays as it is, and
+      // validPrivateEntry then keeps allowedUsers to the same people.
+      function readerOnlyAddsOwnCopies() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        let devices = request.resource.data.get('deviceWrappedKeys', {}).diff(resource.data.get('deviceWrappedKeys', {}));
+        let accounts = request.resource.data.get('accountWrappedKeys', {}).diff(resource.data.get('accountWrappedKeys', {}));
+        return changed.hasOnly(['allowedUsers','deviceWrappedKeys','accountWrappedKeys','updatedAt'])
+          && devices.changedKeys().size() == 0 && devices.removedKeys().size() == 0
+          && accounts.affectedKeys().hasOnly([request.auth.uid])
+          && accounts.changedKeys().size() == 0 && accounts.removedKeys().size() == 0;
+      }
+      // A reader's new device keys carry the reader's own ID and are limited, so a reader can never use up the room
+      // that the owner and the other readers need.
+      function readerDeviceKeysAreOwn() {
+        let after = request.resource.data.get('deviceWrappedKeys', {}).keys();
+        let added = after.removeAll(resource.data.get('deviceWrappedKeys', {}).keys());
+        // A device ID is URL-safe base64. Without (?s), a line break in a stored key would stop the count from matching.
+        let own = request.auth.uid + '--[A-Za-z0-9_-]{1,128}';
+        return added.size() == 0
+          || (added.join(',').matches('^' + own + '(,' + own + ')*$')
+            && !(',' + after.join(',')).matches('(?s).*(,' + request.auth.uid + '--.*){11}'));
       }
       allow read: if signedIn() && request.auth.uid in resource.data.allowedUsers;
       allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid
         && validPrivateEntry(request.resource.data);
-      allow update: if signedIn()
+      allow update: if signedIn() && unlocked()
         && request.resource.data.ownerUid == resource.data.ownerUid
         && validPrivateEntry(request.resource.data)
         && (request.auth.uid == resource.data.ownerUid ||
-          (request.auth.uid in resource.data.allowedUsers
-            && request.resource.data.ciphertext == resource.data.ciphertext
-            && request.resource.data.createdAt == resource.data.createdAt
-            && onlyAddsKeys('wrappedKeys')
-            && onlyAddsKeys('deviceWrappedKeys')
-            && onlyAddsKeys('accountWrappedKeys')
-            && request.resource.data.allowedUsers.hasAll(resource.data.allowedUsers)));
-      allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
+          (request.auth.uid in resource.data.allowedUsers && readerOnlyAddsOwnCopies() && readerDeviceKeysAreOwn()));
+      allow delete: if signedIn() && unlocked() && request.auth.uid == resource.data.ownerUid;
     }
 
     function messagingPeerAllowed(uid, username) {
@@ -584,16 +624,17 @@ service cloud.firestore {
         || (resource != null && messagingPeerAllowed(resource.data.uid, username)));
       allow list: if false;
       allow create: if owner(request.resource.data.uid) && validDirectoryEntry()
-        && ownsMessagingUsername(username);
+        && ownsMessagingUsername(username) && sessionNotEnded();
       allow update: if owner(resource.data.uid)
         && request.resource.data.uid == resource.data.uid
-        && validDirectoryEntry();
-      allow delete: if owner(resource.data.uid);
+        && validDirectoryEntry() && sessionNotEnded();
+      allow delete: if owner(resource.data.uid) && unlocked() && sessionNotEnded();
 
       // Each phone or browser keeps its own private key and publishes only its wrapping key.
+      // `unconfirmed` is set by the server and only warns chat members. It never limits access.
       match /devices/{deviceId} {
         function validMessagingDevice(data) {
-          return data.keys().hasOnly(['uid','deviceId','publicKey','platform','mgf1Digest','updatedAt'])
+          return data.keys().hasOnly(['uid','deviceId','publicKey','platform','mgf1Digest','updatedAt','unconfirmed'])
             && data.uid == get(/databases/$(database)/documents/messageDirectory/$(username)).data.uid
             && data.deviceId == deviceId
             && data.deviceId.matches('^[A-Za-z0-9_-]{16,64}$')
@@ -603,12 +644,15 @@ service cloud.firestore {
         }
         allow get, list: if signedIn() && messagingPeerAllowed(
           get(/databases/$(database)/documents/messageDirectory/$(username)).data.uid, username);
-        allow create: if owner(request.resource.data.uid) && validMessagingDevice(request.resource.data);
+        allow create: if owner(request.resource.data.uid) && !('unconfirmed' in request.resource.data) && validMessagingDevice(request.resource.data) && sessionNotEnded();
         allow update: if owner(resource.data.uid)
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.deviceId == resource.data.deviceId
-          && validMessagingDevice(request.resource.data);
-        allow delete: if owner(resource.data.uid);
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['unconfirmed'])
+          // The ID is made from the key, so a different key is a different device.
+          && request.resource.data.publicKey == resource.data.publicKey
+          && validMessagingDevice(request.resource.data) && sessionNotEnded();
+        allow delete: if owner(resource.data.uid) && unlocked() && sessionNotEnded();
       }
     }
 
@@ -634,7 +678,7 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
       allow create: if false;
       allow update: if false;
-      allow delete: if signedIn() && (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
+      allow delete: if signedIn() && unlocked() && (resource.data.senderUid == request.auth.uid || resource.data.recipientUid == request.auth.uid);
     }
 
     function validFriendship(data, friendshipId) {
@@ -772,6 +816,13 @@ service cloud.firestore {
       allow list, write: if false;
     }
 
+    // Blocked people. Only the server writes them and only the person who blocked may read them.
+    match /connectionBlocks/{ownerUid}/people/{blockedUid} {
+      allow get, list: if owner(ownerUid);
+      allow write: if false;
+    }
+    match /connectionCleanups/{cleanupId} { allow read, write: if false; }
+
     // Active live-location session markers track bounded owner-managed sharing sessions.
     match /liveLocationSessions/{ownerUid} {
       function liveLocationSessionUser() {
@@ -817,10 +868,14 @@ service cloud.firestore {
     }
 
     function validConversation(data, conversationId) {
-      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId','staffClockedOutAt','staffHandoverChoice','plansCompleted'])
+      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId','staffClockedOutAt','staffHandoverChoice','plansCompleted','keyGeneration','roomKeyGeneration','keyHistory','accountRoomKeyGeneration'])
         // Set by the server when a plan consultation ends. Without it here, later updates to that chat fail.
         && (!data.keys().hasAny(['plansCompleted']) || data.plansCompleted is bool)
         && validStaffShiftFields(data)
+        && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
+        && data.get('roomKeyGeneration', 0) is int && data.get('roomKeyGeneration', 0) >= 0
+        && data.get('roomKeyGeneration', 0) <= data.get('keyGeneration', 0)
+        && data.get('keyHistory', '') is string && data.get('keyHistory', '').size() <= 250000
         && data.friendshipId == conversationId
         && (!data.keys().hasAny(['requestSource']) || data.requestSource in ['GROUP_CHAT', 'SUPPORT_BUTTON'])
         && (!data.keys().hasAny(['sourceConversationId']) || data.sourceConversationId is string)
@@ -858,14 +913,6 @@ service cloud.firestore {
               && data.participantUsernames.keys().hasOnly(data.participantIds)));
     }
 
-    function validAdditionalConversationKeys(data) {
-      return data.participantIds.size() >= 2
-        && data.roomKeys.keys().hasAll(data.participantIds)
-        && data.roomKeys.keys().hasOnly(data.participantIds)
-        && data.participantPublicKeys.keys().hasAll(data.participantIds)
-        && data.participantPublicKeys.keys().hasOnly(data.participantIds);
-    }
-
     function validConversationKeys(data) {
       return data.roomKeys is map && data.participantPublicKeys is map
         && data.roomKeys.keys().hasAll(data.participantIds) && data.roomKeys.keys().hasOnly(data.participantIds)
@@ -874,24 +921,53 @@ service cloud.firestore {
         && data.roomKeys[data.participantIds[0]] is string && data.roomKeys[data.participantIds[0]].size() <= 1000
         && data.roomKeys[data.participantIds[1]] is string && data.roomKeys[data.participantIds[1]].size() <= 1000
         && data.participantPublicKeys[data.participantIds[0]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[0]])).data.publicKey
-        && data.participantPublicKeys[data.participantIds[1]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[1]])).data.publicKey
-        && validAdditionalConversationKeys(data);
+        && data.participantPublicKeys[data.participantIds[1]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[1]])).data.publicKey;
     }
 
-    // validConversationKeys checks members one and two; this checks changed keys of members three to six.
-    // Checking more makes large tickets exceed the 1000-expression limit and lose their key updates.
+    // validConversationKeys checks members one and two; this checks the other keys that a write changes. Each check
+    // reads a directory, and a write is allowed only a few reads and 1000 expressions.
     function publishedKeyAt(ids, names, keys, changed, index) {
       return ids.size() <= index || !(ids[index] in changed)
         || keys[ids[index]] == get(/databases/$(database)/documents/messageDirectory/$(names[ids[index]].lower())).data.publicKey;
     }
 
+    // Finds the first listed member from the third whose key changed, by halving, so chat size hardly matters.
+    function changedIndex(ids, changed) {
+      let n = ids.size();
+      let a = 18 < n && !changed.hasAny(ids[2:18]) ? 18 : 2;
+      let b = a + 8 < n && !changed.hasAny(ids[a:a + 8]) ? a + 8 : a;
+      let c = b + 4 < n && !changed.hasAny(ids[b:b + 4]) ? b + 4 : b;
+      let d = c + 2 < n && !changed.hasAny(ids[c:c + 2]) ? c + 2 : c;
+      return ids[d] in changed ? d : d + 1;
+    }
+
+    // Rules have no loops, so at most two of these members are looked up: the first one and one more.
+    function fewKeysPublished(ids, names, keys, rest) {
+      let first = changedIndex(ids, rest);
+      return rest.size() == 0 || (rest.size() <= 2
+        && keys[ids[first]] == get(/databases/$(database)/documents/messageDirectory/$(names[ids[first]].lower())).data.publicKey
+        
+        && (rest.size() == 1
+          || publishedKeyAt(ids, names, keys, rest, changedIndex(ids, rest.difference([ids[first]].toSet())))));
+    }
+
+    // A write that changes a later member's key and only a few others has each of them checked. A larger one has
+    // members three to six checked and may add keys for later members, but not replace any, unless all of the first
+    // six changed too: then everyone's keys are being renewed, as after a large chat goes a long time unopened.
     function changedKeysArePublished(data, before) {
       let ids = data.participantIds;
       let names = data.participantUsernames;
       let keys = data.participantPublicKeys;
-      let changed = keys.diff(before.get('participantPublicKeys', {})).affectedKeys();
-      return publishedKeyAt(ids, names, keys, changed, 2) && publishedKeyAt(ids, names, keys, changed, 3)
-        && publishedKeyAt(ids, names, keys, changed, 4) && publishedKeyAt(ids, names, keys, changed, 5);
+      let difference = keys.diff(before.get('participantPublicKeys', {}));
+      let changed = difference.affectedKeys();
+      return ids.size() <= 2 || (ids.size() > 6 && ids.size() <= 34 && changed.size() <= 4
+          && changed.hasAny(ids[6:ids.size()]) && !changed.hasAll(ids[0:6])
+        // Members one and two are checked already.
+        ? fewKeysPublished(ids, names, keys, changed.difference(ids[0:2].toSet()))
+        : publishedKeyAt(ids, names, keys, changed, 2) && publishedKeyAt(ids, names, keys, changed, 3)
+          && publishedKeyAt(ids, names, keys, changed, 4) && publishedKeyAt(ids, names, keys, changed, 5)
+          && (ids.size() <= 6 || changed.hasAll(ids[0:6])
+            || !difference.changedKeys().hasAny(ids[6:ids.size()])));
     }
 
     // Once a chat has history, a member's room key copy changes only when their public key changed.
@@ -921,6 +997,22 @@ service cloud.firestore {
         && (data.participantIds.size() < 2 || validAccountRoomKey(data, data.participantIds[1]));
     }
 
+    function currentChatKey(data, generation) {
+      return generation is int && generation >= 0
+        && generation == data.get('keyGeneration', 0)
+        && generation == data.get('roomKeyGeneration', 0);
+    }
+    function keptChatKeyState(after, before) {
+      return after.get('roomKeyGeneration', 0) == before.get('roomKeyGeneration', 0)
+        && after.get('keyHistory', '') == before.get('keyHistory', '');
+    }
+    // Only a server membership removal can authorize a new generation. History is re-encrypted by the new key.
+    function completedChatKeyChange(after, before) {
+      return before.get('keyGeneration', 0) > before.get('roomKeyGeneration', 0)
+        && after.get('roomKeyGeneration', 0) == before.keyGeneration
+        && (after.get('keyHistory', '').size() > 0 || before.get('lastMessageId', '') == '');
+    }
+
     match /conversations/{conversationId} {
       // Collection listeners must constrain participantIds to the authenticated UID.
       // Firestore rejects unfiltered and other-user queries because it cannot prove this predicate.
@@ -932,37 +1024,58 @@ service cloud.firestore {
       allow list: if signedIn()
         && request.auth.uid in resource.data.participantIds;
       allow create: if conversationParticipant(request.resource.data)
-        && !request.resource.data.keys().hasAny(['type','accountRoomKeys','staffClockedOutAt','staffHandoverChoice'])
+        && !request.resource.data.keys().hasAny(['type','accountRoomKeys','staffClockedOutAt','staffHandoverChoice','keyGeneration','roomKeyGeneration','keyHistory','accountRoomKeyGeneration'])
         && validConversation(request.resource.data,conversationId);
       allow update: if conversationParticipant(resource.data)
         && validConversation(request.resource.data,conversationId)
+        && request.resource.data.get('keyGeneration', 0) == resource.data.get('keyGeneration', 0)
+        && (keptChatKeyState(request.resource.data, resource.data) || completedChatKeyChange(request.resource.data, resource.data))
         && (
           (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastMessageId','lastSenderUid','updatedAt'])
             // An emptied id would make a chat with history look new and allow its keys to be reset.
             && (request.resource.data.lastMessageId != '' || resource.data.get('lastMessageId', '') == ''))
           || (!resource.data.keys().hasAny(['roomKeys','participantPublicKeys'])
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
             && validConversationKeys(request.resource.data)
             && changedKeysArePublished(request.resource.data, resource.data))
           || (resource.data.keys().hasAll(['roomKeys','participantPublicKeys'])
             && resource.data.participantPublicKeys != request.resource.data.participantPublicKeys
             && otherRoomKeysKept(request.resource.data, resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
             && validConversationKeys(request.resource.data)
             && changedKeysArePublished(request.resource.data, resource.data))
           || (resource.data.keys().hasAll(['roomKeys','participantPublicKeys'])
             && (!resource.data.keys().hasAny(['lastMessageId']) || resource.data.lastMessageId == '')
             && (!request.resource.data.keys().hasAny(['lastMessageId']) || request.resource.data.lastMessageId == '')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','updatedAt'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
             && validConversationKeys(request.resource.data)
             && changedKeysArePublished(request.resource.data, resource.data))
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','updatedAt'])
-            // Apps refresh every copy when a chat opens, so replacing is allowed but removing a member's is not.
-            && !request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
-              .removedKeys().hasAny(request.resource.data.participantIds)
+          || (completedChatKeyChange(request.resource.data, resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
+            && validConversationKeys(request.resource.data)
+            && changedKeysArePublished(request.resource.data, resource.data)
+            && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
+            && validAccountRoomKeys(request.resource.data))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
+            // Copies from before a key change, or in a chat with no messages, can all be replaced. Other current
+            // ones can be added to, not overwritten.
+            && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
+            && (resource.data.get('accountRoomKeyGeneration', 0) != resource.data.get('roomKeyGeneration', 0)
+              || (!request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
+                  .removedKeys().hasAny(request.resource.data.participantIds)
+                && (resource.data.get('lastMessageId', '') == ''
+                  || request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
+                    .changedKeys().hasOnly([request.auth.uid]))))
             && validAccountRoomKeys(request.resource.data))
         );
       allow delete: if false;
+
+      // The key copies that a key change replaced. Only the server writes them.
+      match /keyArchive/{generation} {
+        allow read: if conversationParticipant(
+          get(/databases/$(database)/documents/conversations/$(conversationId)).data) && sessionNotEnded();
+        allow write: if false;
+      }
 
       match /membershipEvents/{eventId} {
         allow read: if conversationParticipant(
@@ -974,19 +1087,24 @@ service cloud.firestore {
         function parentConversation() {
           return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
         }
-        allow read: if conversationParticipant(parentConversation());
+        allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
         allow create: if conversationParticipant(parentConversation())
           && !parentConversation().keys().hasAny(['closedAt'])
-          && request.resource.data.keys().hasOnly(['senderUid','senderUsername','body','ciphertext','deleted','sentAt','clientSentAt'])
+          && request.resource.data.keys().hasOnly(['senderUid','senderUsername','body','ciphertext','deleted','sentAt','clientSentAt','keyGeneration'])
+          && currentChatKey(parentConversation(), request.resource.data.get('keyGeneration', 0))
           && request.resource.data.senderUid == request.auth.uid
           && request.resource.data.senderUsername is string
-          && request.resource.data.senderUsername == parentConversation().participantUsernames[request.auth.uid]
+          // In a ticket the owner has a number for a name. Older apps still send the username, and the server replaces it.
+          && (request.resource.data.senderUsername == parentConversation().participantUsernames[request.auth.uid]
+            || (parentConversation().get('type', '') == 'SUPPORT' && parentConversation().ownerUid == request.auth.uid
+              && request.auth.token.email in [request.resource.data.senderUsername + '@users.olive.invalid',
+                request.resource.data.senderUsername + '@safe.olive.invalid']))
             && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() > 0
             && request.resource.data.ciphertext.size() <= 12000
             && !request.resource.data.keys().hasAny(['body'])
           && request.resource.data.deleted == false
           && request.resource.data.clientSentAt is int;
-        allow update: if conversationParticipant(parentConversation())
+        allow update: if conversationParticipant(parentConversation()) && unlocked()
           && resource.data.senderUid == request.auth.uid
           && resource.data.deleted == false && request.resource.data.deleted == true
           && ((!resource.data.keys().hasAny(['ciphertext']) && request.resource.data.body == 'Message unsent')
@@ -1006,7 +1124,9 @@ service cloud.firestore {
             .hasOnly([request.auth.uid])
           && (!(request.auth.uid in request.resource.data.reactions)
             || (request.resource.data.reactions[request.auth.uid] is string
-              && request.resource.data.reactions[request.auth.uid].size() <= 200));
+              && request.resource.data.reactions[request.auth.uid].size() <= 200
+              && currentChatKey(parentConversation(), parentConversation().get('keyGeneration', 0))
+              && (parentConversation().get('keyGeneration', 0) == 0 || request.resource.data.reactions[request.auth.uid].matches('^' + string(parentConversation().keyGeneration) + ':[A-Za-z0-9+/=]+$'))));
         allow delete: if false;
       }
 
@@ -1016,6 +1136,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/conversations/$(conversationId)).data);
         allow create, update: if conversationParticipant(
             get(/databases/$(database)/documents/conversations/$(conversationId)).data)
+          && !get(/databases/$(database)/documents/conversations/$(conversationId)).data.keys().hasAny(['closedAt'])
           && readerUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['upTo','updatedAt'])
           && request.resource.data.upTo is int
@@ -1033,12 +1154,46 @@ service cloud.firestore {
         allow create, update: if memberUid == request.auth.uid
           && conversationParticipant(pictureChat())
           && pictureChat().get('type', '') != 'SUPPORT'
-          && request.resource.data.keys().hasOnly(['ciphertext','updatedAt'])
+          && !pictureChat().keys().hasAny(['closedAt'])
+          && request.resource.data.keys().hasOnly(['ciphertext','updatedAt','keyGeneration'])
           && request.resource.data.ciphertext is string
           && request.resource.data.ciphertext.size() > 0
           && request.resource.data.ciphertext.size() <= 60000
+          && currentChatKey(pictureChat(), request.resource.data.get('keyGeneration', 0))
           && request.resource.data.updatedAt == request.time;
-        allow delete: if owner(memberUid);
+        allow delete: if owner(memberUid) && unlocked();
+      }
+
+      // Keys that protect calls. Each phone's copy is locked for that phone and again with the chat key, so the
+      // server cannot open one. A key is never changed: a newer one with the next number replaces it.
+      match /callKeys/{keyId} {
+        function callChat() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+        function validCallKey(data) {
+          return data.keys().hasOnly(['callKey','epoch','createdBy','keys','createdAt','expiresAt','keyGeneration'])
+            // The active chat key, also while a change of it is pending: a call must be able to drop a removed member
+            // at once. They get no copy of the new call key, and cannot read this collection.
+            && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
+            && data.get('keyGeneration', 0) == callChat().get('roomKeyGeneration', 0)
+            && data.createdBy == request.auth.uid
+            && data.callKey is string && data.callKey.matches('^[A-Za-z0-9-]{16,64}$')
+            && data.epoch is int && data.epoch >= 0 && data.epoch < 1000
+            && keyId == data.callKey + '_' + string(data.epoch)
+            && data.keys is map && data.keys.size() > 0 && data.keys.size() <= 500
+            && data.createdAt == request.time
+            // Old keys are deleted by themselves. The margin allows for a phone whose clock is a little off.
+            && data.expiresAt is timestamp && data.expiresAt < request.time + duration.value(3, 'd');
+        }
+        allow read: if conversationParticipant(callChat()) && callChat().get('type', '') != 'SUPPORT'
+          && !callChat().keys().hasAny(['closedAt']) && sessionNotEnded();
+        allow create: if conversationParticipant(callChat())
+          && callChat().get('type', '') != 'SUPPORT'
+          && !callChat().keys().hasAny(['closedAt'])
+          && sessionNotEnded()
+          && validCallKey(request.resource.data)
+          && (request.resource.data.epoch == 0 || exists(/databases/$(database)/documents/conversations/$(conversationId)/callKeys/$(request.resource.data.callKey + '_' + string(request.resource.data.epoch - 1))));
+        allow update, delete: if false;
       }
 
       // Conversation participants may wrap the same room key for another registered device.
@@ -1047,7 +1202,10 @@ service cloud.firestore {
           return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
         }
         function validDeviceRoomKey(data) {
-          return data.keys().hasOnly(['uid','deviceId','publicKey','wrappedKey','updatedAt'])
+          return data.keys().hasOnly(['uid','deviceId','publicKey','wrappedKey','updatedAt','keyGeneration'])
+            // A recovering device may copy the old active key while a change is pending, but never after activation.
+            && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
+            && data.get('keyGeneration', 0) == parentConversation().get('roomKeyGeneration', 0)
             && data.uid in parentConversation().participantIds
             && deviceKeyId == data.uid + '--' + data.deviceId
             && data.wrappedKey is string && data.wrappedKey.size() > 0 && data.wrappedKey.size() <= 1000;
@@ -1055,18 +1213,42 @@ service cloud.firestore {
         function registeredDeviceMatches(data) {
           return data.publicKey == get(/databases/$(database)/documents/messageDirectory/$(parentConversation().participantUsernames[data.uid])/devices/$(data.deviceId)).data.publicKey;
         }
-        allow read: if conversationParticipant(parentConversation());
-        allow create, update: if conversationParticipant(parentConversation())
-          && validDeviceRoomKey(request.resource.data)
-          && registeredDeviceMatches(request.resource.data);
-        allow delete: if false;
+        allow read: if conversationParticipant(parentConversation()) && sessionNotEnded();
+        function mayWriteDeviceKey() {
+          return conversationParticipant(parentConversation())
+            // In a closed private chat each person keeps their own history only.
+            && (request.resource.data.uid == request.auth.uid || parentConversation().get('type', '') == 'SUPPORT'
+              || !parentConversation().keys().hasAny(['closedAt']))
+            && validDeviceRoomKey(request.resource.data)
+            && registeredDeviceMatches(request.resource.data);
+        }
+        allow create: if mayWriteDeviceKey();
+        // Somebody else's copy can be filled in, or renewed after a key change, but not overwritten. A chat with
+        // no messages may still be given a new key at the same generation, so its copies can all be replaced.
+        allow update: if mayWriteDeviceKey()
+          && (resource.data.uid == request.auth.uid
+            || parentConversation().get('lastMessageId', '') == ''
+            || resource.data.get('keyGeneration', 0) < request.resource.data.get('keyGeneration', 0)
+            || resource.data.publicKey != request.resource.data.publicKey);
+        // A device that cannot open its copy removes it, so another member can give it a working one.
+        allow delete: if conversationParticipant(parentConversation()) && resource.data.uid == request.auth.uid && unlocked()
+          && sessionNotEnded();
       }
     }
 
     match /emergencyReports/{id} {
-      allow read: if request.auth != null &&
-        (request.auth.token.role == 'ADMIN' || resource.data.ownerUid == request.auth.uid);
+      allow read: if owner(resource.data.ownerUid) || currentAdmin();
       allow write: if false;
+    }
+    // Who is answering an emergency, and its timers. Admins only: the person who asked for help must not be able to
+    // read it. Only the server writes it. Delivery records stay hidden.
+    match /emergencyResponses/{id} {
+      allow read: if currentAdmin();
+      allow write: if false;
+      match /events/{eventId} {
+        allow read: if currentAdmin();
+        allow write: if false;
+      }
     }
     // Login device alerts, email delivery logs/cooldowns, and release metadata are server-only.
     match /accountLoginDevices/{uid}/{document=**} { allow read, write: if false; }

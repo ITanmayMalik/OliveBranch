@@ -13,6 +13,10 @@ import com.olive.app.data.account.DeliveryAddress
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.ChatSubscription
 import com.olive.app.data.messaging.Friend
+import com.olive.app.location.AlwaysLocationSharing
+import com.olive.app.location.AlwaysShareRow
+import com.olive.app.location.LiveLocationCleanup
+import com.olive.app.location.OpenedShare
 import com.olive.app.security.EncryptionUtils
 import com.olive.app.security.KeyManager
 import java.io.IOException
@@ -321,200 +325,86 @@ private class LiveLocationSharingDataSource(
         friends: List<Friend>,
         onUpdate: (List<MapLocationPoint>) -> Unit
     ): ChatSubscription {
-        val points = mutableMapOf<String, MapLocationPoint>()
-        val database = runCatching(databaseProvider).getOrNull()
-            ?: return ChatSubscription { }
-        val trails = mutableMapOf<String, MutableMap<String, LocationTrailPoint>>()
-        /**
-         * Sends recent or last known locations to the map after an update.
-         */
-        fun publish() =
-            onUpdate(points.values.filter { it.lastKnown || System.currentTimeMillis() - it.updatedAt < 5 * 60_000 }
-                .sortedBy { it.name })
+        val database = runCatching(databaseProvider).getOrNull() ?: return ChatSubscription { }
+        return LiveFriendObserver(currentUid, friends, firestore, database, onUpdate)
+    }
 
-        /**
-         * Adds the recent route trail to a live location update when it is available.
-         *
-         * @param uid UID of the friend whose trail is attached to the live point.
-         */
-        fun attachTrail(uid: String) {
-            val trail = trails[uid].orEmpty().values.sortedBy { it.updatedAt }
-            points[uid]?.let {
-                points[uid] = it.copy(trail = trail)
-                publish()
-            }
-        }
+    /**
+     * Writes an empty share, so contacts can follow it before the first position arrives. It also clears the old trail.
+     *
+     * @param ownerUid UID of the account that starts sharing.
+     * @param recipientUids Contacts who may read the share.
+     * @param expiresAt End of the share in the server's time.
+     */
+    suspend fun openShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) {
+        val database = databaseProvider()
+        ServerClock.watch(database)
+        database.reference.updateChildren(
+            mapOf<String, Any?>(
+                "liveLocations/$ownerUid" to mapOf(
+                    // No key opens this text, so every app version shows nothing until a real position replaces it.
+                    "ciphertext" to "pending",
+                    "updatedAt" to System.currentTimeMillis(),
+                    "active" to true,
+                    "expiresAt" to expiresAt,
+                    // The server deletes the trail at this time and then takes this field away.
+                    "trailExpiresAt" to expiresAt,
+                    "authorized" to recipientUids.associateWith { true },
+                ),
+                "liveLocationTrails/$ownerUid" to null,
+            )
+        ).await()
+    }
 
-        val liveListeners = mutableMapOf<String, LiveSubscription>()
-        val shareListeners = friends.map { friend ->
-            firestore.collection("liveLocationShares").document(friend.uid).collection("recipients")
-                .document(currentUid)
-                .addSnapshotListener { share, _ ->
-                    liveListeners.remove(friend.uid)?.close()
-                    points.remove(friend.uid)
-                    trails.remove(friend.uid)
-                    publish()
-                    if (share?.exists() != true) return@addSnapshotListener
-                    val key =
-                        runCatching { KeyManager.unwrapKey(checkNotNull(share.getString("wrappedKey"))) }.getOrNull()
-                            ?: return@addSnapshotListener
-                    val reference = database.reference.child("liveLocations").child(friend.uid)
-                    val trailQuery =
-                        database.reference.child("liveLocationTrails").child(friend.uid)
-                            .orderByChild("updatedAt")
-                            .startAt((System.currentTimeMillis() - TRAIL_WINDOW_MILLIS).toDouble())
-                    val listener = object : ValueEventListener {
-                        /**
-                         * Updates the map when Firebase reports a new live location.
-                         *
-                         * @param snapshot Snapshot of the friend's live location node, with updatedAt, ciphertext, and active fields.
-                         */
-                        override fun onDataChange(snapshot: DataSnapshot) {
-                            val updated =
-                                snapshot.child("updatedAt").getValue(Long::class.java) ?: 0L
-                            val active =
-                                snapshot.child("active").getValue(Boolean::class.java) == true
-                            val decoded = runCatching {
-                                JSONObject(
-                                    EncryptionUtils.decryptText(
-                                        checkNotNull(
-                                            snapshot.child("ciphertext")
-                                                .getValue(String::class.java)
-                                        ), key
-                                    )
-                                )
-                            }.getOrNull()
-                            if (decoded != null && snapshot.child("authorized").child(currentUid)
-                                    .getValue(Boolean::class.java) == true
-                            )
-                                points[friend.uid] = MapLocationPoint(
-                                    friend.uid,
-                                    decoded.optString("name", friend.username),
-                                    decoded.getDouble("latitude"),
-                                    decoded.getDouble("longitude"),
-                                    updated,
-                                    active,
-                                    decoded.optDouble("accuracy").takeIf { !it.isNaN() }?.toFloat(),
-                                    !active,
-                                    trails[friend.uid].orEmpty().values.sortedBy { it.updatedAt })
-                            else points.remove(friend.uid)
-                            publish()
-                        }
+    /**
+     * Writes an empty share for one contact. It replaces what this contact had before.
+     *
+     * @param durationMillis How long new places may follow, or zero for no end.
+     */
+    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String, durationMillis: Long): OpenedShare {
+        require(friend.uid != ownerUid)
+        val key = EncryptionUtils.generateSymmetricKey()
+        val wrapped = KeyManager.wrapKey(key, friendPublicKey(firestore, friend))
+        val database = databaseProvider()
+        ServerClock.watch(database)
+        val share = database.reference.child(AlwaysLocationSharing.PATH).child(ownerUid).child(friend.uid)
+        // An answer from the server also means that the difference between the two clocks is known.
+        val expiresAt = if (durationMillis <= 0L) 0L else share.get().await().let { ServerClock.now() + durationMillis }
+        share.setValue(
+            mapOf<String, Any?>(
+                "shareId" to shareId,
+                "wrappedKey" to wrapped,
+                "ciphertext" to LiveLocationCleanup.NO_PLACE,
+                "updatedAt" to ServerValue.TIMESTAMP,
+                "active" to false,
+                "expiresAt" to expiresAt.takeIf { it > 0L },
+            )
+        ).await()
+        return OpenedShare(key, expiresAt)
+    }
 
-                        /**
-                         * Reports a Firebase listener error and stops waiting for location updates.
-                         *
-                         * @param error Database error reported when the live location listener is cancelled.
-                         */
-                        override fun onCancelled(error: DatabaseError) {
-                            points.remove(friend.uid)
-                            publish()
-                        }
-                    }
-                    val trailListener = object : ChildEventListener {
-                        /**
-                         * Adds a new route point from Firebase to the map trail.
-                         *
-                         * @param snapshot Trail point node added in Firebase.
-                         */
-                        override fun onChildAdded(
-                            snapshot: DataSnapshot,
-                            previousChildName: String?
-                        ) = update(snapshot)
-
-                        /**
-                         * Replaces a route point after Firebase reports an edit.
-                         *
-                         * @param snapshot Trail point node whose values changed in Firebase.
-                         */
-                        override fun onChildChanged(
-                            snapshot: DataSnapshot,
-                            previousChildName: String?
-                        ) = update(snapshot)
-
-                        /**
-                         * Removes a route point that was deleted from Firebase.
-                         *
-                         * @param snapshot Trail point node removed in Firebase.
-                         */
-                        override fun onChildRemoved(snapshot: DataSnapshot) {
-                            trails[friend.uid]?.remove(snapshot.key)
-                            attachTrail(friend.uid)
-                        }
-
-                        /**
-                         * Reorders a route point when Firebase changes its position.
-                         *
-                         * @param snapshot Trail point node whose position in the list changed.
-                         */
-                        override fun onChildMoved(
-                            snapshot: DataSnapshot,
-                            previousChildName: String?
-                        ) = Unit
-
-                        /**
-                         * Reports a Firebase listener error and stops waiting for location updates.
-                         *
-                         * @param error Database error reported when the trail listener is cancelled.
-                         */
-                        override fun onCancelled(error: DatabaseError) = Unit
-                        /**
-                         * Rebuilds the visible route trail whenever Firebase changes a point.
-                         *
-                         * @param snapshot Trail point node carrying an encrypted position and its updatedAt time.
-                         */
-                        private fun update(snapshot: DataSnapshot) {
-                            val updated =
-                                snapshot.child("updatedAt").getValue(Long::class.java) ?: return
-                            if (updated < System.currentTimeMillis() - TRAIL_WINDOW_MILLIS) return
-                            val decoded = runCatching {
-                                JSONObject(
-                                    EncryptionUtils.decryptText(
-                                        checkNotNull(
-                                            snapshot.child("ciphertext")
-                                                .getValue(String::class.java)
-                                        ), key
-                                    )
-                                )
-                            }.getOrNull() ?: return
-                            trails.getOrPut(friend.uid) { mutableMapOf() }[snapshot.key.orEmpty()] =
-                                LocationTrailPoint(
-                                    decoded.getDouble("latitude"),
-                                    decoded.getDouble("longitude"),
-                                    updated
-                                )
-                            attachTrail(friend.uid)
-                        }
-                    }
-                    liveListeners[friend.uid] =
-                        LiveSubscription(reference, listener, trailQuery, trailListener)
-                    reference.addValueEventListener(listener)
-                    trailQuery.addChildEventListener(
-                        trailListener
+    /** Follows the owner's own always-on shares, including any that were started on another phone. */
+    fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit): ChatSubscription {
+        val database = runCatching(databaseProvider).getOrNull() ?: return ChatSubscription { }
+        ServerClock.watch(database)
+        val shares = database.reference.child(AlwaysLocationSharing.PATH).child(ownerUid)
+        val listener = object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) = onUpdate(
+                snapshot.children.mapNotNull { row ->
+                    val started = row.child("ciphertext").value != LiveLocationCleanup.NO_PLACE
+                    AlwaysShareRow(
+                        row.key ?: return@mapNotNull null,
+                        row.child("shareId").value as? String ?: return@mapNotNull null,
+                        (row.child("updatedAt").value as? Number)?.toLong()?.takeIf { started } ?: 0L,
+                        (row.child("expiresAt").value as? Number)?.toLong() ?: 0L,
                     )
                 }
-        }
-        return ChatSubscription {
-            shareListeners.forEach { it.remove() }
-            liveListeners.values.forEach(LiveSubscription::close)
-        }
-    }
+            )
 
-    private data class LiveSubscription(
-        val location: DatabaseReference, val locationListener: ValueEventListener,
-        val trail: Query, val trailListener: ChildEventListener
-    ) {
-        /**
-         * Location sharing. Closes the active feature. It listens for new data and stops listening when the screen closes.
-         */
-        fun close() {
-            location.removeEventListener(locationListener)
-            trail.removeEventListener(trailListener)
+            override fun onCancelled(error: DatabaseError) = Unit
         }
-    }
-
-    private companion object {
-        const val TRAIL_WINDOW_MILLIS = 30 * 60_000L
+        shares.addValueEventListener(listener)
+        return ChatSubscription { shares.removeEventListener(listener) }
     }
 }
 
@@ -548,6 +438,27 @@ internal interface LocationSharingDataSource {
      * @param friends Friends who should receive the live location key.
      */
     suspend fun setLiveRecipients(ownerUid: String, friends: List<Friend>): SecretKey?
+    /**
+     * Puts an empty live share on the server before contacts receive its key.
+     *
+     * @param ownerUid UID of the account that starts sharing.
+     * @param recipientUids Contacts who may read the share.
+     * @param expiresAt End of the share in the server's time.
+     */
+    suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) = Unit
+
+    /**
+     * Puts an empty share on the server for one contact.
+     *
+     * @param shareId Names the share.
+     * @param durationMillis How long new places may follow, or zero for no end.
+     */
+    suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String, durationMillis: Long): OpenedShare =
+        throw UnsupportedOperationException()
+
+    /** Follows the owner's shares with single contacts. */
+    fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit): ChatSubscription = ChatSubscription { }
+
     /**
      * Records or clears active live location session metadata for notification scheduling.
      *
@@ -632,6 +543,18 @@ internal class LocationSharingRepository private constructor(
      */
     override suspend fun setLiveRecipients(ownerUid: String, friends: List<Friend>) =
         liveLocations.setRecipients(ownerUid, friends)
+
+    /**
+     * Puts an empty live share on the server before contacts receive its key.
+     */
+    override suspend fun openLiveShare(ownerUid: String, recipientUids: Set<String>, expiresAt: Long) =
+        liveLocations.openShare(ownerUid, recipientUids, expiresAt)
+
+    override suspend fun openAlwaysShare(ownerUid: String, friend: Friend, shareId: String, durationMillis: Long) =
+        liveLocations.openAlwaysShare(ownerUid, friend, shareId, durationMillis)
+
+    override fun observeAlwaysShares(ownerUid: String, onUpdate: (List<AlwaysShareRow>) -> Unit) =
+        liveLocations.observeAlwaysShares(ownerUid, onUpdate)
 
     /**
      * Records or clears live location session timing and recipient metadata.

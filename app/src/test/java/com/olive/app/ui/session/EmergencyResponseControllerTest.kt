@@ -62,6 +62,38 @@ class EmergencyResponseControllerTest {
     }
 
     @Test
+    fun assignmentsComeOnlyFromTheServerAndSkipFinishedEmergencies() {
+        val firestore = FirestoreTestDriver()
+        val controller = EmergencyResponseController(RuntimeEnvironment.getApplication())
+        firestore.records["emergencyResponses/waiting"] = mapOf("open" to true, "round" to 3L, "assignedUid" to "")
+        firestore.records["emergencyResponses/asked"] = mapOf(
+            "open" to true, "round" to 1L, "assignedUid" to "admin", "assignedName" to "Ana", "assignedAt" to 10L,
+            "askedAt" to 20L, "answerBy" to 30L, "unanswered" to true,
+            "suggestedUid" to "ben", "suggestedName" to "Ben", "readersKnown" to true,
+            "readers" to listOf(mapOf("uid" to "ben", "name" to "Ben")),
+        )
+        firestore.records["emergencyResponses/finished"] = mapOf("open" to false, "assignedUid" to "admin")
+        mockStatic(FirebaseFirestore::class.java).use { sdk ->
+            sdk.`when`<FirebaseFirestore> { FirebaseFirestore.getInstance() }.thenReturn(firestore.db)
+            val updates = mutableListOf<List<EmergencyAssignment>>()
+            var stale = 0
+            controller.observeAssignments(updates::add, {}, { stale++ }).also {
+                firestore.emit("emergencyResponses", cached = true)
+                assertTrue(updates.isEmpty())
+                assertEquals(1, stale)
+                firestore.emit("emergencyResponses")
+            }.close()
+            assertEquals(
+                setOf(
+                    EmergencyAssignment("waiting", round = 3L),
+                    EmergencyAssignment("asked", 1L, "admin", "Ana", 10L, 20L, 30L, true, "ben", "Ben", mapOf("ben" to "Ben")),
+                ),
+                updates.single().toSet(),
+            )
+        }
+    }
+
+    @Test
     fun resolvingAnAlertRequiresTheSameAuthenticatedAccount() = runBlocking<Unit> {
         val auth = mock(FirebaseAuth::class.java)
         val user = mock(FirebaseUser::class.java)

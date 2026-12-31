@@ -16,10 +16,10 @@ import com.olive.app.security.*
 import com.olive.app.notification.LocalNotificationEventHandler
 import com.olive.app.data.messaging.ChatConversation
 import com.olive.app.data.network.hasValidatedInternetConnection
-import com.olive.app.data.network.persistentInstallationId
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,10 +70,11 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
     /**
      * Checks whether the current screen can keep messaging listeners active.
      *
-     * @return True when the Safe App is open or a staff or admin account is in its portal.
+     * @return True when the Safe App is open or a staff or admin account is in its portal. Listeners that were
+     * already running also stay current behind the app lock, which shows none of their data.
      */
     private fun messagingScreenActive() = with(runtime.state) {
-        screen == SessionScreen.Safe ||
+        screen == SessionScreen.Safe || screen == SessionScreen.Locked ||
                 (screen == SessionScreen.Portal && accountRole in setOf(AccountRole.STAFF, AccountRole.ADMIN))
     }
     /**
@@ -171,7 +172,12 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                     }
                     if (showFeedback) message = null
                     observeConversations(device.uid, ::isCurrentListener)
+                    // The screen's own list can be empty or old, so this one is kept apart. An empty list ends all sharing.
+                    var friendsConfirmed = false
+                    var latestFriends = emptyList<com.olive.app.data.messaging.Friend>()
                     socialSubscription = repository.observeSocial(device.uid, { social ->
+                        latestFriends = social.friends
+                        if (isCurrentListener() && friendsConfirmed) connections.friendsChanged(device.uid, social.friends)
                         if (isCurrentListener() && messagingScreenActive()) {
                             friends = social.friends
                             incomingFriendRequests = social.incoming.filter { it.recipientUid == device.uid }
@@ -188,7 +194,9 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
                             message = application.errorWithReason(R.string.fb_errchat_load_friends, repository.lastListenerError)
                         }
                     }, {
+                        friendsConfirmed = true
                         if (isCurrentListener()) {
+                            connections.friendsChanged(device.uid, latestFriends)
                             waitingForSocial = false
                             updateIndexLoading()
                         }
@@ -433,6 +441,9 @@ internal class SessionMessaging(private val runtime: SessionRuntime) {
             if (verifiedMessagingIdentityMarker == marker &&
                 !shouldRegisterMessagingIdentity(savedMarker, identity, publicKey.encoded)
             ) return
+            // First, so the server knows that this chat key and this phone are one device.
+            if (!localMode) runCatching { withTimeoutOrNull(5_000) { accountDevices.report(registerOnly = true) } }
+                .onFailure { if (it is CancellationException) throw it }
             messagingRepository?.registerUser(identity, publicKey)
             cloudState.edit { putString("registered_identity", marker) }
             verifiedMessagingIdentityMarker = marker
@@ -491,10 +502,8 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
             if (creatingIdentity) runtime.pendingIdentity = identity
 
             if (!runtime.localMode) {
-                val signInDeviceId = persistentInstallationId(runtime.application, "olive_device_signin", "signin_device_id")
-                runtime.scope.launch {
-                    runCatching { runtime.accounts.recordDeviceSignIn(signInDeviceId, registerOnly = create) }
-                }
+                com.olive.app.data.account.ThisDevice.setReconnectNeeded(runtime.application, null)
+                runtime.scope.launch { runCatching { runtime.accountDevices.report(registerOnly = create) } }
             }
 
             // A new account has no profile to download yet.
@@ -560,6 +569,11 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
             )
             return false
         }
+        if (create && InputPolicy.reservedUsername(username)) {
+            state.credentialFieldError = CredentialFieldError.InvalidUsername
+            state.failInput(runtime.application.getString(R.string.err_username_reserved))
+            return false
+        }
         if (create && !InputPolicy.passwordExcludesUsername(password, username)) {
             state.failInput(runtime.application.getString(R.string.password_excludes_username))
             return false
@@ -606,7 +620,9 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
         val usernameUnavailable = create && (
             failure is FirebaseAuthUserCollisionException ||
                 (failure is FirebaseFunctionsException &&
-                    failure.code == FirebaseFunctionsException.Code.ALREADY_EXISTS) ||
+                    (failure.code == FirebaseFunctionsException.Code.ALREADY_EXISTS ||
+                        (failure.code == FirebaseFunctionsException.Code.INVALID_ARGUMENT &&
+                            details == "Choose another username."))) ||
                 (failure is IllegalStateException && details.contains("unavailable", ignoreCase = true))
             )
         val incorrectLogin = !create && (
@@ -643,7 +659,10 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
     private suspend fun loadProfile(identity: AccountIdentity): UserProfile? {
         val remote = runtime.accounts.profile(identity)
         return withContext(Dispatchers.IO) {
-            if (runtime.store.pendingSync(identity.uid)) runtime.store.profile(identity.uid) else remote
+            if (runtime.store.pendingSync(identity.uid)) runtime.store.profile(identity.uid)
+            // The account never holds the secret word, so signing in again uses the one chosen on this phone.
+            else remote?.takeIf { it.role == AccountRole.USER && it.triggerHash.isBlank() }
+                ?.copy(triggerHash = runtime.store.savedTrigger(identity.uid)) ?: remote
         }
     }
 
@@ -718,6 +737,7 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
     private suspend fun openReturningNonUser(identity: AccountIdentity, profile: UserProfile) {
         val enrolled = withContext(Dispatchers.IO) { runtime.store.enrollWithoutPin(identity, profile) }
         runtime.enrollment = enrolled
+        runtime.appLock.allowSetup(enrolled.uid)
         val state = runtime.state
         state.archivedConversationIds = withContext(Dispatchers.IO) {
             runtime.store.archivedConversationIds(enrolled.uid)

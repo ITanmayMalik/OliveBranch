@@ -166,7 +166,7 @@ const locationsFixture: Record<string, AdminLiveLocation> = {
     longitude: -113.4938,
     accuracy: 10,
     active: true,
-    updatedAt: 1700000000000,
+    updatedAt: Date.now(),
   },
   "u-last": {
     uid: "u-last",

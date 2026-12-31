@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The lock page of Safe Contacts, Staff and Admins. It must never name a person, message or alert. -->
+    <string name="app_lock_title">Déverrouillez l’application</string>
+    <string name="app_lock_setup_title">Configurez un verrou</string>
+    <string name="app_lock_setup_body">Vous en aurez besoin à chaque ouverture de l’application et après une minute d’absence.</string>
+    <string name="app_lock_confirm_title">Confirmez votre identité</string>
+    <string name="app_lock_confirm_body">Ce compte a maintenant besoin d’un verrou. Confirmez d’abord votre identité, pour que personne d’autre ayant ce téléphone en main ne puisse le choisir.</string>
+    <string name="app_lock_phone_choice">Utilisez l’empreinte, le visage, le code PIN, le schéma ou le mot de passe de ce téléphone. Toute personne qui peut déverrouiller ce téléphone pourra alors ouvrir l’application.</string>
+    <string name="app_lock_use_phone">Utiliser le verrou du téléphone</string>
+    <string name="app_lock_phone_help">Utilisez votre empreinte, votre visage, ou le code PIN, le schéma ou le mot de passe de ce téléphone.</string>
+    <string name="app_lock_phone_prompt">Confirmez votre identité pour ouvrir l’application.</string>
+    <string name="app_lock_phone_missing">Ce téléphone n’a plus de verrouillage d’écran. Activez-le dans les paramètres Android, puis réessayez.</string>
+    <string name="app_lock_phone_failed">Le verrou de votre téléphone n’a pas pu être vérifié. L’application reste verrouillée. Réessayez.</string>
+    <string name="app_lock_password_help">Vous pouvez aussi entrer le mot de passe de votre compte et choisir un code PIN. Une connexion Internet est nécessaire.</string>
+    <string name="app_lock_password_failed">Votre mot de passe n’a pas pu être vérifié. L’application reste donc verrouillée.</string>
+    <string name="app_lock_confirm">Continuer</string>
+    <string name="app_lock_save_pin">Enregistrer le code PIN</string>
+    <string name="app_lock_wait">Trop d’essais incorrects. Réessayez dans %1$s.</string>
+    <string name="app_lock_forgot">Code PIN oublié?</string>
+    <string name="app_lock_cannot_unlock">Impossible de déverrouiller?</string>
+    <string name="app_lock_sign_out_help">Déconnectez-vous, puis reconnectez-vous avec votre mot de passe et configurez un nouveau verrou. La connexion nécessite Internet. Les brouillons et les messages non envoyés seront supprimés de ce téléphone.</string>
+    <string name="app_lock_sign_out_admin">Après la déconnexion, ce téléphone ne recevra aucune nouvelle alerte jusqu’à votre prochaine connexion.</string>
+    <string name="app_lock_signing_out">Déconnexion…</string>
+    <string name="app_lock_settings">Verrou de l’application</string>
+    <string name="app_lock_change">Modifier le verrou</string>
+    <string name="app_lock_change_help">Choisissez un nouveau code PIN ou utilisez le verrou de ce téléphone. Vous devrez d’abord déverrouiller l’application.</string>
+</resources>

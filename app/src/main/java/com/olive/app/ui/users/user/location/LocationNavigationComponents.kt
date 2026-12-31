@@ -499,10 +499,16 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, onSelected: (Long) -> Un
  *
  * @param onDismiss Runs when the user dismisses the dialog.
  * @param inWindow Whether the dialog is hosted in the current window.
+ * @param showTestDuration Whether the ten second option for testing is offered.
  * @param onSelected Receives the selected sharing duration in milliseconds.
  */
 @Composable
-internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSelected: (Long) -> Unit) {
+internal fun ShareDurationDialog(
+    onDismiss: () -> Unit,
+    inWindow: Boolean,
+    showTestDuration: Boolean = ShareDurationPolicy.offersTestDuration(),
+    onSelected: (Long) -> Unit,
+) {
     var custom by remember { mutableStateOf("") }
     val customDuration = ShareDurationPolicy.customDurationMilliseconds(custom)
     val bodyContent: @Composable () -> Unit = {
@@ -510,7 +516,8 @@ internal fun ShareDurationDialog(onDismiss: () -> Unit, inWindow: Boolean, onSel
             Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OliveFilledTonalButton(
+            Text(stringResource(R.string.location_kept_notice), Modifier.testTag("location_kept_notice"))
+            if (showTestDuration) OliveFilledTonalButton(
                 onClick = { onSelected(ShareDurationPolicy.TEST_DURATION_MILLISECONDS) },
                 border = null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("location_duration_10_seconds"),

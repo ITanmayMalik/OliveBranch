@@ -1,17 +1,21 @@
 // Users and support staff: checks who can read or edit a safety plan.
 const {HttpsError} = require("firebase-functions/v2/https");
-const {auth, db} = require("./firebaseAdminClient");
-const {text, roleFromUser} = require("./accountPolicy");
+const {db} = require("./firebaseAdminClient");
+const {roleFromUser} = require("./accountPolicy");
+const {ORGANIZATION_ROLES, callerAccount, requireCurrentSession} = require("./accountSessions");
+const {usernameOrBlank} = require("./accountUsername");
 
 // Authenticates a safety-plan caller and returns only server-trusted identity details.
 async function safetyCaller(request) {
-  if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
-  const user = await auth.getUser(request.auth.uid);
-  if (user.disabled) throw new HttpsError("permission-denied", "Account disabled.");
+  const user = await callerAccount(request);
   // Organization privileges come from Admin-issued Auth claims, never from an editable profile or request body.
   const role = roleFromUser(user);
   if (!["USER", "SAFE_CONTACT", "STAFF", "ADMIN"].includes(role)) throw new HttpsError("permission-denied", "Safety plan access is unavailable for this role.");
-  return {uid: user.uid, role, name: text(user.displayName, 120) || ""};
+  // Never for Users: an ended session must not stop someone who is asking for help.
+  if (ORGANIZATION_ROLES.includes(role) || ORGANIZATION_ROLES.includes(request.auth.token?.role)) {
+    await requireCurrentSession(request);
+  }
+  return {uid: user.uid, role, name: await usernameOrBlank(user.uid)};
 }
 
 // Validates an owner ID before creating its Firestore safety-plan reference.
@@ -20,11 +24,11 @@ function planReference(ownerUid) {
   return db.collection("safetyPlans").doc(ownerUid);
 }
 
-// Allows owners, assigned consulting staff, and admins to edit a safety plan.
+// Allows owners and the staff member or admin assigned to the open consultation to edit a safety plan.
 function canEdit(caller, plan, ownerUid) {
   return (caller.role === "USER" && caller.uid === ownerUid) ||
     (caller.role === "STAFF" && plan?.staffUid === caller.uid && plan?.consultationRequested === true) ||
-    caller.role === "ADMIN";
+    (caller.role === "ADMIN" && plan?.adminUid === caller.uid && plan?.consultationRequested === true);
 }
 
 // Adds approved safe contacts to the roles that may read a safety plan.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_not_protected">This call could not be encrypted, so it was stopped. Open the chat and try again.</string>
+    <string name="call_update_app">Update the app to make or answer calls.</string>
+    <string name="call_other_app_outdated">The call could not connect because the other person needs to update their app.</string>
+    <string name="call_microphone_lost">The connection was interrupted, so your microphone is off. Unmute to be heard.</string>
+</resources>

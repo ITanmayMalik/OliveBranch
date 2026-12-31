@@ -3,7 +3,7 @@
     <string name="account_history_load_failed">No se pudieron leer los datos guardados en este teléfono. Cierre esta página y ábrala de nuevo. Si sigue pasando, reinicie el teléfono.</string>
     <string name="chat_attachment_sender">De %s</string>
     <string name="dob_spoken_range">Años de %1$s a %2$s</string>
-    <string name="emergency_admin_notification">Alerta de emergencia. Abre Respuesta de emergencia para ver el informe y el mapa en directo.</string>
+    <string name="emergency_admin_notification">Alerta de emergencia. Abre Respuesta de emergencia para ver el informe y el mapa.</string>
     <string name="emergency_alerts_load_failed">No se pudieron actualizar las solicitudes de emergencia. Comprueba la conexión.</string>
     <string name="emergency_report_device_verification_failed">Falló la verificación de la aplicación. Ábrela de nuevo e inténtalo otra vez. Las versiones de depuración deben registrarse en Firebase App Check.</string>
     <string name="emergency_response_active">Activas</string>
@@ -15,7 +15,7 @@
     <string name="emergency_response_resolve">Marcar como resuelta</string>
     <string name="emergency_response_resolved">Resueltas</string>
     <string name="emergency_response_title">Respuesta de emergencia</string>
-    <string name="emergency_response_track">Seguir ubicación en directo</string>
+    <string name="emergency_response_track">Ver ubicación en el mapa</string>
     <string name="emergency_response_waiting_pdf">Informe pendiente de subida</string>
     <string name="hotline_available_247">Disponible las 24 horas, todos los días</string>
     <string name="hotline_filter_247">Solo 24/7</string>

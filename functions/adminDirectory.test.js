@@ -15,7 +15,10 @@ function prepared() {
 test("finished onboarding fills the caller's own directory row", async () => {
   const f = prepared();
   const api = f.load("publicAccounts");
+  f.profiles.get("self").triggerHash = "a".repeat(64);
   assert.deepEqual(await api.syncAccountSummary({auth: {uid: "self"}}), {updated: true});
+  // An older app may upload the secret word's check value with every save. It is taken out again here.
+  assert.equal(f.profiles.get("self").triggerHash, "");
   const row = f.records.get("accountDirectory/self_signup");
   assert.equal(row.fullName, "Sample Person");
   assert.equal(row.contactEmail, "self@example.invalid");

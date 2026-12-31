@@ -19,6 +19,12 @@ const pages = [
     file: "./docs/1-start-here/1.3-configuration.md",
   },
   {
+    section: "Start Here",
+    title: "Safety Behavior & Limits",
+    slug: "safety-current",
+    file: "./docs/1-start-here/1.4-safety.md",
+  },
+  {
     section: "Android App",
     title: "Features & Screenshots",
     slug: "features",

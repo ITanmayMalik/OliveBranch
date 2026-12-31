@@ -72,7 +72,15 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
         val outcome = MessageQueueDrainer(
             store = store,
             activeOwnerUid = { FirebaseAuth.getInstance().currentUser?.uid },
-            deliver = delivery::deliver,
+            deliver = { message ->
+                conversations.prepareChatKeyChange(message.conversationId)
+                val refreshed = repository.refreshOutgoing(message)
+                val persisted = store.updateIfPresent(message.id) { current ->
+                    if (current.ciphertext != message.ciphertext || current.keyGeneration != message.keyGeneration) current
+                    else refreshed.copy(status = current.status, attemptCount = current.attemptCount, failureCode = current.failureCode)
+                }
+                if (persisted != null) delivery.deliver(persisted)
+            },
             classifyFailure = ::messageDeliveryFailure,
             reportFailure = ::reportMessageDeliveryFailure,
         ).drain(ownerUid, conversationId)
@@ -337,6 +345,7 @@ data class OutgoingMessage(
     val attemptCount: Int = 0,
     val failureCode: String? = null,
     val attachment: OutgoingAttachment? = null,
+    val keyGeneration: Long = 0L,
 ) {
     init {
         require(id.isNotBlank() && ownerUid.isNotBlank() && conversationId.isNotBlank())
@@ -397,6 +406,7 @@ internal fun prepareOutgoingMessage(
     conversationId = conversationId,
     senderUsername = sender.username.trim().lowercase(),
     ciphertext = EncryptionUtils.encryptText(sanitizedMessageBody(text), roomKey),
+    keyGeneration = roomKey.chatGeneration,
     clientSentAt = now,
 )
 
@@ -411,6 +421,7 @@ data class EncryptedChatMessage(
     val deleted: Boolean = false,
     // Encrypted reaction by member uid.
     val reactions: Map<String, String> = emptyMap(),
+    val keyGeneration: Long = 0L,
 )
 
 data class CachedChatAccess(
@@ -443,6 +454,10 @@ internal fun ChatConversation.toCacheJson() = JSONObject().apply {
     put("closedAt", closedAt)
     put("staffClockedOutAt", staffClockedOutAt)
     put("staffHandoverChoice", staffHandoverChoice)
+    put("createdAt", createdAt)
+    put("keyGeneration", keyGeneration)
+    put("roomKeyGeneration", roomKeyGeneration)
+    put("keyHistory", keyHistory)
 }
 
 /**
@@ -476,6 +491,10 @@ internal fun conversationFromCacheJson(value: JSONObject): ChatConversation {
         closedAt = value.optLong("closedAt"),
         staffClockedOutAt = value.optLong("staffClockedOutAt"),
         staffHandoverChoice = value.optString("staffHandoverChoice"),
+        createdAt = value.optLong("createdAt"),
+        keyGeneration = value.optLong("keyGeneration"),
+        roomKeyGeneration = value.optLong("roomKeyGeneration"),
+        keyHistory = value.optString("keyHistory"),
     )
 }
 
@@ -489,6 +508,7 @@ internal fun EncryptedChatMessage.toCacheJson() = JSONObject().apply {
     put("senderUid", senderUid)
     put("senderUsername", senderUsername)
     put("ciphertext", ciphertext)
+    put("keyGeneration", keyGeneration)
     put("sentAt", sentAt)
     put("deleted", deleted)
     if (reactions.isNotEmpty()) put("reactions", JSONObject(reactions))
@@ -504,6 +524,7 @@ internal fun encryptedMessageFromCacheJson(value: JSONObject) = EncryptedChatMes
     senderUid = value.getString("senderUid"),
     senderUsername = value.optString("senderUsername"),
     ciphertext = value.optString("ciphertext"),
+    keyGeneration = value.optLong("keyGeneration"),
     sentAt = value.getLong("sentAt"),
     deleted = value.optBoolean("deleted"),
     reactions = value.optJSONObject("reactions")?.let { saved ->
@@ -663,16 +684,17 @@ internal class SupportRepository(
     }
 
     /**
-     * Adds one accepted contact while the server keeps the existing conversation ID and history.
+     * Adds one accepted contact. A group or ticket keeps its ID and history. For a one to one chat the server starts a
+     * new group and leaves the old chat as it is.
      *
-     * @param conversationId Conversation that receives the new participant.
+     * @param conversationId Conversation that the contact is added from.
+     * @return The conversation the contact is now in.
      */
-    suspend fun addParticipant(conversationId: String, participantUid: String) {
+    suspend fun addParticipant(conversationId: String, participantUid: String): String =
         callChatAction(
             "conversationAddParticipant",
             mapOf("conversationId" to conversationId, "participantUid" to participantUid),
-        )
-    }
+        ).optString("conversationId").ifBlank { conversationId }
 
     /**
      * Opens a separate staff ticket containing everyone from the selected personal chat.

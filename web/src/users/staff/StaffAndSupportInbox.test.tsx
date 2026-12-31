@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyHistory, emptyProfile, type Entry } from "../../domain/DomainModels";
 import type { AdminLiveLocation } from "../../services/EmergencyResponseService";
@@ -33,8 +34,7 @@ const mocks = vi.hoisted(() => ({
   })),
   setStaffAvailability: vi.fn(async (next: boolean) => ({ available: next })),
   observeSafetyAccess: vi.fn(async (..._args: unknown[]) => () => {}),
-  loadPlan: vi.fn(async (..._args: unknown[]): Promise<SafetyPlan> => planFixture()),
-  observePlan: vi.fn(async (..._args: unknown[]) => () => {}),
+  openPlanSection: vi.fn(async (..._args: unknown[]): Promise<SafetyPlan> => planFixture()),
   saveField: vi.fn(async (..._args: unknown[]) => ({ plan: planFixture(), conflicts: [] as string[] })),
   completePlans: vi.fn(async (..._args: unknown[]) => {}),
   observeAdminLiveLocations: vi.fn(async (..._args: unknown[]) => () => {}),
@@ -108,6 +108,7 @@ vi.mock("../../services/MessagingService", async () => {
     prepareSupportTickets: () => mocks.prepareSupportTickets(),
     subscribeConversations: (...args: unknown[]) => mocks.subscribeConversations(...args),
     roomKey: (...args: unknown[]) => mocks.roomKey(...args),
+    subscribeDeviceWarning: async () => () => {},
     subscribeMessages: (...args: unknown[]) => mocks.subscribeMessages(...args),
     sendMessage: (...args: unknown[]) => mocks.sendMessage(...args),
   };
@@ -135,8 +136,7 @@ vi.mock("../../services/SafetyPlanService", async () => {
     staffConsultations: () => mocks.staffConsultations(),
     setStaffAvailability: (next: boolean) => mocks.setStaffAvailability(next),
     observeSafetyAccess: (...args: unknown[]) => mocks.observeSafetyAccess(...args),
-    loadPlan: (...args: unknown[]) => mocks.loadPlan(...args),
-    observePlan: (...args: unknown[]) => mocks.observePlan(...args),
+    openPlanSection: (...args: unknown[]) => mocks.openPlanSection(...args),
     saveField: (...args: unknown[]) => mocks.saveField(...args),
     completePlans: (...args: unknown[]) => mocks.completePlans(...args),
   };
@@ -175,8 +175,8 @@ vi.mock("../shared/OrganizationLiveMap", () => ({
   ),
 }));
 
-vi.mock("../shared/OrganizationSettingsPanel", () => ({
-  OrganizationSettingsPanel: () => <div data-testid="staff-settings-stub">SettingsStub</div>,
+vi.mock("../shared/StaffAccountSettingsPanel", () => ({
+  StaffAccountSettingsPanel: () => <div data-testid="staff-settings-stub">SettingsStub</div>,
 }));
 
 import OrganizationSupportInbox from "../shared/OrganizationSupportInbox";
@@ -354,9 +354,10 @@ describe("StaffDashboardPage, ConsultationWorkspace, StaffSafetyPlanEditor, and 
     await waitFor(() => expect(screen.getByText("id-card.jpg")).toBeTruthy());
 
     fireEvent.click(screen.getByRole("button", { name: "Backup plan" }));
+    await waitFor(() => expect(mocks.openPlanSection).toHaveBeenLastCalledWith("u1", "backup_documents"));
     fireEvent.click(screen.getByRole("button", { name: "Primary plan" }));
 
-    const input = screen.getByLabelText("primary documents step");
+    const input = await screen.findByLabelText("primary documents step");
     fireEvent.change(input, { target: { value: "Bring passport copy" } });
     fireEvent.blur(input);
     await waitFor(() => expect(mocks.saveField).toHaveBeenCalled());
@@ -399,6 +400,67 @@ describe("StaffDashboardPage, ConsultationWorkspace, StaffSafetyPlanEditor, and 
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  describe("opening one section at a time", () => {
+    const section = (key: string, text: string, revision = 1) => ({
+      ...planFixture(), fields: { [key]: { value: writeSafetyChecklist([{ id: "s", text, checked: false }]), revision } },
+    });
+    function Editor({ start = planFixture() }: { start?: SafetyPlan }) {
+      const [plan, setPlan] = useState<SafetyPlan | null>(start);
+      return plan ? <SafetyPlanEditor plan={plan} onChange={setPlan} /> : <p>Plan closed</p>;
+    }
+    beforeEach(() => mocks.openPlanSection.mockImplementation(async (_uid, key) =>
+      key === "primary_travel" ? section("primary_travel", "Take the bus") : planFixture()));
+
+    it("shows a section only after the server opened it", async () => {
+      let answer: (plan: SafetyPlan) => void = () => {};
+      renderWithSession(<Editor />);
+      await screen.findByLabelText("Complete Bring passport");
+      mocks.openPlanSection.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
+      fireEvent.click(screen.getByRole("button", { name: "Transportation" }));
+      expect(screen.queryByLabelText("Complete Bring passport")).toBeNull();
+      expect(screen.getByText("Opening section…")).toBeTruthy();
+      await act(async () => answer(section("primary_travel", "Take the bus")));
+      expect(screen.getByLabelText("Complete Take the bus")).toBeTruthy();
+      // Going back to a section that was open before still needs a new answer from the server.
+      mocks.openPlanSection.mockRejectedValueOnce(Object.assign(new Error("offline"), { code: "functions/unavailable" }));
+      fireEvent.click(screen.getByRole("button", { name: "Important documents" }));
+      await screen.findByText("Unable to load this section. Check your connection.");
+      expect(screen.queryByLabelText("Complete Bring passport")).toBeNull();
+    });
+
+    it("refreshes on the access signal and closes when access ends", async () => {
+      let signal = () => {};
+      mocks.observeSafetyAccess.mockImplementation(async (_uid, update) => { signal = update as () => void; signal(); return () => {}; });
+      renderWithSession(<Editor />);
+      await screen.findByLabelText("Complete Bring passport");
+      mocks.openPlanSection.mockResolvedValueOnce(section("primary_documents", "Bring birth certificate", 2));
+      await act(async () => signal());
+      expect(await screen.findByLabelText("Complete Bring birth certificate")).toBeTruthy();
+      mocks.openPlanSection.mockRejectedValueOnce(Object.assign(new Error("no"), { code: "functions/permission-denied" }));
+      await act(async () => signal());
+      expect(await screen.findByText("Plan closed")).toBeTruthy();
+      mocks.observeSafetyAccess.mockImplementation(async () => () => {});
+    });
+
+    it("saves typing from the section that was left and keeps an emergency read read only", async () => {
+      renderWithSession(<Editor />);
+      const input = await screen.findByLabelText("primary documents step");
+      mocks.saveField.mockClear();
+      fireEvent.change(input, { target: { value: "Bring both passports" } });
+      fireEvent.click(screen.getByRole("button", { name: "Transportation" }));
+      await waitFor(() => expect(mocks.saveField).toHaveBeenCalled(), { timeout: 3000 });
+      expect(mocks.saveField.mock.calls[0][1]).toBe("primary_documents");
+      expect(mocks.saveField.mock.calls[0][5]).toBe(true);
+      cleanup();
+      const emergency = { ...planFixture(), emergencyUntil: Date.now() + 60_000 };
+      mocks.openPlanSection.mockResolvedValue(emergency);
+      renderWithSession(<Editor start={emergency} />);
+      expect((await screen.findByLabelText("Complete Bring passport") as HTMLInputElement).disabled).toBe(true);
+      expect(screen.queryByRole("button", { name: "Add step" })).toBeNull();
+      expect(screen.getByText(/Emergency read, read only until/)).toBeTruthy();
+    });
+  });
+
   it("drives StaffDashboardPage availability toggle and views", async () => {
     renderWithSession(<StaffPortal />, {
       profile: { ...emptyProfile("staff_one", "STAFF"), fullName: "Staff One" },
@@ -411,7 +473,7 @@ describe("StaffDashboardPage, ConsultationWorkspace, StaffSafetyPlanEditor, and 
 
     fireEvent.click(screen.getByRole("button", { name: "Consultations" }));
     fireEvent.click(screen.getByRole("button", { name: /Consult Ticket #15/i }));
-    await waitFor(() => expect(mocks.loadPlan).toHaveBeenCalledWith("u1"));
+    await waitFor(() => expect(mocks.openPlanSection).toHaveBeenCalledWith("u1", "primary_documents"));
 
     fireEvent.click(screen.getByRole("button", { name: "Support chats" }));
     await waitFor(() => expect(screen.getByText("Ticket inbox")).toBeTruthy());

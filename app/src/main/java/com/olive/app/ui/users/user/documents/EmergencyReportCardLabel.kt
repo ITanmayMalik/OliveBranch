@@ -1,5 +1,6 @@
 package com.olive.app.ui.users.user.documents
 
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -27,7 +27,6 @@ import com.olive.app.data.safety.SafetyDocument
 import com.olive.app.ui.shared.OliveSpace
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 /** Non-tappable status label shown on emergency report PDF cards in place of the Evidence checkbox. */
 @Composable
@@ -35,8 +34,7 @@ internal fun EmergencyReportCardLabel(
     file: SafetyDocument,
     modifier: Modifier = Modifier,
 ) {
-    val configuration = LocalConfiguration.current
-    val locale = if (configuration.locales.isEmpty) Locale.getDefault() else configuration.locales[0]
+    val locale = LocalLocale.current.platformLocale
     val dateTimeText = remember(file.createdAt, locale) {
         file.createdAt.takeIf { it > 0L }?.let {
             DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(it))

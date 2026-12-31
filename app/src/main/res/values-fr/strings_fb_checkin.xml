@@ -13,7 +13,7 @@
     <string name="fb_checkin_place">Envoyer ma dernière position</string>
     <string name="fb_checkin_place_info">Enregistrée maintenant et à l’ouverture de cette page</string>
     <string name="fb_checkin_live">Partager ma carte en direct maintenant</string>
-    <string name="fb_checkin_live_info">Ils peuvent vous suivre dès maintenant. Cela s’arrête avec Je vais bien.</string>
+    <string name="fb_checkin_live_info">Ils peuvent vous suivre dès maintenant. Cela s’arrête avec Je vais bien. Si le temps s\'écoule avant, ces personnes voient encore votre dernière position.</string>
     <string name="fb_checkin_live_on">Votre carte en direct est déjà active. Ce minuteur n’y change rien.</string>
     <string name="fb_checkin_note">Note privée (facultatif)</string>
     <string name="fb_checkin_start">Démarrer le minuteur</string>
@@ -23,7 +23,7 @@
     <string name="fb_checkin_notifications_off">Les notifications sont désactivées, vous n’aurez aucun rappel. En cas d’oubli, vos proches seront alertés.</string>
     <string name="fb_checkin_notifications_button">Activer</string>
     <string name="fb_checkin_running_title">Minuteur en cours</string>
-    <string name="fb_checkin_running_body">Touchez Je vais bien avant %1$s. Sinon, nous alertons %2$s.</string>
+    <string name="fb_checkin_running_body">Touchez Je vais bien avant %1$s. Sinon, nous envoyons votre message à %2$s.</string>
     <string name="fb_checkin_running_body_offline">Touchez Je vais bien avant %1$s. Sinon, vos proches seront alertés.</string>
     <string name="fb_checkin_running_late">Le temps est écoulé. L’alerte part maintenant ou est déjà envoyée. Vous pouvez encore essayer Je vais bien.</string>
     <string name="fb_checkin_ending">Pas encore enregistré, car le serveur est injoignable. Nous réessayons. D’ici là, vos proches peuvent encore être alertés.</string>
@@ -33,13 +33,10 @@
     <string name="fb_checkin_cancel">Annuler le minuteur</string>
     <string name="fb_checkin_done_ok">C’est noté. Personne n’a été alerté.</string>
     <string name="fb_checkin_done_cancelled">Minuteur annulé. Personne n’a été alerté.</string>
-    <string name="fb_checkin_sent_title">L’alerte a été envoyée</string>
-    <string name="fb_checkin_sent_body">Nous avons alerté %1$s. Si tout va bien, dites-le maintenant.</string>
-    <string name="fb_checkin_sent_nobody">Le temps est écoulé, mais personne n’a pu être prévenu, car vous n’êtes plus en contact.</string>
     <string name="fb_checkin_sent_missed">Non prévenus, car vous n’êtes plus en contact : %1$s</string>
     <string name="fb_checkin_tell_ok">Leur dire que je vais bien</string>
-    <string name="fb_checkin_ok_sent">Ils savent que vous allez bien.</string>
-    <string name="fb_checkin_removed_person">un contact supprimé</string>
+    <string name="fb_checkin_ok_sent">Votre message leur a été envoyé.</string>
+    <string name="fb_checkin_removed_person">une autre personne</string>
     <string name="fb_checkin_sign_out">Votre minuteur de sécurité continue après la déconnexion. Ouvrez-le et annulez-le d’abord si vous n’en avez pas besoin.</string>
     <string name="fb_checkin_message_alert">Je n’ai pas confirmé à temps que j’allais bien. Merci de prendre de mes nouvelles maintenant. Ce message a été envoyé automatiquement.</string>
     <string name="fb_checkin_message_place">Ma dernière position connue (%1$s) : %2$s</string>
@@ -69,7 +66,7 @@
     <string name="fb_checkin_error_nobody">Choisissez au moins une personne à prévenir.</string>
     <string name="fb_checkin_reason_running">Un autre minuteur est déjà en cours. Terminez-le d’abord.</string>
     <string name="fb_checkin_reason_other">Un minuteur plus récent a remplacé celui-ci. Rouvrez cette page pour le voir.</string>
-    <string name="fb_checkin_reason_not_connected">Vous n’êtes plus en contact avec l’une de ces personnes. Retirez-la et réessayez.</string>
+    <string name="fb_checkin_reason_not_connected">L’une de ces personnes ne peut pas être prévenue pour le moment. Retirez-la et réessayez.</string>
     <string name="fb_checkin_reason_no_chat">Envoyez d’abord un message à cette personne</string>
     <string name="fb_checkin_reason_too_long">Le minuteur peut se terminer au plus tard dans 24 heures.</string>
     <string name="fb_checkin_reason_time">Choisissez une heure entre 15 minutes et 24 heures à partir de maintenant.</string>

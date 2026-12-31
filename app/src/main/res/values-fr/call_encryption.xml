@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="call_not_protected">Cet appel n’a pas pu être chiffré et a donc été arrêté. Ouvrez la discussion et réessayez.</string>
+    <string name="call_update_app">Mettez l’application à jour pour passer des appels ou y répondre.</string>
+    <string name="call_other_app_outdated">L’appel n’a pas pu aboutir, car l’autre personne doit mettre son application à jour.</string>
+    <string name="call_microphone_lost">La connexion a été interrompue et votre micro est coupé. Réactivez-le pour qu’on vous entende.</string>
+</resources>

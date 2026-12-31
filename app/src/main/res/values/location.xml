@@ -27,7 +27,6 @@
     <string name="location_saved_address_unavailable">The saved location could not be placed on the map. Select an address suggestion in account settings and try again.</string>
 <string name="location_notification_channel">Location Services</string>
     <string name="location_notification_title">Location is active</string>
-    <string name="location_notification_text">Your location is being shared with administrators in the background.</string>
     <string name="recenter_map">Recenter map</string>
     <string name="location_follow_user">Keep user centered</string>
     <string name="location_stop_following">Stop following user</string>
@@ -54,4 +53,9 @@
     <string name="location_compass_heading_up">Heading up</string>
     <string name="location_compass_toggle_north_desc">Map locked North up. Tap to rotate with walking direction.</string>
     <string name="location_compass_toggle_heading_desc">Map rotating with walking direction. Tap to lock North up.</string>
+    <string name="location_kept_visible">Contacts can still see your last known place</string>
+    <string name="location_kept_removing">Removing your last place. Contacts may see it until this phone is online.</string>
+    <string name="location_kept_remove">Remove</string>
+    <string name="location_kept_remove_description">Remove your last known place</string>
+    <string name="location_kept_notice">After the time runs out, they can still see your last place until you remove it here.</string>
 </resources>

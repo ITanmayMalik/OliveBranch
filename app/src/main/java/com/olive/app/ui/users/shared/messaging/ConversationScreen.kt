@@ -140,6 +140,7 @@ internal fun ChatPane(
         val incoming = latestIncoming ?: return@LaunchedEffect
         if (seen) session.messages.markSeen(active.id, incoming.sentAt)
     }
+    FollowSharingForRequests(session, currentUid)
     var permissionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val microphonePermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -256,6 +257,17 @@ internal fun ChatPane(
                 )
             }
             Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
+                listOfNotNull(
+                    R.string.chat_keys_changed_warning.takeIf { session.messages.chatKeyWarning },
+                    R.string.chat_new_device_warning.takeIf { session.messages.chatDeviceWarning },
+                ).forEach { warning ->
+                    Text(
+                        uiText(warning),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = OliveSpace.lg, vertical = OliveSpace.xs),
+                    )
+                }
                 if (incomingAnnouncements > 0) {
                     AccessibleMessage(
                         uiText(R.string.chat_incoming_announcement, incomingAnnouncements),
@@ -300,20 +312,27 @@ internal fun ChatPane(
                 }
                 Status(session)
                 // At most half of the room left, so the message box below always stays on screen.
-                StaffHandoverBar(session, active, Modifier.layout { measurable, constraints ->
+                val halfHeight = Modifier.layout { measurable, constraints ->
                     val half = if (constraints.hasBoundedHeight) constraints.maxHeight / 2 else constraints.maxHeight
                     val bar = measurable.measure(
                         constraints.copy(minHeight = 0, maxHeight = maxOf(half, 0)),
                     )
                     layout(bar.width, bar.height) { bar.place(0, 0) }
-                })
+                }
+                StaffHandoverBar(session, active, halfHeight)
+                if (active.ownerUid == currentUid && !keyboardVisible) StaffWaitNotice(
+                    session,
+                    unansweredSince(active, session.messages.chatMessages.map { it.senderUid to it.sentAt }),
+                    halfHeight.padding(horizontal = OliveSpace.lg, vertical = OliveSpace.sm),
+                    scrolls = true,
+                )
                 val header = replyTarget?.let { target ->
                     val label = quoteLabel(target)
                     ReplyBanner(
                         author = if (target.senderUid == currentUid) stringResource(R.string.chat_you)
                             else timelineSenderName(
                                 active, formerStaffUids(membershipEvents), currentUid, session.accountRole,
-                                target.senderUid, target.senderUsername, uiText,
+                                target.senderUid, session.knownName(target.senderUid, target.senderUsername), uiText,
                             ),
                         quote = label,
                     ) { replyToId = "" }

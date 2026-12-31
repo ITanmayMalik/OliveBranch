@@ -12,6 +12,10 @@ function ticket(id: string, displayName: string): Conversation {
     supportOrigin: "SUPPORT", supportTag: "SUPPORT", closedAt: 0,
   };
 }
+/** The fixture tickets already carry names, not owner numbers. */
+export const knownName = (_uid: string, stored: string) => stored;
+/** Stands in for the lookup of the first unanswered message. */
+export async function ticketWaitingSince(conversation: Conversation) { return conversation.updatedAt; }
 const inboxListeners = new Set<(rows: Conversation[]) => void>();
 const messageListeners = new Map<string, (rows: Message[]) => void>();
 const eventListeners = new Map<string, (rows: ChatMembershipEvent[]) => void>();
@@ -44,6 +48,8 @@ export async function subscribeConversations(_uid: string, update: (rows: Conver
   return () => inboxListeners.delete(update);
 }
 export async function roomKey() { return crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt"]); }
+export const CHAT_NEW_DEVICE_WARNING = "A new device was added to this chat.";
+export async function subscribeDeviceWarning() { return () => {}; }
 export async function subscribeMessages(id: string, _key: CryptoKey, update: (rows: Message[]) => void) {
   messageListeners.set(id, update);
   update(messages.get(id) ?? []);

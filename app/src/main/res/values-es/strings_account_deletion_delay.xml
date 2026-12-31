@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_schedule_warning">La cuenta se bloquea ahora y se borra pasados 7 días. Hasta entonces, un administrador puede restaurarla. Mientras esté bloqueada, la persona no puede iniciar sesión ni enviar una alerta de emergencia.</string>
+    <string name="delete_user_data_warning">El borrado destruye permanentemente su plan de seguridad, sus notas privadas y registros de incidentes, sus archivos y fotos guardados (incluidas las pruebas), los archivos compartidos solo mediante un plan de seguridad, sus informes de emergencia, contactos, temporizador de control, historial de actividad, ubicaciones guardadas y chats de soporte. No se hace ninguna copia ni exportación.</string>
+    <string name="delete_other_data_warning">El borrado elimina permanentemente la cuenta %1$s y sus datos.</string>
+    <string name="account_delete_scheduled">%1$s está bloqueada y se borrará en 7 días.</string>
+    <string name="account_delete_restored">Se restauró %1$s.</string>
+    <string name="account_delete_pending">Bloqueada. Se borrará el %1$s.</string>
+    <string name="account_restore">Restaurar</string>
+    <string name="err_account_restore">No se pudo restaurar la cuenta.</string>
+    <string name="delete_checkin_warning">Un temporizador de control en marcha sigue funcionando y la persona no puede detenerlo mientras la cuenta esté bloqueada. Las personas que eligió reciben la alerta cuando termina, así que consulte primero con ella.</string>
+    <string name="delete_staff_work_warning">Su trabajo de apoyo sigue asignado hasta el borrado, así que al restaurar la cuenta se recupera. El personal queda fuera de turno y las personas a las que ayuda pueden pedir a otra persona. Traspase lo urgente.</string>
+    <string name="delete_admin_work_warning">Sus planes de seguridad y chats de soporte escalados que sigan abiertos pasan de inmediato a otro administrador, y al restaurar la cuenta no se recuperan. El nuevo administrador puede leer un chat después de que lo abra alguien que ya estaba en él. Si no hay otro administrador activo y con la mensajería configurada, el trabajo queda retenido en esta cuenta hasta que lo haya, o hasta el borrado.</string>
+</resources>

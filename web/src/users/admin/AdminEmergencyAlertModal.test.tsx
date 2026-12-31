@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminEmergencyAlertModal } from "./AdminEmergencyAlertModal";
 import type { EmergencyReport, AdminLiveLocation } from "../../services/EmergencyResponseService";
+
+vi.mock("../../services/AccountService", () => ({ accounts: { identity: { uid: "admin-1" } } }));
+vi.mock("../../services/EmergencyResponseService", () => ({ respondToEmergency: vi.fn() }));
 
 const alert: EmergencyReport = {
   id: "report-1", ownerUid: "user-1", ownerName: "Maya Lee", createdAt: 0,
@@ -10,7 +13,7 @@ const alert: EmergencyReport = {
 };
 const livePoint: AdminLiveLocation = {
   uid: "user-1", name: "Maya Lee", latitude: 51.50123, longitude: -0.14123,
-  accuracy: 14, updatedAt: 1_700_000_000_000, active: true,
+  accuracy: 14, updatedAt: Date.now(), active: true,
 };
 
 describe("admin emergency alert", () => {
@@ -29,6 +32,17 @@ describe("admin emergency alert", () => {
     expect(map.getAttribute("rel")).toContain("noopener");
     expect(document.body.textContent).not.toContain("document-1");
     expect(document.body.textContent).not.toContain("user-1");
+  });
+
+  it("stops calling a position live on a timer, without new data", () => {
+    vi.useFakeTimers();
+    render(<AdminEmergencyAlertModal alert={alert} livePoint={{ ...livePoint, updatedAt: Date.now() }} activeCount={1}
+      onDismiss={vi.fn()} onTrack={vi.fn()} onOpenResponse={vi.fn()} />);
+    expect(screen.getByText("Live sharing active")).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(130_000); });
+    expect(screen.getByText("Last known location")).toBeTruthy();
+    expect(screen.getByText(/2 minutes ago/)).toBeTruthy();
+    vi.useRealTimers();
   });
 
   it("explains missing location and calls only the action the administrator selects", () => {
