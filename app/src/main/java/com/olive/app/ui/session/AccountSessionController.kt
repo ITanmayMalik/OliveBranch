@@ -33,6 +33,7 @@ import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.CoverType
 import com.olive.app.data.account.DeliveryAddress
+import com.olive.app.data.account.PrivateEntryLockedException
 import com.olive.app.data.account.SettingsEvent
 import com.olive.app.data.account.UserProfile
 import com.olive.app.data.messaging.MessageSendWorker
@@ -398,8 +399,12 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                         if (!localMode) runCatching {
                             withTimeoutOrNull(3_000.milliseconds) {
                                 store.pendingHistory(uid).filter { it.category == "private_entries" }.forEach { record ->
-                                    accounts.saveHistoryRecord(AccountIdentity(uid, coverUsername), record)
-                                    withContext(Dispatchers.IO) { store.markHistorySynced(uid, record) }
+                                    try {
+                                        accounts.saveHistoryRecord(AccountIdentity(uid, coverUsername), record)
+                                        withContext(Dispatchers.IO) { store.markHistorySynced(uid, record) }
+                                    } catch (_: PrivateEntryLockedException) {
+                                        // Stays pending on this phone and must not hold back the others.
+                                    }
                                 }
                             }
                         }
@@ -435,15 +440,19 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                         if (!localMode) runCatching {
                             withTimeoutOrNull(2_000.milliseconds) {
                                 store.pendingHistory(uid).forEach { record ->
-                                    accounts.saveHistoryRecord(
-                                        AccountIdentity(uid, coverUsername),
-                                        record
-                                    )
-                                    withContext(Dispatchers.IO) {
-                                        store.markHistorySynced(
-                                            uid,
+                                    try {
+                                        accounts.saveHistoryRecord(
+                                            AccountIdentity(uid, coverUsername),
                                             record
                                         )
+                                        withContext(Dispatchers.IO) {
+                                            store.markHistorySynced(
+                                                uid,
+                                                record
+                                            )
+                                        }
+                                    } catch (_: PrivateEntryLockedException) {
+                                        // A locked note must not stop the location cleanup below.
                                     }
                                 }
                                 locationSharingRepository?.setLiveRecipients(uid, emptyList())

@@ -736,7 +736,7 @@ internal class SessionPasswordRecovery(private val runtime: SessionRuntime) {
         val enrolled = keysets.isPasswordRecoveryEnrolled(uid)
         check(settings.currentRecoverySession(uid, token)) { "Recovery session changed" }
         state.passwordRecoveryEnrolled = enrolled
-        if (enrolled) return@with
+        if (enrolled) return@with restoreDeviceRecoveryKey(runtime, uid, password, token)
 
         val local = withContext(Dispatchers.IO) { accountKeysets.read(uid) }
         val remote = keysets.fetch(uid)
