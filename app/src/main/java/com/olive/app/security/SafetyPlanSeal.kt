@@ -1,4 +1,4 @@
-// Encrypted safety plan text (issue #32). Plan sections are only read so far; the copy sent with SOS is also written.
+// Encrypted safety plan text (issue #32), used for plan sections and for the copy sent with SOS.
 // Same format as web SafetyPlanSeal.ts.
 package com.olive.app.security
 

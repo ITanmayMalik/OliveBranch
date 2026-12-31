@@ -419,7 +419,8 @@ internal class SessionSafetyPlans(
             conflictRevision = null,
             conflictValue = null
         ).edit(field.value)
-        else SafetyField(field.conflictValue.orEmpty(), revision)
+        // The other version stays in the form the section is stored in.
+        else SafetyField(field.conflictValue.orEmpty(), revision, sealed = field.sealed, sealedFor = field.sealedFor)
         plan = old.copy(fields = old.fields + (key to edited))
         persist { saved -> saved.copy(fields = saved.fields + (key to edited)) }
     }

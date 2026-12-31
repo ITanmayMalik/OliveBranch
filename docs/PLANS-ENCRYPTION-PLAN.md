@@ -2,7 +2,7 @@
 
 Goal (owner decision): the server cannot read safety plans or the private parts of profiles, including the abuser's name and the home address. Locations stay readable so SOS and staff maps keep working.
 
-Status: safety-plan readers, the plan copy sent with SOS, and profile encryption behind switches. **Safety plans are still stored readable by the server, and so are profiles until `encryptProfiles` is switched on.** The Android changes have not been compiled or run here. Nothing is deployed.
+Status: safety-plan readers and writers, the plan copy sent with SOS, and profile encryption, all behind switches. **Safety plans stay readable by the server until `encryptPlans` is switched on, and profiles until `encryptProfiles` is.** The Android code builds and its related unit tests run on a development computer. Nothing has been tried on a real phone or browser against a deployed server, and nothing is deployed.
 
 ## Owner decisions
 
@@ -18,7 +18,14 @@ SOS must never wait for or fail because of encryption or sharing. Readable copie
 - Section format: `web/src/services/SafetyPlanSeal.ts` and `SafetyPlanSeal.kt`, with the shared fixture `app/src/test/resources/safety-plan-seal-v1.json`. A sealed field value is `{"oliveSealed":1,"payload":base64(IV and AES-GCM text),"keys":{uid: account-keyset wrapper}}`, bound to the owner and section.
 - SOS copy: when `sosPlanCopy` is on, `emergencyStart` asks the phone or browser for a copy of the plan. It is queued apart from the alert, encrypted for the admins who can open the report (same envelope, bound to `emergency_<id>`), and stored by `emergencyPlanShare` in `emergencyPlanCopies/{id}`. `emergencyPlanCopy` gives it to an admin only while the emergency is open and lists the opening in the owner's plan log. Sections the device could not open are named, not shown empty. Account deletion removes copies of resolved emergencies.
 - Server: sealed values may be up to 32000 characters and are never merged or parsed. Documents sections publish `attachmentIds` for file grants. Older sections publish `empty`. Readable text never replaces sealed text; it is returned as a conflict.
-- Android and web readers: open a sealed section with the account keys and show it read only. One that cannot be opened is marked, never shown as empty and never written over. Android keeps opened text in its encrypted store.
+- Android and web readers: open a sealed section with the account keys. One that cannot be opened is marked, never shown as empty and never written over. Android keeps opened text in its encrypted store.
+- Android and web writers (`SafetyPlanSealing.kt`; `SafetyPlanSealing.ts` and `SafetyPlanWriter.ts`), used when `encryptPlans` is on:
+  - A section is wrapped for the owner, the safe contacts and whoever is assigned to an open consultation. Only the owner turns a readable section into an encrypted one, and only when every one of them has an account key.
+  - When a reader is added or removed, the owner's device writes the section again under a new key the next time it syncs the plan. What a removed reader already saw cannot be taken back.
+  - An encrypted section stays encrypted, also when the switch is turned off again.
+  - Conflicts are merged on the device. When both changed the same step, the owner chooses; staff leave a proposal. The web also saves the parts that did not collide at once, Android saves them after the owner chooses.
+  - Each write publishes `empty` and, for documents, `attachmentIds`.
+- Plan conversion: the server keeps the readable text in `safetyPlanReadableCopies` until the owner's device has opened the encrypted copy. It is removed 30 days later only with `cleanupReadable` and `refuseReadable` on. With `refuseReadable` on, readable text is also refused for new sections of an encrypted plan.
 
 Deploy order: Functions, then Android, then web.
 
@@ -31,7 +38,7 @@ Set by hand in the Firestore document `serverSettings/encryption`. All are off w
 | `sosPlanCopy` | Phones and browsers send the plan copy with SOS | After Functions, Android and web are deployed |
 | `endAdminPlanRead` | An admin who is not assigned can no longer open a plan | After `sosPlanCopy` works and the new apps are widely installed. An older app sends no copy, so admins then see no plan for that person |
 | `encryptProfiles` | Apps encrypt private profile fields and activity history values, and the admin form leaves out the abuser and situation inputs | After Functions, Storage rules, Android and web are deployed |
-| `encryptPlans` | Reserved for plan writers. Nothing reads it for writing yet | Not before the writers are built on both platforms |
+| `encryptPlans` | Apps encrypt the safety plan sections they save and convert the owner's plan | After Functions, rules, Android and web are deployed, the new apps are widely installed, and real phones and browsers have opened each other's sections. An app from before encryption cannot read or change an encrypted section |
 | `cleanupReadable` | 30 days after a device verified its encrypted copy, it removes the readable profile fields and seals older history values. Does nothing unless `refuseReadable` is also on | After real phones and browsers have opened converted profiles, including a new phone and a reinstall |
 | `refuseReadable` | A cleaned profile cannot be overwritten by an older app (Storage rules). Required for cleanup, because a build from before encryption would erase the only copy left in the account | With `cleanupReadable`. Older apps then fail to save the profile of a cleaned account. Turning it off later reopens that risk |
 
@@ -57,9 +64,11 @@ Open: history records from older apps are still uploaded readable, and old objec
 
 ## Not built
 
-1. Plan writers on both platforms: wrapping to each reader, re-wrapping on assignment, sharing and removal (a removed reader needs a new key; what they saw cannot be taken back), client-side merging (web has none), publishing `attachmentIds` and `empty`, and resolving conflicts in sealed sections. Until then `encryptPlans` stays off.
-2. Verified conversion, 30 day cleanup and refusal of readable writes for plans. Profiles have them.
-3. Public key pinning.
+1. Public key pinning, with a warning when a key changes.
+2. A section encrypted while saving an edit is not confirmed until it is written again, so its readable copy is kept and never removed. This errs towards keeping text.
+3. Re-wrapping needs the owner to open the plan. Until then a newly assigned staff member sees the section as locked, and a removed reader keeps the old key.
+4. A proposal waiting beside a section is not wrapped again when readers change.
+5. Older copies in Firestore backups are not touched.
 
 ## Who reads safety plans today
 

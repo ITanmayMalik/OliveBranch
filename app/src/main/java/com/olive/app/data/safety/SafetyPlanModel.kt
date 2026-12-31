@@ -128,8 +128,11 @@ internal fun mergeSafetyPlan(
         // Chooses the newer safety plan value when phone and cloud edits differ.
         when {
             cloud.revision < local.revision -> local
+            // The server has this very edit, even if this phone cannot open the answer.
+            cloud.locked && local.mutationId != null && local.mutationId == cloud.mutationId ->
+                cloud.copy(value = local.value, mutationId = null)
             // Keeps text opened earlier when this phone cannot open the newer encrypted copy, and any unsent draft.
-            cloud.locked -> if (local.mutationId == null) cloud.copy(value = local.value) else local
+            cloud.locked -> if (local.mutationId == null) cloud.copy(value = local.value, mutationId = null) else local
             local.mutationId == null -> cloud.copy(mutationId = null)
             local.mutationId == cloud.mutationId -> cloud.copy(mutationId = null)
             local.mutationId == remote.pendingConflicts[key]?.mutationId -> cloud.copy(mutationId = null)
@@ -167,10 +170,15 @@ internal fun mergeSafetyPlan(
             else -> local
         }
     }.mapValues { (key, field) ->
-        // A draft takes over how the server stores the section, so it is never sent back readable.
+        // A draft takes over how the server stores the section, so it is never sent back readable. An encrypted
+        // section stays encrypted, so an older snapshot cannot turn that off.
         val cloud = remote.fields[key]
         if (cloud == null || field.mutationId == null) field
-        else field.copy(sealed = cloud.sealed, sealedFor = cloud.sealedFor, locked = false)
+        else field.copy(
+            sealed = field.sealed || cloud.sealed,
+            sealedFor = if (cloud.sealed) cloud.sealedFor else field.sealedFor,
+            locked = false,
+        )
     }
     return current.copy(
         fields = fields,

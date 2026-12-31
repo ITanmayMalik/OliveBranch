@@ -97,7 +97,9 @@ internal class SafetyPlanRepository(
             val saved = sync(plan.copy(fields = plan.fields + (key to field.edit(chosen.value))))
             val written = saved.fields[key]
             if (written == null || written.value != chosen.value) return saved
-            return sync(saved, resolution + mapOf("revision" to written.revision, "useIncoming" to false))
+            // What the server returned is saved already, so none of it is sent again as a change.
+            val settled = saved.copy(fields = saved.fields.mapValues { it.value.copy(mutationId = null) })
+            return sync(settled, resolution + mapOf("revision" to written.revision, "useIncoming" to false))
         }
         val remote = sealing.send(
             plan,

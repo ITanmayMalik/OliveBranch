@@ -233,7 +233,7 @@ internal fun SafetyChecklistSection(
     suggestions: List<String> = emptyList(),
 ) {
     val field = plan.fields[fieldKey] ?: return
-    // Encrypted sections can be read here but not changed yet.
+    // An encrypted section that this phone cannot open is never changed.
     val canEdit = editable && !field.locked
     val canAttach = attachmentsEditable && !field.locked
     val items = remember(field.value) { readSafetyChecklist(field.value) }
