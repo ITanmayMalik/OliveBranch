@@ -70,9 +70,15 @@ class SafetyPlanOpeningTest {
     @Test fun marksOpenedAndLockedSections() = runBlocking<Unit> {
         val plan = SafetyPlan(owner, fields = mapOf(section to SafetyField(value, 2)))
         val opened = openSafetyPlan(plan) { keyset }.fields.getValue(section)
-        assertEquals(SafetyField(fixture.getString("text"), 2, sealed = true), opened)
+        assertEquals(
+            SafetyField(fixture.getString("text"), 2, sealed = true, sealedFor = sealedForNames(value)),
+            opened,
+        )
         val locked = openSafetyPlan(plan) { null }.fields.getValue(section)
-        assertEquals(SafetyField("", 2, sealed = true, locked = true), locked)
+        assertEquals(
+            SafetyField("", 2, sealed = true, locked = true, sealedFor = sealedForNames(value)),
+            locked,
+        )
     }
 
     @Test fun aLockedCopyNeverErasesTextOpenedEarlier() {

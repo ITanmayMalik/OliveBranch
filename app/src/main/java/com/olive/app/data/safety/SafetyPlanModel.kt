@@ -30,8 +30,10 @@ internal data class SafetyField(
     val writerId: String? = null, val writerUid: String? = null,
     val clientSequence: Long = 0,
     val baseValue: String? = null,
-    // Stored encrypted, so read only here. Locked: not readable here, and the value is not the current text.
+    // Stored encrypted. Locked: not readable here, so never edited, and the value is not the current text.
     val sealed: Boolean = false, val locked: Boolean = false,
+    // The accounts and keys the stored text was wrapped for.
+    val sealedFor: List<String> = emptyList(),
 ) {
     /**
      * Safety. Converts this record into JSON.
@@ -58,7 +60,7 @@ internal data class SafetyField(
 }
 
 @Serializable
-internal data class SafetyConflict(val value: String, val mutationId: String)
+internal data class SafetyConflict(val value: String, val mutationId: String, val locked: Boolean = false)
 
 @Serializable
 internal data class SafetyPlan(
@@ -69,6 +71,8 @@ internal data class SafetyPlan(
     val staffName: String = "",
     val adminUid: String = "",
     val adminName: String = "",
+    // Staff and administrators: the accounts an encrypted section must be wrapped for.
+    val readerUids: List<String> = emptyList(),
     val consultationRequested: Boolean = false,
     val shareAction: String = "",
     val safeContactUids: List<String> = emptyList(),
@@ -162,6 +166,11 @@ internal fun mergeSafetyPlan(
             !ownerEditing -> local.copy(conflictValue = null, conflictRevision = null)
             else -> local
         }
+    }.mapValues { (key, field) ->
+        // A draft takes over how the server stores the section, so it is never sent back readable.
+        val cloud = remote.fields[key]
+        if (cloud == null || field.mutationId == null) field
+        else field.copy(sealed = cloud.sealed, sealedFor = cloud.sealedFor, locked = false)
     }
     return current.copy(
         fields = fields,
@@ -169,6 +178,7 @@ internal fun mergeSafetyPlan(
         staffName = remote.staffName,
         adminUid = remote.adminUid,
         adminName = remote.adminName,
+        readerUids = remote.readerUids,
         consultationRequested = remote.consultationRequested,
         consultationConversationId = remote.consultationConversationId,
         safeContactUids = remote.safeContactUids,

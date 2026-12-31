@@ -32,6 +32,7 @@ import com.olive.app.data.safety.SafetyPlanStore
 import com.olive.app.data.safety.SafetyPlanSyncWorker
 import com.olive.app.data.safety.SharedSafetyPlan
 import com.olive.app.data.safety.edit
+import com.olive.app.data.safety.hasNewReaders
 import com.olive.app.data.safety.mergeVisibleSafetyPlan
 import com.olive.app.data.safety.readSafetyChecklist
 import com.olive.app.data.safety.removeOrganizationPlanCopies
@@ -304,7 +305,8 @@ internal class SessionSafetyPlans(
                             if (current(actor, ownerUid, token)) {
                                 plan = mergeVisibleSafetyPlan(plan, updated, actor)
                                 loadingPlan = false
-                                if (updated.pending) SafetyPlanSyncWorker.enqueue(
+                                // A new or removed reader needs a new key, which the owner's sync provides.
+                                if (updated.pending || (actor == ownerUid && updated.hasNewReaders())) SafetyPlanSyncWorker.enqueue(
                                     runtime.application,
                                     actor,
                                     ownerUid
@@ -365,7 +367,7 @@ internal class SessionSafetyPlans(
         val old = plan ?: return
         if (!authorized() || runtime.state.accountRole == AccountRole.SAFE_CONTACT || key !in SAFETY_FIELD_KEYS || value.length > 4000) return
         val field = old.fields[key] ?: return
-        if (field.sealed || field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
+        if (field.locked || field.value == value || uiStateSnapshot.organization.emergencyUntil > 0L) return
         val edited = field.edit(value, safetyWriterId, runtime.coverAccountId.orEmpty())
         plan = old.copy(fields = old.fields + (key to edited))
         if (organization.handles()) organization.send()
@@ -381,8 +383,9 @@ internal class SessionSafetyPlans(
     fun resolve(key: String, keepMine: Boolean) {
         val old = plan ?: return
         if (runtime.state.accountRole != AccountRole.USER) return
-        val field = old.fields[key]?.takeUnless { it.sealed } ?: return
+        val field = old.fields[key]?.takeUnless { it.locked } ?: return
         val proposal = old.pendingConflicts[key]
+        if (!keepMine && proposal?.locked == true) return
         if (field.conflictRevision == null && proposal != null) {
             val actor = runtime.coverAccountId ?: return
             val token = generation

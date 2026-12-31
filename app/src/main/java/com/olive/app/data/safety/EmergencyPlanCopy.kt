@@ -41,7 +41,7 @@ internal data class PlanCopyContent(val json: String, val complete: Boolean)
  * @param local Draft saved on this phone.
  */
 internal fun emergencyPlanCopy(remote: SafetyPlan?, local: SafetyPlan?): PlanCopyContent {
-    val unsent = local?.fields.orEmpty().filterValues { it.mutationId != null && !it.sealed }
+    val unsent = local?.fields.orEmpty().filterValues { it.mutationId != null && !it.locked }
     val all = remote?.fields.orEmpty() + unsent
     val fields = JSONObject()
     val conflicts = JSONObject()

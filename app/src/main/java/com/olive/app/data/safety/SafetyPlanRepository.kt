@@ -76,6 +76,8 @@ internal class SafetyPlanRepository(
         return snapshot.data?.let { openSafetyPlan(SafetyPlan.fromJson(JSONObject(it))) }
     }
 
+    private val sealing = SafetyPlanSealing(functions, firestore)
+
     /**
      * Sends changed safety plan fields and returns the merged server version.
      *
@@ -83,16 +85,27 @@ internal class SafetyPlanRepository(
      * @param resolution Key value mapping of resolution entries.
      */
     suspend fun sync(plan: SafetyPlan, resolution: Map<String, Any>? = null): SafetyPlan {
-        val result = functions.callJsonObject(
-            "safetyPlanSync",
-            mapOf(
-                "ownerUid" to plan.ownerUid,
-                // Opened text of an encrypted section must not go back to the server.
-                "defaults" to plan.fields.filterValues { !it.sealed }.mapValues { it.value.value },
-                "changes" to pendingChanges(plan)
-            ) + (resolution?.let { mapOf("resolution" to it) } ?: emptyMap())
+        val key = resolution?.get("key") as? String
+        val field = plan.fields[key]
+        val chosen = plan.pendingConflicts[key]
+        // The server cannot encrypt a proposal from an older app, so this phone writes the chosen text itself.
+        if (
+            key != null && field?.sealed == true && chosen != null &&
+            resolution != null && resolution["useIncoming"] == true
+        ) {
+            check(!field.locked && !chosen.locked) { "This section cannot be opened on this phone" }
+            val saved = sync(plan.copy(fields = plan.fields + (key to field.edit(chosen.value))))
+            val written = saved.fields[key]
+            if (written == null || written.value != chosen.value) return saved
+            return sync(saved, resolution + mapOf("revision" to written.revision, "useIncoming" to false))
+        }
+        val remote = sealing.send(
+            plan,
+            // Opened text of an encrypted section must not go back to the server.
+            mapOf("defaults" to plan.fields.filterValues { !it.sealed }.mapValues { it.value.value }) +
+                (resolution?.let { mapOf("resolution" to it) } ?: emptyMap()),
         )
-        return openSafetyPlan(SafetyPlan.fromJson(result.getJSONObject("plan")))
+        return sealing.keepSealed(remote, plan.fields.filterValues { it.mutationId != null }.keys)
     }
 
     /**
@@ -100,12 +113,8 @@ internal class SafetyPlanRepository(
      *
      * @param plan Open plan whose pending field changes are sent.
      */
-    suspend fun syncChanges(plan: SafetyPlan): SafetyPlan = openSafetyPlan(SafetyPlan.fromJson(
-        functions.callJsonObject(
-            "safetyPlanSync",
-            mapOf("ownerUid" to plan.ownerUid, "changes" to pendingChanges(plan), "changedOnly" to true),
-        ).getJSONObject("plan")
-    ))
+    suspend fun syncChanges(plan: SafetyPlan): SafetyPlan =
+        sealing.send(plan, mapOf("changedOnly" to true), changedOnly = true)
 
     /**
      * Staff and administrators: opens one section. The server records the opening before it returns the section.
@@ -128,41 +137,27 @@ internal class SafetyPlanRepository(
         )
     }
 
-    /** Changes that still have to reach the server, with the text each one started from. */
-    private fun pendingChanges(plan: SafetyPlan) =
-        plan.fields.filterValues { it.mutationId != null && it.conflictRevision == null }
-            .map { (key, field) ->
-                mapOf(
-                    "key" to key,
-                    "value" to field.value,
-                    "revision" to field.revision,
-                    "mutationId" to checkNotNull(field.mutationId)
-                ) + (field.baseValue?.let { mapOf("baseValue" to it) } ?: emptyMap()) +
-                    if (field.writerId != null && field.clientSequence > 0) mapOf(
-                        "writerId" to field.writerId,
-                        "clientSequence" to field.clientSequence,
-                    ) else emptyMap()
-            }
-
     /**
      * Opens a new plan consult ticket and shares the current safety plan with it.
      */
-    suspend fun consult(action: String) = openSafetyPlan(SafetyPlan.fromJson(
-        functions.callJsonObject(
-            "safetyPlanConsult",
-            mapOf("action" to action)
-        ).getJSONObject("plan")
-    ))
+    suspend fun consult(action: String) = sealing.keepSealed(
+        openSafetyPlan(SafetyPlan.fromJson(
+            functions.callJsonObject("safetyPlanConsult", mapOf("action" to action)).getJSONObject("plan")
+        )),
+        emptySet(),
+    )
 
     /**
      * Shares the safety plan with the selected trusted contacts.
      *
      * @param friends Friends to share as safety contacts.
      */
-    suspend fun shareContacts(friends: List<Friend>) =
+    suspend fun shareContacts(friends: List<Friend>) = sealing.keepSealed(
         openSafetyPlan(SafetyPlan.fromJson(functions.callJsonObject("safetyPlanShareContacts", mapOf("contacts" to friends.map {
             mapOf("uid" to it.uid, "friendshipId" to it.friendshipId, "name" to it.username)
-        })).getJSONObject("plan")))
+        })).getJSONObject("plan"))),
+        emptySet(),
+    )
 
     /**
      * Returns only the organization accounts that may open media attached to this user's plan.

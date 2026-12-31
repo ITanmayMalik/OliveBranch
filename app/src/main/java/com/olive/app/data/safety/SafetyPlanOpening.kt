@@ -38,12 +38,18 @@ internal suspend fun openSafetyPlan(
             if (!SafetyPlanSeal.isSealed(field.value)) field
             else {
                 val text = open(key, field.value)
-                field.copy(value = text.orEmpty(), sealed = true, locked = text == null)
+                field.copy(
+                    value = text.orEmpty(), sealed = true, locked = text == null,
+                    sealedFor = sealedForNames(field.value),
+                )
             }
         },
         pendingConflicts = plan.pendingConflicts.mapValues { (key, proposal) ->
             if (!SafetyPlanSeal.isSealed(proposal.value)) proposal
-            else proposal.copy(value = open(key, proposal.value).orEmpty())
+            else {
+                val text = open(key, proposal.value)
+                proposal.copy(value = text.orEmpty(), locked = text == null)
+            }
         },
     )
 }
