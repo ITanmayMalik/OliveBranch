@@ -498,6 +498,17 @@ export function SessionProvider({
     noteInteraction();
   }
 
+  // Unlocked account keys can open encrypted notes and convert older readable ones.
+  async function reloadEncryptedEntries() {
+    const token = epoch.current;
+    try {
+      const loaded = await accounts.load();
+      if (token === epoch.current) setHistory(loaded.history);
+    } catch {
+      // The next account refresh tries again.
+    }
+  }
+
   // A recovered private key remains non-extractable and is kept only in this browser tab.
   async function recoverEncryptedAccess(password: string, verifyCurrentPassword = false) {
     const uid = accounts.identity?.uid;
@@ -506,6 +517,7 @@ export function SessionProvider({
     setPasswordRecoveryKeysetExists(true);
     setPasswordRecoveryEnrolled(true);
     setMessage("Encrypted documents and messages are unlocked for this browser tab.");
+    await reloadEncryptedEntries();
   }
 
   // Enrolls ARK and OPAQUE password recovery (Firebase Authentication still receives the sign-in password) for all roles on Web.
@@ -516,6 +528,7 @@ export function SessionProvider({
     setPasswordRecoveryKeysetExists(true);
     setPasswordRecoveryEnrolled(true);
     setMessage("Password recovery enabled.");
+    await reloadEncryptedEntries();
   }
 
   // Saves a note or history entry, then refreshes the screen with the new record.

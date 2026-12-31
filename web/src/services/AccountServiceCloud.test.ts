@@ -118,6 +118,11 @@ vi.mock("firebase/storage", () => ({
     if (!found) throw Object.assign(new Error("Missing"), { code: "storage/object-not-found" });
     return found;
   }),
+  getMetadata: vi.fn(async (reference: { fullPath: string }) => {
+    if (!mocks.storageObjects.has(reference.fullPath))
+      throw Object.assign(new Error("missing"), { code: "storage/object-not-found" });
+    return { generation: "1" };
+  }),
   uploadBytes: vi.fn(async (reference: { fullPath: string }, bytes: Uint8Array) => {
     mocks.storageObjects.set(reference.fullPath, bytes);
   }),
@@ -125,7 +130,7 @@ vi.mock("firebase/storage", () => ({
     const prefix = reference.fullPath + "/";
     const items = [...mocks.storageObjects.keys()]
       .filter((k) => k.startsWith(prefix))
-      .map((fullPath) => ({ fullPath }));
+      .map((fullPath) => ({ fullPath, name: fullPath.slice(prefix.length) }));
     return { items };
   }),
 }));

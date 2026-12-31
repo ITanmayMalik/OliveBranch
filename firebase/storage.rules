@@ -48,6 +48,25 @@ service firebase.storage {
       allow delete: if owner(uid) && kind in ['settings', 'triggers', 'private_entries'] && unlocked();
     }
 
+    // Private notes and incident reports as ciphertext made on the owner's device.
+    match /accounts/{uid}/encrypted_entries/{entry} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && entry.matches('[A-Za-z0-9-]{8,64}\\.json')
+        && request.resource.size <= 8 * 1024 * 1024
+        && request.resource.contentType == 'application/json';
+    }
+
+    // Names which version of a readable entry has a verified encrypted copy. The upload time starts
+    // the 30 days before the server removes that version, so a receipt can never be rewritten.
+    match /accounts/{uid}/entry_receipts/{receipt} {
+      allow read, delete: if owner(uid);
+      allow create: if owner(uid) && resource == null
+        && receipt.matches('[A-Za-z0-9-]{8,64}\\.[0-9]{1,20}\\.json')
+        && request.resource.size <= 64
+        && request.resource.contentType == 'application/json';
+    }
+
     // The Android fitness cover publishes an owner-only summary for the web activity viewer.
     match /accounts/{uid}/fitness/summary.json {
       allow read: if owner(uid);

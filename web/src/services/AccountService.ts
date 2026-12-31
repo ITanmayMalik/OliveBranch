@@ -1,4 +1,6 @@
 // Web app users: signs in accounts and reads their stored profile data.
+import { entryCloud } from "./PrivateEntryCloud";
+import { loadEntries, saveEntry } from "./PrivateEntryStore";
 import {
   createLocal,
   loginLocal,
@@ -50,6 +52,19 @@ export const accountKeysetSession = {
   },
   clear() {
     unlockedAccountKeyset = null;
+  },
+};
+// A new recovery key is kept here, locked with the password, until the server holds its recovery copy.
+export const pendingRecovery = {
+  async save(uid: string, password: string, key: Uint8Array) {
+    await (await database).put("device", await wrapKey(password, key), `pendingRecovery:${uid}`);
+  },
+  async read(uid: string, password: string): Promise<Uint8Array | null> {
+    const saved = await (await database).get("device", `pendingRecovery:${uid}`);
+    return saved ? unwrapKey(password, saved) : null;
+  },
+  async clear(uid: string) {
+    await (await database).delete("device", `pendingRecovery:${uid}`);
   },
 };
 // Opens Firebase once and waits until the saved sign-in session is ready.
@@ -509,6 +524,13 @@ export class Accounts {
         role,
       };
       void recordWebSignIn(user.uid, create);
+      // Turns on password recovery and unlocks the account keys, so notes can be saved encrypted.
+      // A failure never blocks sign-in: notes are then saved as before and converted later.
+      try {
+        await (await import("./BrowserAccountKeysetRecovery")).prepareRecoveryAtSignIn(user.uid, password);
+      } catch {
+        // The recovery card shows the state and lets the person try again.
+      }
       const db = await database;
       const saved = await db.get("accounts", `CLOUD:${user.uid}`);
       // A missing history file means this account has no saved activity yet.
@@ -527,6 +549,8 @@ export class Accounts {
     }
     return this.load();
   }
+  /** Entries that exist only in encrypted form and cannot be opened in this tab. */
+  lockedEntries = 0;
   async load(): Promise<{ profile: Profile | null; history: History }> {
     const { identity, raw } = this.active();
     // Only local demo accounts keep their profile and history in this browser.
@@ -571,25 +595,23 @@ export class Accounts {
         throw error;
     }
     for (const category of Object.keys(history) as Category[]) {
+      if (category === "private_entries") {
+        const { files, directory } = await entryCloud(identity.uid);
+        const loaded = await loadEntries(files, identity.uid, accountKeysetSession.current(identity.uid), directory);
+        this.lockedEntries = loaded.locked;
+        history.private_entries = loaded.entries.map((row) => purgeEntry(row as unknown as Entry));
+        continue;
+      }
       const listing = await listAll(
         ref(storage, `accounts/${identity.uid}/history/${category}`),
       );
       // One interrupted or older history upload is ignored so it cannot lock the user out of every web feature.
       const rows = (
         await Promise.all(
-          listing.items.map(async (item) =>
-            readStoredObject(
-              await getBytes(
-                item,
-                category === "private_entries" ? 5 * 1024 * 1024 : 65536,
-              ),
-            ),
-          ),
+          listing.items.map(async (item) => readStoredObject(await getBytes(item, 65536))),
         )
       ).filter((row): row is Record<string, unknown> => row !== null);
-      if (category === "private_entries")
-        history.private_entries = rows.map((row) => purgeEntry(row as unknown as Entry));
-      else history[category] = rows as unknown as Event[];
+      history[category] = rows as unknown as Event[];
     }
     this.rememberProfile(identity, profile);
     return { profile, history };
@@ -780,6 +802,12 @@ export class Accounts {
       const { identity, raw } = this.active();
       // Cloud accounts register this browser so encrypted features can identify it.
       if (cloudMode) {
+        if (category === "private_entries") {
+          const { files, directory } = await entryCloud(identity.uid);
+          await saveEntry(files, identity.uid, record as Entry, accountKeysetSession.current(identity.uid), directory);
+          await notifyAccountChanged(identity.uid);
+          return;
+        }
         const { storage } = await firebase();
         const { ref, uploadBytes } = await import("firebase/storage");
         await uploadBytes(
