@@ -54,6 +54,7 @@ exports.conversationPrepareKeyChange = require("./src/conversationKeyPreparation
 const syncInvalidations = require("./src/syncInvalidations");
 Object.entries(syncInvalidations).filter(([name]) => name !== "_test" && name !== "invalidate")
     .forEach(([name, value]) => { exports[name] = value; });
+Object.assign(exports, require("./src/pinGuard"));
 const accountDevices = require("./src/accountDevices");
 Object.entries(accountDevices).filter(([name]) => name !== "_test")
     .forEach(([name, value]) => { exports[name] = value; });

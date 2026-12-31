@@ -80,6 +80,7 @@ vi.mock("./LocalDataStore", () => ({
 vi.mock("./FirebaseClient", () => ({
   authReady: Promise.resolve(),
   auth: {
+    authStateReady: async () => {},
     get currentUser() {
       return mocks.currentUser;
     },
@@ -154,7 +155,8 @@ import {
   observeAccountChanges,
   protectBrowserStorage,
 } from "./AccountService";
-import { toBase64 } from "./EncryptionService";
+import { database } from "./LocalDataStore";
+import { toBase64, unwrapKey, wrapKey } from "./EncryptionService";
 import { loadSharedPrivateEntry } from "./SharedPrivateEntryService";
 
 describe("AccountService cloud flows and SharedPrivateEntryService", () => {
@@ -171,6 +173,65 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     vi.unstubAllEnvs();
   });
 
+  // Stands in for the server's half of a PIN: it gives it out for the proof it was set up with.
+  const guards = new Map<string, { proof: string; share: string }>();
+  let answer: object | undefined;
+  const pinServer = (name: string) => async (data: unknown) => {
+    const { id, proof } = data as { id: string; proof: string };
+    if (name === "pinGuardSet") guards.set(id, { proof, share: `share-of-${id}` });
+    const saved = guards.get(id);
+    if (name === "pinGuardCheck" && answer) return { data: answer };
+    return { data: saved?.proof === proof ? { share: saved.share } : { remaining: 4 } };
+  };
+
+  it("opens a PIN only with the server's half, and follows its waits and blocks", async () => {
+    const svc = new Accounts();
+    const user = { uid: "uid-9", displayName: "user_nine", email: "user_nine@yourolivebranch.invalid",
+      getIdTokenResult: vi.fn(async () => ({ claims: { role: "USER" } })), reload: vi.fn(async () => {}) };
+    mocks.currentUser = user;
+    mocks.signInWithEmailAndPassword.mockResolvedValue({ user });
+    let offline = false;
+    mocks.httpsCallable.mockImplementation((_f, name) => {
+      if (name !== "pinGuardSet" && name !== "pinGuardCheck") return async () => ({ data: {} });
+      if (offline) return async () => { throw Object.assign(new Error(), { code: "functions/unavailable" }); };
+      return pinServer(name as string);
+    });
+    await svc.authenticate("user_nine", "Pass123!", "USER");
+    const profile = { ...emptyProfile("user_nine", "USER"), fullName: "Sam", dob: "1995-04-12" };
+    await svc.saveProfile(profile);
+    await svc.enroll(profile, "246810");
+    const db = await database;
+    const saved = { ...await db.get("device", "current") };
+    // Without the server's half, the saved text does not open even with the right PIN.
+    await expect(unwrapKey("246810", saved.pinKey)).rejects.toThrow();
+
+    offline = true;
+    await expect(svc.unlock("246810")).rejects.toThrow("Connect to the internet");
+    offline = false;
+    await svc.unlock("246810");
+
+    // A wait set by the server holds here without asking again.
+    answer = { waitMs: 60_000 };
+    await expect(svc.unlock("246810")).rejects.toThrow("Too many tries. Try again in 1 minute.");
+    answer = undefined;
+    await expect(svc.unlock("246810")).rejects.toThrow("Try again in");
+    await db.put("device", { ...saved }, "current");
+
+    answer = { blocked: true };
+    await expect(svc.unlock("246810")).rejects.toThrow("no longer works");
+    expect(await db.get("device", "current")).toBeUndefined();
+    answer = undefined;
+
+    // A PIN saved by an earlier version gets the server's half when it is next typed correctly.
+    const raw = await unwrapKey(`246810:share-of-${saved.pinServer.id}`, saved.pinKey);
+    await db.put("device", { ...saved, pinServer: undefined, pinKey: await wrapKey("246810", raw) }, "current");
+    await svc.authenticate("user_nine", "Pass123!", "USER");
+    await svc.unlock("246810");
+    const moved = await db.get("device", "current");
+    expect(moved.pinServer.id).not.toBe(saved.pinServer.id);
+    await svc.unlock("246810");
+  }, 30_000);
+
   it("verifies cloudMode, authenticate (create + staff alias fallback), saveProfile, saveRecord, enroll, unlock, password/pin change, and signOut", async () => {
     expect(cloudMode).toBe(true);
     const svc = new Accounts();
@@ -186,6 +247,7 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     // Public create account + sign-in + load empty profile/history.
     mocks.httpsCallable.mockImplementation((_f, name) => {
       if (name === "resolveOrganizationLogin") return async () => ({ data: { authEmail: "staff@org.ca" } });
+      if (name === "pinGuardSet" || name === "pinGuardCheck") return pinServer(name as string);
       return async () => ({ data: {} });
     });
     const user1 = makeUser("uid-1", "user_one", "USER");

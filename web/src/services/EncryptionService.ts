@@ -29,6 +29,13 @@ export async function deriveKey(secret: string, salt: Uint8Array) {
     ["encrypt", "decrypt"],
   );
 }
+// Shows the server that the right PIN was typed, without sending it the PIN or anything that opens a saved key.
+export async function pinProof(pin: string, salt: string) {
+  const source = await crypto.subtle.importKey("raw", encoder.encode(pin), "PBKDF2", false, ["deriveBits"]);
+  return toBase64(new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: encoder.encode(salt), iterations: 600_000 }, source, 256,
+  )));
+}
 // Loads raw key bytes into the browser's AES encryption tool.
 export async function importKey(raw: Uint8Array) {
   return crypto.subtle.importKey("raw", raw as BufferSource, "AES-GCM", false, [

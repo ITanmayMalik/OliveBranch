@@ -94,6 +94,7 @@ describe("app lock", () => {
     hidden = false;
     clock = Date.now();
     vi.spyOn(Date, "now").mockImplementation(() => clock);
+    vi.spyOn(performance, "now").mockImplementation(() => clock);
     vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
   });
   afterEach(() => {
@@ -144,7 +145,7 @@ describe("app lock", () => {
     act(() => latest.changeAppLock());
     for (let attempt = 0; attempt < 5; attempt++) await expect(accounts.resume("1111")).rejects.toThrow();
     await expect(accounts.resume("4826")).rejects.toThrow("Try again in 30 seconds.");
-    expect((store.device.get("app-lock:uid-admin_one") as Enrollment).lockedUntil).toBe(clock + 30_000);
+    expect((store.device.get("app-lock:uid-admin_one") as Enrollment).lockLeft).toBe(30_000);
     clock += 30_001;
     await accounts.resume("4826");
     expect(accounts.identity?.uid).toBe("uid-admin_one");

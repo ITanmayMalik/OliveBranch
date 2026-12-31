@@ -120,7 +120,7 @@ test("deployment keeps the existing callable endpoint names", () => {
     "mediaDownloadTicket",
     "mediaUpdateAccess", "mediaShareInChat", "chatShareRevocation", "mediaUpdateDeviceKeys", "mediaUpdateEvidence", "mediaDelete", "staffSupportRequest",
     "notifyConversationUpdate", "safetySupportContact", "safetySupportAdmin", "conversationAddParticipant",
-    "conversationRemoveParticipant", "conversationLeave", "conversationRequestStaff", "staffShift", "conversationStaffChoice", "syncStaffShiftNotices", "assignSupportQueue", "supportQueueSweep", "conversationPrepareKeys", "conversationPrepareKeyChange", "supportTicketsPrepare", "staffSupportClose", "nutritionFoodSearch",
+    "conversationRemoveParticipant", "conversationLeave", "conversationRequestStaff", "staffShift", "conversationStaffChoice", "syncStaffShiftNotices", "assignSupportQueue", "supportQueueSweep", "conversationPrepareKeys", "conversationPrepareKeyChange", "supportTicketsPrepare", "staffSupportClose", "nutritionFoodSearch", "pinGuardSet", "pinGuardCheck",
     "syncSafetyPlanInvalidation", "syncMediaInvalidation", "syncConversationInvalidation",
     "syncConversationDeviceKeyInvalidation", "syncAccountInvalidation",
     "emailOnFriendInviteClaimed", "emailOnLiveLocationSession", "checkExpiringLocationShares",

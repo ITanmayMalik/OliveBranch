@@ -7,7 +7,7 @@ import {
   database,
   changeLocalPassword,
 } from "./LocalDataStore";
-import { guardKey, unwrapKey, wrapKey } from "./EncryptionService";
+import { guardKey, pinProof, unwrapKey, wrapKey } from "./EncryptionService";
 import { changePasswordWithRecovery } from "./PasswordChangeCoordinator";
 import { readStoredObject } from "./StoredAccountJson";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
@@ -143,18 +143,65 @@ async function updatePinState<T>(update: (saved: Enrollment | undefined) => T, k
   return result;
 }
 
-function remainingDelay(saved: Enrollment, now: number) {
-  // Persist the cap so a clock rollback cannot restart 15 minutes on every read.
-  if ((saved.lockedUntil ?? 0) > now + maxPinDelay)
-    saved.lockedUntil = now + maxPinDelay;
-  if (saved.lockedUntil && saved.lockedUntil <= now) saved.lockedUntil = 0;
-  return saved.lockedUntil ? saved.lockedUntil - now : 0;
+// A wait is counted down by clocks that changing the computer's date does not move: the time this page has been
+// running, and the website's own clock when it can be reached.
+const lockMarks = new Map<string, { id: string; left: number; at: number }>();
+let serverClock: { time: number; at: number } | undefined;
+
+async function serverTime() {
+  if (serverClock && performance.now() - serverClock.at < 60_000)
+    return serverClock.time + performance.now() - serverClock.at;
+  try {
+    const response = await fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(2000) });
+    const time = Date.parse(response.headers.get("date") ?? "");
+    if (!response.ok || !Number.isFinite(time)) return undefined;
+    serverClock = { time, at: performance.now() };
+    return time;
+  } catch {
+    return undefined;
+  }
 }
 
-export function pinLockRemainingMs(uid: string, appLock = false) {
+// Asked only while a wait is running, so unlocking never depends on the network.
+async function lockClock(key: string) {
+  const saved: Enrollment | undefined = await (await database).get("device", key);
+  return saved?.lockLeft || saved?.lockedUntil ? serverTime() : undefined;
+}
+
+function remainingDelay(saved: Enrollment, serverNow?: number) {
+  // A wait saved by an earlier version as a date is carried over once.
+  if (saved.lockedUntil) {
+    saved.lockLeft = Math.min(Math.max(saved.lockedUntil - Date.now(), 0), maxPinDelay);
+    saved.lockId = crypto.randomUUID();
+    saved.lockedUntil = 0;
+  }
+  if (!saved.lockLeft) return 0;
+  const now = performance.now();
+  const id = saved.lockId ?? "";
+  let mark = lockMarks.get(saved.uid);
+  if (mark?.id !== id) lockMarks.set(saved.uid, mark = { id, left: saved.lockLeft, at: now });
+  // The smallest value wins, so several open tabs do not count the same time twice.
+  let left = Math.min(saved.lockLeft, mark.left - (now - mark.at), maxPinDelay);
+  if (serverNow !== undefined) {
+    if (saved.lockServer) left = Math.min(left, saved.lockServer.left - (serverNow - saved.lockServer.at));
+    else saved.lockServer = { at: serverNow, left };
+  }
+  saved.lockLeft = Math.max(0, Math.ceil(left));
+  return saved.lockLeft;
+}
+
+function clearDelay(saved: Enrollment) {
+  saved.lockedUntil = 0;
+  saved.lockLeft = 0;
+  saved.lockServer = undefined;
+}
+
+export async function pinLockRemainingMs(uid: string, appLock = false) {
+  const key = appLock ? appLockKey(uid) : undefined;
+  const serverNow = await lockClock(key ?? "current");
   return updatePinState((saved) =>
-    saved?.uid === uid ? remainingDelay(saved, Date.now()) : 0,
-  appLock ? appLockKey(uid) : undefined);
+    saved?.uid === uid ? remainingDelay(saved, serverNow) : 0,
+  key);
 }
 
 // Safe Contacts, Staff and Admins keep their app lock apart from a User's private entry in the same browser.
@@ -188,15 +235,93 @@ function retryMessage(ms: number) {
   return `Try again in ${count} ${minutes ? "minute" : "second"}${count === 1 ? "" : "s"}.`;
 }
 
+type GuardAnswer = { share?: string; remaining?: number; waitMs?: number; blocked?: boolean };
+
+async function pinGuard(name: "pinGuardSet" | "pinGuardCheck", uid: string, data: { id: string; proof: string }) {
+  const { auth, functions } = await firebase();
+  await auth.authStateReady();
+  // Another account's answer must never count against this PIN.
+  if (auth.currentUser?.uid !== uid) throw new Error("Sign in again.");
+  const { httpsCallable } = await import("firebase/functions");
+  try {
+    return (await httpsCallable(functions, name)(data)).data as GuardAnswer;
+  } catch (error) {
+    if ((error as { code?: string }).code === "functions/unauthenticated") throw new Error("Sign in again.");
+    throw new Error("Could not check the PIN. Connect to the internet and try again.");
+  }
+}
+
+// In a cloud account the PIN opens the key only together with a half that the server keeps and rations.
+async function protectPin(uid: string, pin: string, raw: Uint8Array): Promise<Pick<Enrollment, "pinKey" | "pinServer">> {
+  if (!cloudMode) return { pinKey: await guardKey(await wrapKey(pin, raw)) };
+  const pinServer = { id: crypto.randomUUID(), salt: crypto.randomUUID() };
+  const { share } = await pinGuard("pinGuardSet", uid, { id: pinServer.id, proof: await pinProof(pin, pinServer.salt) });
+  if (!share) throw new Error("Could not save the PIN. Try again.");
+  return { pinKey: await guardKey(await wrapKey(`${pin}:${share}`, raw)), pinServer };
+}
+
+async function verifyWithServer(pin: string, saved: Enrollment, appLock: boolean, unlocking: boolean) {
+  const key = appLock ? appLockKey(saved.uid) : undefined;
+  const waiting = await pinLockRemainingMs(saved.uid, appLock);
+  if (waiting) throw new Error(retryMessage(waiting));
+  const { id, salt } = saved.pinServer!;
+  const answer = await pinGuard("pinGuardCheck", saved.uid, { id, proof: await pinProof(pin, salt) });
+  if (answer.blocked) {
+    // With the saved PIN gone, signing in with the password leads to choosing a new one.
+    await (await database).delete("device", key ?? "current");
+    throw new Error("Too many wrong tries. This PIN no longer works. Sign in with your password to choose a new one.");
+  }
+  if (answer.waitMs) {
+    const wait = answer.waitMs;
+    await updatePinState((record) => {
+      if (record?.uid !== saved.uid) return;
+      clearDelay(record);
+      record.lockLeft = wait;
+      record.lockId = crypto.randomUUID();
+      lockMarks.set(record.uid, { id: record.lockId, left: wait, at: performance.now() });
+    }, key);
+    throw new Error(`Too many tries. ${retryMessage(wait)}`);
+  }
+  if (!answer.share)
+    throw new Error(unlocking ? `Incorrect PIN. ${answer.remaining} attempts remaining.` : "Current PIN is incorrect.");
+  const raw = await unwrapKey(`${pin}:${answer.share}`, saved.pinKey);
+  const current = await updatePinState((record) => {
+    if (!record || record.uid !== saved.uid || record.pinKey.salt !== saved.pinKey.salt) return false;
+    clearDelay(record);
+    record.failures = 0;
+    record.pinLockouts = 0;
+    record.pinLength = validPin(pin) ? pin.length : undefined;
+    return true;
+  }, key);
+  if (!current) {
+    raw.fill(0);
+    throw new Error("Sign in again.");
+  }
+  return { enrollment: saved, raw };
+}
+
+// A PIN saved by an earlier version gets the server's half the first time it is typed correctly.
+async function moveToServer(pin: string, saved: Enrollment, raw: Uint8Array, key?: string) {
+  const next = await protectPin(saved.uid, pin, raw);
+  await updatePinState((record) => {
+    if (record?.uid === saved.uid && record.pinKey.salt === saved.pinKey.salt) Object.assign(record, next);
+  }, key);
+}
+
 async function verifyPin(pin: string, uid?: string, appLock = false) {
   const key = uid && appLock ? appLockKey(uid) : undefined;
+  if (cloudMode) {
+    const record: Enrollment | undefined = await (await database).get("device", key ?? "current");
+    if (record?.pinServer && (uid === undefined || record.uid === uid))
+      return verifyWithServer(pin, record, appLock, uid === undefined || appLock);
+  }
   const unlocking = uid === undefined || appLock;
+  const serverNow = await lockClock(key ?? "current");
   // Reserve the guess before the slow check, including the fifth guess.
   const attempt = await updatePinState((saved) => {
     if (!saved || (uid !== undefined && saved.uid !== uid))
       return { error: appLock ? "Sign in again." : uid === undefined ? "Incorrect PIN." : "Enroll this browser first." };
-    const now = Date.now();
-    const remaining = remainingDelay(saved, now);
+    const remaining = remainingDelay(saved, serverNow);
     if (remaining) return { error: retryMessage(remaining) };
     saved.pinAttempt = (saved.pinAttempt ?? 0) + 1;
     saved.failures = (saved.failures ?? 0) + 1;
@@ -206,7 +331,10 @@ async function verifyPin(pin: string, uid?: string, appLock = false) {
     if (saved.failures >= 5) {
       const lockouts = saved.pinLockouts ?? 0;
       const delay = Math.min(30_000 * 2 ** lockouts, maxPinDelay);
-      saved.lockedUntil = now + delay;
+      saved.lockLeft = delay;
+      saved.lockId = crypto.randomUUID();
+      saved.lockServer = undefined;
+      lockMarks.set(saved.uid, { id: saved.lockId, left: delay, at: performance.now() });
       saved.pinLockouts = Math.min(lockouts + 1, 5);
       saved.failures = 0;
       rejection = `Too many tries. ${retryMessage(delay)}`;
@@ -227,8 +355,8 @@ async function verifyPin(pin: string, uid?: string, appLock = false) {
     // Keep guesses reserved after this one, even if checks finish out of order.
     const later = (record.pinAttempt ?? 0) - (saved.pinAttempt ?? 0);
     if (later >= 0 && later < 5) {
-      record.failures = record.lockedUntil ? later : Math.min(record.failures, later);
-      record.lockedUntil = 0;
+      record.failures = record.lockLeft ? later : Math.min(record.failures, later);
+      clearDelay(record);
       record.pinLockouts = 0;
       record.pinLength = validPin(pin) ? pin.length : undefined;
     }
@@ -238,6 +366,8 @@ async function verifyPin(pin: string, uid?: string, appLock = false) {
     raw.fill(0);
     throw new Error("Sign in again.");
   }
+  // Tried again at the next unlock if the server cannot be reached now.
+  if (cloudMode) await moveToServer(pin, saved, raw, key).catch(() => undefined);
   return { enrollment: saved, raw };
 }
 
@@ -457,10 +587,11 @@ export class Accounts {
       username: identity.username,
       webCover: "GAME",
       role: profile.role,
-      pinKey: await guardKey(await wrapKey(pin, raw)),
+      ...await protectPin(identity.uid, pin, raw),
       pinLength: validPin(pin) ? pin.length : undefined,
       failures: 0,
       lockedUntil: 0,
+      lockLeft: 0,
       pinLockouts: 0,
     };
     await (await database).put("device", enrollment, "current");
@@ -523,10 +654,11 @@ export class Accounts {
       username: identity.username,
       webCover: "GAME",
       role: identity.role,
-      pinKey: await guardKey(await wrapKey(pin, crypto.getRandomValues(new Uint8Array(32)))),
+      ...await protectPin(identity.uid, pin, crypto.getRandomValues(new Uint8Array(32))),
       pinLength: pin.length,
       failures: 0,
       lockedUntil: 0,
+      lockLeft: 0,
       pinLockouts: 0,
     };
     if (this.identity !== identity) throw new Error("Unlock your account first.");
@@ -706,21 +838,23 @@ export class Accounts {
     let mismatch = raw.length ^ candidate.length;
     for (let i = 0; i < raw.length; i++) mismatch |= raw[i] ^ candidate[i];
     candidate.fill(0);
-    let pinKey: Enrollment["pinKey"];
+    let protectedPin: Pick<Enrollment, "pinKey" | "pinServer">;
     try {
       if (mismatch) throw new Error("Current PIN is incorrect.");
-      pinKey = await guardKey(await wrapKey(next, raw));
+      protectedPin = await protectPin(identity.uid, next, raw);
     } finally {
       raw.fill(0);
     }
     const changed = await updatePinState((saved) => {
       if (this.identity !== identity || saved?.uid !== identity.uid ||
         saved.pinKey.salt !== enrollment.pinKey.salt) return false;
-      saved.pinKey = pinKey;
+      Object.assign(saved, protectedPin);
       saved.pinLength = validPin(next) ? next.length : undefined;
       saved.failures = 0;
       saved.pinLockouts = 0;
       saved.lockedUntil = 0;
+      saved.lockLeft = 0;
+      saved.lockServer = undefined;
       saved.pinAttempt = 0;
       return true;
     });

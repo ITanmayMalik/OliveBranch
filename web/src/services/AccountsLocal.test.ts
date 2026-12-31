@@ -96,7 +96,7 @@ describe("local account lifecycle with real encryption", () => {
   it("counts failed PINs, resets after five attempts, and clears failures on success", async () => {
     const a = await enrolled();
     a.lock();
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
     for (let attempt = 1; attempt <= 5; attempt++) {
       await expect(a.unlock("000000")).rejects.toThrow(attempt === 5 ? "Too many tries. Try again in 30 seconds." : `${5 - attempt} attempts remaining`);
       expect(a.identity).toBeNull();
@@ -112,7 +112,7 @@ describe("local account lifecycle with real encryption", () => {
     vi.advanceTimersByTime(1);
     await a.unlock("246810");
     expect(await (await database).get("device", "current")).toMatchObject({
-      failures: 0, lockedUntil: 0, pinLockouts: 0,
+      failures: 0, lockedUntil: 0, lockLeft: 0, pinLockouts: 0,
     });
     expect(a.identity?.username).toBe("tester");
   }, 20_000);
@@ -172,13 +172,13 @@ describe("local account lifecycle with real encryption", () => {
     expect((await db.get("device", "current")).failures).toBe(1);
     await a.unlock("246810");
     expect(await db.get("device", "current")).toMatchObject({
-      failures: 0, lockedUntil: 0, pinLockouts: 0,
+      failures: 0, lockedUntil: 0, lockLeft: 0, pinLockouts: 0,
     });
   });
-  it("doubles repeated locks up to 15 minutes and caps a clock rollback", async () => {
+  it("doubles repeated locks up to 15 minutes, whatever the computer date says", async () => {
     const a = await enrolled();
     const uid = a.identity!.uid;
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
     const check = vi.spyOn(encryption, "unwrapKey").mockRejectedValue(new Error());
     for (const seconds of [30, 60, 120, 240, 480, 900, 900]) {
       for (let i = 4; i > 0; i--)
@@ -190,9 +190,12 @@ describe("local account lifecycle with real encryption", () => {
         await expect(a.unlock("000000")).rejects.toThrow("Try again in 2 minutes.");
         vi.advanceTimersByTime(60_001);
       } else if (seconds === 30) {
-        vi.setSystemTime(Date.now() - 86_400_000);
-        expect(await pinLockRemainingMs(uid)).toBe(900_000);
-        vi.advanceTimersByTime(899_999);
+        // Moving the date either way neither ends nor lengthens a wait.
+        vi.setSystemTime(Date.now() + 86_400_000);
+        expect(await pinLockRemainingMs(uid)).toBe(30_000);
+        vi.setSystemTime(Date.now() - 172_800_000);
+        expect(await pinLockRemainingMs(uid)).toBe(30_000);
+        vi.advanceTimersByTime(29_999);
         expect(await pinLockRemainingMs(uid)).toBe(1);
         vi.advanceTimersByTime(1);
       } else vi.advanceTimersByTime(seconds * 1000);
@@ -201,9 +204,24 @@ describe("local account lifecycle with real encryption", () => {
     expect(check).toHaveBeenCalledTimes(35);
     expect((await (await database).get("device", "current")).pinLockouts).toBe(5);
   });
+  it("counts a wait saved by an earlier version, and time passed by the website's clock", async () => {
+    const a = await enrolled();
+    const uid = a.identity!.uid;
+    const db = await database;
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
+    let website = Date.parse("2030-01-01T00:00:00Z");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("", { headers: { date: new Date(website).toUTCString() } })));
+    await db.put("device", { ...await db.get("device", "current"), lockedUntil: Date.now() + 600_000 }, "current");
+    expect(await pinLockRemainingMs(uid)).toBe(600_000);
+    // A reopened page has run for no time, but the website's clock has moved on.
+    website += 500_000;
+    vi.advanceTimersByTime(61_000);
+    expect(await pinLockRemainingMs(uid)).toBe(100_000);
+    vi.unstubAllGlobals();
+  });
   it("reserves only five parallel guesses across accounts and shares the lock with PIN changes", async () => {
     const a = await enrolled();
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "performance"] });
     const check = vi.spyOn(encryption, "unwrapKey");
     const results = await Promise.allSettled([
       ...Array.from({ length: 5 }, () => new Accounts().unlock("000000")),

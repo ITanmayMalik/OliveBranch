@@ -121,9 +121,16 @@ export interface Enrollment {
   webCover: "GAME";
   role: Role;
   pinKey: WrappedKey;
+  /** Names the server's half of this PIN. Absent in local demo accounts and in PINs saved by earlier versions. */
+  pinServer?: { id: string; salt: string };
   pinLength?: number;
   failures: number;
+  /** Saved by earlier versions, as a date that changing the clock could pass. */
   lockedUntil?: number;
+  /** How much of a PIN wait is left, which wait it is, and the website's time when that was noted. */
+  lockLeft?: number;
+  lockId?: string;
+  lockServer?: { at: number; left: number };
   pinLockouts?: number;
   pinAttempt?: number;
 }

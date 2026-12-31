@@ -331,6 +331,7 @@ async function eraseAccount(uid, {target, usernames, role, callerUid, locked = f
     db.recursiveDelete(db.collection("safetyPlans").doc(uid)),
     db.recursiveDelete(db.collection("supportRequests").doc(uid)),
     db.recursiveDelete(db.collection("accountKeysets").doc(uid)),
+    db.recursiveDelete(db.collection("accountPinGuards").doc(uid)),
     db.recursiveDelete(db.collection("accountKeyDirectories").doc(uid)),
     db.recursiveDelete(db.collection("accountRecoveryPasskeys").doc(uid)),
     db.recursiveDelete(db.collection("accountRecoveryOpaqueRecords").doc(uid)),

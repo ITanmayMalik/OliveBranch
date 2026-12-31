@@ -55,7 +55,7 @@ export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () 
   const [touch] = useState(() => window.matchMedia?.("(pointer: coarse)")?.matches === true);
   const uid = session.enrollment?.uid;
   const remainingDelay = (id: string) => appLock ? pinLockRemainingMs(id, true) : pinLockRemainingMs(id);
-  const [until, setUntil] = useState(session.enrollment?.lockedUntil ?? 0);
+  const [until, setUntil] = useState(() => session.enrollment?.lockLeft ? Date.now() + session.enrollment.lockLeft : session.enrollment?.lockedUntil ?? 0);
   const [now, setNow] = useState(Date.now);
   const [wait, setWait] = useState(DELAYS[0]);
   const locked = until > now;
@@ -85,7 +85,10 @@ export default function BrowserPinGate({ appLock }: { appLock?: { onSignOut: () 
     function tick() {
       const current = Date.now();
       setNow(current);
-      if (until > current) timer = window.setTimeout(tick, Math.min(until - current, 1000));
+      if (until <= current) return;
+      // Notes how much was waited, so a reload does not start the wait again.
+      if (uid) void remainingDelay(uid).catch(() => undefined);
+      timer = window.setTimeout(tick, Math.min(until - current, 1000));
     }
     tick();
     return () => window.clearTimeout(timer);
