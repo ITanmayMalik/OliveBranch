@@ -1,6 +1,7 @@
 // Sets up, follows and ends the check-in timer.
 package com.olive.app.ui.users.user.checkin
 
+import androidx.compose.ui.platform.LocalResources
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -223,7 +224,7 @@ internal fun CheckInSetup(
     reach: Map<String, Boolean?> = emptyMap(),
     onChosen: (String) -> Unit = {},
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var minutes by remember { mutableStateOf<Int?>(CHECK_IN_DURATIONS[1]) }
     var time by remember { mutableStateOf<LocalTime?>(null) }
     var pickingTime by remember { mutableStateOf(false) }
@@ -298,9 +299,9 @@ internal fun CheckInSetup(
             val length = time?.let { minutesUntil(it, System.currentTimeMillis(), ZoneId.systemDefault()) } ?: minutes.takeIf { time == null }
             val friends = people.filter { it.ready && it.friend.uid in chosen }.map { it.friend }
             when {
-                length == null -> onProblem(context.getString(R.string.fb_checkin_reason_time))
-                friends.isEmpty() -> onProblem(context.getString(R.string.fb_checkin_error_nobody))
-                friends.size > CHECK_IN_MAX_PEOPLE -> onProblem(context.getString(R.string.fb_checkin_reason_people))
+                length == null -> onProblem(resources.getString(R.string.fb_checkin_reason_time))
+                friends.isEmpty() -> onProblem(resources.getString(R.string.fb_checkin_error_nobody))
+                friends.size > CHECK_IN_MAX_PEOPLE -> onProblem(resources.getString(R.string.fb_checkin_reason_people))
                 else -> onStart(CheckInRequest(length, friends, note, place, liveMap && !liveMapActive))
             }
         },

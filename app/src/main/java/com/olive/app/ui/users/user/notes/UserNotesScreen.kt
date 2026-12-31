@@ -1,7 +1,6 @@
 // Shows the user's private notes and incidents board, and owns their editor state.
 package com.olive.app.ui.users.user.notes
 
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +41,7 @@ import java.io.File
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -125,9 +125,8 @@ internal fun PrivateNotes(session: SessionViewModel) {
     }
     val editorTitleFocus = remember { FocusRequester() }
     val mapTitleFocus = remember { FocusRequester() }
-    val locale = LocalLocale.current.platformLocale
-    val formatter = remember(locale) {
-        DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm z", locale).withZone(ZoneId.systemDefault())
+    val formatter = remember {
+        DateTimeFormatter.ofPattern("MMM d, yyyy · HH:mm z", Locale.getDefault()).withZone(ZoneId.systemDefault())
     }
 
     /** Opens a new or existing private note in the editor. */

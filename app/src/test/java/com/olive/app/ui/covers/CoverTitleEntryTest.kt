@@ -1,6 +1,7 @@
 // Checks that the PIN and the emergency alert can never be reached with the same gesture on a cover.
 package com.olive.app.ui.covers
 
+import androidx.compose.runtime.remember
 import android.app.Application
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
@@ -44,7 +45,7 @@ class CoverTitleEntryTest {
         OliveUiTestHost(privateDesign = false) {
             Column {
                 CoverGameHeader(
-                    title = "Level 3", tag = "park", focus = FocusRequester(), enabled = enabled, onBack = {},
+                    title = "Level 3", tag = "park", focus = remember { FocusRequester() }, enabled = enabled, onBack = {},
                     onDoubleTap = if (inGame) ({ entered++ }) else null, onSettings = {},
                 )
                 DiscreetCoverEntry(enabled = true, onOpen = { entered++ }, onEmergency = { alerts++ })

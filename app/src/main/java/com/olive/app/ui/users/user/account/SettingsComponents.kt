@@ -1,6 +1,7 @@
 // Building blocks shared by the settings pages of every role.
 package com.olive.app.ui.users.user.account
 
+import androidx.compose.ui.platform.LocalResources
 import com.olive.app.ui.shared.oliveLayer
 import com.olive.app.ui.shared.OliveLevel
 import android.graphics.Bitmap
@@ -156,6 +157,7 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
         )
     }
     Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(OliveSpace.sm)) {
+        val resources = LocalResources.current
         CoverType.entries.forEach { type ->
             val (title, launcherIcon) = when (type) {
                 CoverType.NEWS -> uiText(R.string.news_app_daily_digest) to R.mipmap.ic_launcher_news
@@ -165,8 +167,8 @@ internal fun CoverPicker(selected: CoverType, enabled: Boolean, onSelect: (Cover
                 CoverType.GAMES -> uiText(R.string.games_app_name) to R.mipmap.ic_launcher_games
             }
             // painterResource cannot read adaptive icons, so the launcher drawable is drawn to a bitmap.
-            val icon = remember(context, launcherIcon) {
-                val drawable = checkNotNull(context.getDrawable(launcherIcon))
+            val icon = remember(resources, context.theme, launcherIcon) {
+                val drawable = checkNotNull(resources.getDrawable(launcherIcon, context.theme))
                 Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also {
                     drawable.setBounds(0, 0, it.width, it.height)
                     drawable.draw(Canvas(it))

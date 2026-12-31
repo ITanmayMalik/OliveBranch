@@ -1,6 +1,7 @@
 // The map page: search, live location sharing, support places and guidance over one map.
 package com.olive.app.ui.users.user.location
 
+import androidx.compose.ui.platform.LocalResources
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -102,6 +103,7 @@ internal fun LocationMapScreen(session: SessionViewModel) {
 @Composable
 internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMapController) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val profile = session.profile ?: return
     val uid = session.coverAccountId ?: return
     val wt = LocalWalkthroughDirective.current
@@ -415,7 +417,7 @@ internal fun LocationMapScreen(session: SessionViewModel, controller: LocationMa
     val contactNames = profile.contacts.associate { it.linkedUid to it.name }
     var alwaysAsk by remember(uid) { mutableStateOf<Friend?>(null) }
     fun nameOf(contactUid: String) = contactNames[contactUid]?.takeIf(String::isNotBlank)
-        ?: session.messages.friends.firstOrNull { it.uid == contactUid }?.username ?: context.getString(R.string.location_always_someone)
+        ?: session.messages.friends.firstOrNull { it.uid == contactUid }?.username ?: resources.getString(R.string.location_always_someone)
     val sharing = if (!isUser) null else FullScreenSharing(
         names = session.messages.friends.filter { it.uid in state.selected }
             .map { friend -> contactNames[friend.uid]?.takeIf(String::isNotBlank) ?: friend.username },

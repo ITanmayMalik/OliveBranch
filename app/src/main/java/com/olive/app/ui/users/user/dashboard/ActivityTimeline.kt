@@ -1,7 +1,6 @@
 // Draws the date grouped timeline used by account activity.
 package com.olive.app.ui.users.user.dashboard
 
-import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -37,6 +36,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /** Where a row sits inside its day, so consecutive rows join into one card. */
 internal data class ActivityRowPlace(val date: LocalDate, val first: Boolean, val last: Boolean)
@@ -73,7 +73,7 @@ internal fun ActivityTimelineRow(
     tag: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val locale = LocalLocale.current.platformLocale
+    val locale = remember { Locale.getDefault() }
     val zone = ZoneId.systemDefault()
     Column(Modifier.fillMaxWidth()) {
         if (place.first) {

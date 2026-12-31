@@ -12,7 +12,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -303,7 +302,7 @@ internal fun TilesGame(run: GameRun, modifier: Modifier = Modifier) {
                 modifier = Modifier.testTag("games_tiles_hint"),
             )
 
-            BoxWithConstraints(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(TILES_COLUMNS / TILES_ROWS.toFloat())) {
+            Box(Modifier.widthIn(max = 440.dp).fillMaxWidth().aspectRatio(TILES_COLUMNS / TILES_ROWS.toFloat())) {
                 Column(Modifier.fillMaxSize()) {
                     repeat(TILES_ROWS) { row ->
                         Row(Modifier.weight(1f).fillMaxWidth()) {
