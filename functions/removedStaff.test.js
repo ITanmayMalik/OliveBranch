@@ -23,6 +23,15 @@ function setup() {
   return {...f, as, sweep: () => f.load("removedStaff").removedStaffSweep()};
 }
 
+// Requests the deletion and then erases without the wait, for the tests of the erasure itself.
+async function erase(f, api, request) {
+  const result = await api.adminDeleteAccount(request);
+  if (!result.scheduled) return result;
+  const key = `accountDeletions/${request.data.uid}`;
+  f.records.set(key, {...f.records.get(key), erasing: true});
+  return api.adminDeleteAccount(request);
+}
+
 test("nothing happens to staff and admins who are as the directory says", async () => {
   const f = setup();
   await f.sweep();
@@ -70,7 +79,7 @@ test("the record of a deleted account goes when no token can be left", async () 
   f.setCaller({uid: "admin", role: "ADMIN"});
   f.records.set("messageDirectory/staff_name", {uid: "staff", publicKey: "key"});
   f.records.set("messageDirectory/123", {uid: "staff", publicKey: "key"});
-  await f.load("accountDeletion").adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "staff", confirmUsername: "staff_name"}});
+  await erase(f, f.load("accountDeletion"), {auth: {uid: "admin"}, data: {uid: "staff", confirmUsername: "staff_name"}});
   assert.equal([...f.records.keys()].some((path) => path.startsWith("messageDirectory/")), false);
   await assert.rejects(f.as("staff", "STAFF", now()), {code: "unauthenticated"});
   await f.sweep();

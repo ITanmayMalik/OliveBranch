@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_schedule_warning">The account is locked now and erased after 7 days. Until then an admin can restore it. While it is locked, they cannot sign in or send an emergency alert.</string>
+    <string name="delete_user_data_warning">Erasing permanently destroys their safety plan, private notes and incident records, saved files and photos (including any evidence), files shared only through a safety plan, emergency reports, contacts, check-in timer, activity history, saved locations and support chats. No copy or export is made.</string>
+    <string name="delete_other_data_warning">Erasing permanently removes the %1$s account and its data.</string>
+    <string name="account_delete_scheduled">%1$s is locked and will be erased in 7 days.</string>
+    <string name="account_delete_restored">%1$s was restored.</string>
+    <string name="account_delete_pending">Locked. Will be erased on %1$s.</string>
+    <string name="account_restore">Restore</string>
+    <string name="err_account_restore">Unable to restore the account.</string>
+</resources>

@@ -216,6 +216,7 @@ internal fun AdminAccounts(
                             noteTarget = DirectoryUser(account.uid, account.username)
                         }) else null,
                         onDelete = { onDelete(account) },
+                        onRestore = { session.restoreManagedAccount(account) },
                     )
                 }
             }
@@ -317,8 +318,14 @@ private fun AccountRow(
     enabled: Boolean,
     onNote: (() -> Unit)?,
     onDelete: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     val uiText = rememberResourceText()
+    val pending = if (account.eraseAt <= 0L) null else stringResource(
+        R.string.account_delete_pending,
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(account.eraseAt)),
+    )
     val setup = if (account.profileComplete) uiText(R.string.ui_setup_complete) else uiText(R.string.ui_setup_required)
     val roleStatus = account.role.localizedTitle(uiText) + setup
     val accountSummary = listOfNotNull(
@@ -328,6 +335,7 @@ private fun AccountRow(
         if (account.role == AccountRole.STAFF) uiText(R.string.assigned_users_count, account.assignedUsers) else null,
         account.email.takeIf { it.isNotBlank() },
         uiText(R.string.ui_protected).takeIf { account.protected },
+        pending,
     ).joinToString(", ")
     val card = MaterialTheme.shapes.large
     val flat = CornerSize(0.dp)
@@ -366,6 +374,11 @@ private fun AccountRow(
                             style = MaterialTheme.typography.bodySmall,
                             color = Muted,
                         )
+                        if (pending != null) Text(
+                            pending,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm),
                             verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
@@ -384,7 +397,7 @@ private fun AccountRow(
                         }
                     }
                 }
-                if (onNote != null || !account.protected) FlowRow(
+                if (onNote != null || !account.protected || pending != null) FlowRow(
                     Modifier.fillMaxWidth().padding(top = OliveSpace.sm),
                     horizontalArrangement = Arrangement.spacedBy(OliveSpace.sm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(OliveSpace.xs),
@@ -393,7 +406,12 @@ private fun AccountRow(
                         onClick = onNote,
                         enabled = enabled,
                     ) { Text(stringResource(R.string.private_note)) }
-                    if (!account.protected) OliveDestructiveButton(
+                    if (pending != null) OutlinedButton(
+                        onClick = onRestore,
+                        enabled = enabled,
+                        modifier = Modifier.testTag("admin_restore_${account.username}"),
+                    ) { Text(stringResource(R.string.account_restore)) }
+                    else if (!account.protected) OliveDestructiveButton(
                         onClick = onDelete,
                         enabled = enabled,
                     ) { Text(uiText(R.string.ui_delete)) }

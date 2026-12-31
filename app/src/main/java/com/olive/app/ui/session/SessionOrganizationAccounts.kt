@@ -239,6 +239,26 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
         }
     }
 
+    /** Unlocks an account that is waiting to be erased. */
+    fun restoreManagedAccount(value: AdminAccountSummary) {
+        with(runtime) {
+            with(state) {
+                val repository = adminRepository ?: return
+                if (accountRole != AccountRole.ADMIN || busy || value.eraseAt <= 0L) return
+                operations.runOperation(
+                    runtime.application.getString(R.string.err_account_restore),
+                    timeoutMillis = 50_000,
+                ) { token ->
+                    withTimeout(25_000.milliseconds) { repository.restore(value.uid) }
+                    showAccountChange(
+                        repository, token,
+                        runtime.application.getString(R.string.account_delete_restored, value.username),
+                    )
+                }
+            }
+        }
+    }
+
     /**
      * Deletes managed account.
      *
@@ -256,10 +276,13 @@ internal class OrganizationAccounts(private val runtime: SessionRuntime) {
                     timeoutMillis = 545_000,
                     timeoutMessage = runtime.application.getString(R.string.account_delete_still_running),
                 ) { token ->
-                    repository.delete(value.uid, typedUsername)
+                    val scheduled = repository.delete(value.uid, typedUsername)
                     showAccountChange(
                         repository, token,
-                        runtime.application.getString(R.string.ui_value_was_deleted, value.username),
+                        runtime.application.getString(
+                            if (scheduled) R.string.account_delete_scheduled else R.string.ui_value_was_deleted,
+                            value.username,
+                        ),
                     )
                 }
             }

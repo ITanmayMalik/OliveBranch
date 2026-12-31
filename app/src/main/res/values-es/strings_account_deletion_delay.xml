@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_schedule_warning">La cuenta se bloquea ahora y se borra pasados 7 días. Hasta entonces, un administrador puede restaurarla. Mientras esté bloqueada, la persona no puede iniciar sesión ni enviar una alerta de emergencia.</string>
+    <string name="delete_user_data_warning">El borrado destruye permanentemente su plan de seguridad, sus notas privadas y registros de incidentes, sus archivos y fotos guardados (incluidas las pruebas), los archivos compartidos solo mediante un plan de seguridad, sus informes de emergencia, contactos, temporizador de control, historial de actividad, ubicaciones guardadas y chats de soporte. No se hace ninguna copia ni exportación.</string>
+    <string name="delete_other_data_warning">El borrado elimina permanentemente la cuenta %1$s y sus datos.</string>
+    <string name="account_delete_scheduled">%1$s está bloqueada y se borrará en 7 días.</string>
+    <string name="account_delete_restored">Se restauró %1$s.</string>
+    <string name="account_delete_pending">Bloqueada. Se borrará el %1$s.</string>
+    <string name="account_restore">Restaurar</string>
+    <string name="err_account_restore">No se pudo restaurar la cuenta.</string>
+</resources>

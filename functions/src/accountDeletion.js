@@ -1,5 +1,5 @@
 const {chatKeyChange} = require("./chatKeyGeneration");
-// All account roles: deletes an account and its stored records on request.
+// All account roles: locks an account on request, and erases it and its stored records when the wait is over.
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const adminClient = require("./firebaseAdminClient");
@@ -17,6 +17,8 @@ const {invalidate} = require("./syncInvalidations");
 
 // A phone that was signed in can keep writing for up to an hour with the ID token it already has.
 const LATE_WRITES = 65 * 60_000;
+// How long a deleted account stays locked, so an admin can restore it, before anything is erased.
+const DELETE_DELAY = 7 * 24 * 60 * 60_000;
 const runtime = {now: () => Date.now()};
 // Names what an unfinished deletion still needs to know. After it, it stays only until late writes are removed.
 const deletionRef = (uid) => db.collection("accountDeletions").doc(uid);
@@ -292,7 +294,8 @@ async function startDeletion(uid, {usernames, role, callerUid}) {
     friendUids: others(friendships.docs, saved.friendUids),
     chatPeople: others(chats.docs.filter((chat) => !isOwnTicket(chat.data(), uid)), saved.chatPeople),
   };
-  await deletionRef(uid).set(record);
+  // Merged, so a failed erasure keeps its due date and the sweep tries it again.
+  await deletionRef(uid).set(record, {merge: true});
   return record;
 }
 
@@ -310,11 +313,12 @@ async function closeSessions(uid, role) {
  * Every step can run again after a failure. The username row goes last: until then the account stays in the admin
  * list, so an unfinished deletion is visible and can be repeated.
  */
-async function eraseAccount(uid, {target, usernames, role, callerUid}) {
+async function eraseAccount(uid, {target, usernames, role, callerUid, locked = false}) {
   await requireNoOpenEmergency(uid);
-  if (target && role === "ADMIN") await retireAdmin(callerUid, uid);
-  // A User keeps their sign-in until the end, because an SOS needs it.
-  else if (target && role !== "USER") await auth.updateUser(uid, {disabled: true});
+  // An account that waited for its erasure was locked then, and the admin who asked may be gone by now.
+  if (!locked && target && role === "ADMIN") await retireAdmin(callerUid, uid);
+  // A User without that wait keeps their sign-in until the end, because an SOS needs it.
+  else if (!locked && target && role !== "USER") await auth.updateUser(uid, {disabled: true});
   if (role !== "USER") await closeSessions(uid, role);
   const {friendUids, chatPeople} = await startDeletion(uid, {usernames, role, callerUid});
   await deleteEmergencies(uid);
@@ -386,7 +390,81 @@ async function eraseAccount(uid, {target, usernames, role, callerUid}) {
   await deletionRef(uid).set({chatPeople, purgeAt: runtime.now() + LATE_WRITES});
 }
 
-// Lets an admin remove one non-protected account and all records that identify it.
+/** Locks the account at once. Nothing is erased before the due date, which a repeated request never moves. */
+async function scheduleDeletion(uid, {target, usernames, role, callerUid, saved}) {
+  await requireNoOpenEmergency(uid);
+  const record = {usernames, role, startedBy: callerUid, eraseAt: saved?.eraseAt || runtime.now() + DELETE_DELAY,
+    wasDisabled: saved ? saved.wasDisabled === true : target.disabled === true};
+  await deletionRef(uid).set(record);
+  try {
+    // An alert that arrived meanwhile still needs this sign-in.
+    await requireNoOpenEmergency(uid);
+    if (role === "ADMIN") await retireAdmin(callerUid, uid);
+    else await auth.updateUser(uid, {disabled: true});
+  } catch (error) {
+    if (!saved) await deletionRef(uid).delete();
+    throw error;
+  }
+  await closeSessions(uid, role);
+  return record.eraseAt;
+}
+
+// Erases the accounts whose wait is over. An open emergency keeps the account until it is resolved.
+async function eraseDueAccounts() {
+  const due = await db.collection("accountDeletions").where("eraseAt", "<=", runtime.now()).limit(20).get();
+  // One at a time, because one account with many files can take minutes.
+  for (const row of due.docs) {
+    const uid = row.id;
+    try {
+      if (await hasOpenEmergency(uid)) continue;
+      const rows = await db.collection("accountDirectory").where("uid", "==", uid).get();
+      const target = await findUser(uid);
+      // Claimed in one step, so a restore and an erasure never both happen.
+      const record = await db.runTransaction(async (transaction) => {
+        const data = (await transaction.get(row.ref)).data();
+        if (!(data?.eraseAt <= runtime.now()) || data.restoring) return null;
+        transaction.update(row.ref, {erasing: true});
+        return data;
+      });
+      if (!record) continue;
+      const {usernames, role, startedBy} = record;
+      if (usernames.some((username) => protectedAccount(target, username)) ||
+          rows.docs.some((entry) => entry.get("protected") === true)) continue;
+      await eraseAccount(uid, {target, usernames, role, callerUid: startedBy, locked: true});
+    } catch (error) {
+      // The next run tries again. Nothing was removed yet without a start time, so it can still be restored.
+      logFailure("account_deletion_due_failed", error);
+      await db.runTransaction(async (transaction) => {
+        const data = (await transaction.get(row.ref)).data();
+        if (data?.erasing && !data.startedAt) transaction.update(row.ref, {erasing: false});
+      }).catch((failure) => logFailure("account_deletion_release_failed", failure));
+    }
+  }
+}
+
+// Unlocks an account that is still waiting to be erased.
+exports.adminRestoreAccount = onCall({enforceAppCheck: true}, async (request) => {
+  await requireAdmin(request);
+  const uid = text(request.data?.uid, 128);
+  const notWaiting = () => new HttpsError("failed-precondition",
+    "This account is not waiting to be deleted, or erasing it has already started.", {reason: "not_restorable"});
+  if (!uid) throw notWaiting();
+  const record = await db.runTransaction(async (transaction) => {
+    const data = (await transaction.get(deletionRef(uid))).data();
+    if (!data?.eraseAt || data.startedAt || data.erasing) throw notWaiting();
+    transaction.update(deletionRef(uid), {restoring: true});
+    return data;
+  });
+  // An account that was already disabled before the request stays disabled.
+  if (!record.wasDisabled) await auth.updateUser(uid, {disabled: false});
+  if (ORGANIZATION_ROLES.includes(record.role)) await db.collection("endedAccounts").doc(uid).delete();
+  await deletionRef(uid).delete();
+  await invalidate([uid], "account", [uid]).catch(() => {});
+  return {restored: true, uid};
+});
+
+// Lets an admin delete one non-protected account. It is locked now and erased after the wait. An erasure that
+// already started, or an account whose sign-in is already gone, is finished at once.
 exports.adminDeleteAccount = onCall({
   enforceAppCheck: true, secrets: [...mediaTickets.objectStore.secrets], timeoutSeconds: 540,
 }, async (request) => {
@@ -418,8 +496,13 @@ exports.adminDeleteAccount = onCall({
     throw new HttpsError("invalid-argument", "The username you typed does not match this account.", {reason: "username_mismatch"});
   }
   const role = target ? roleFromUser(target) : rows.docs[0]?.get("role") || saved?.role || "USER";
+  const underway = Boolean(saved?.startedAt || saved?.erasing);
   try {
-    await eraseAccount(uid, {target, usernames, role, callerUid: caller.uid});
+    if (target && !underway) {
+      const eraseAt = await scheduleDeletion(uid, {target, usernames, role, callerUid: caller.uid, saved});
+      return {deleted: false, scheduled: true, uid, eraseAt};
+    }
+    await eraseAccount(uid, {target, usernames, role, callerUid: caller.uid, locked: Boolean(saved?.eraseAt)});
   } catch (error) {
     if (error instanceof HttpsError) throw error;
     logFailure("account_deletion_incomplete", error);
@@ -449,12 +532,15 @@ async function sweepLateWrites() {
 }
 
 exports.accountDeletionSweep = onSchedule({
-  schedule: "every 15 minutes", timeoutSeconds: 300, secrets: mediaTickets.objectStore.secrets,
-}, sweepLateWrites);
-
-Object.defineProperty(exports, "_test", {
-  value: {setNow: (now) => { runtime.now = now; }, LATE_WRITES}, enumerable: false,
+  schedule: "every 15 minutes", timeoutSeconds: 540, maxInstances: 1, secrets: mediaTickets.objectStore.secrets,
+}, async () => {
+  await eraseDueAccounts();
+  await sweepLateWrites();
 });
 
-// Used by other server modules. index.js deploys only the function above.
+Object.defineProperty(exports, "_test", {
+  value: {setNow: (now) => { runtime.now = now; }, LATE_WRITES, DELETE_DELAY, eraseDueAccounts}, enumerable: false,
+});
+
+// Used by other server modules. index.js does not deploy it.
 Object.defineProperty(exports, "internal", {value: {releaseWork}, enumerable: false});

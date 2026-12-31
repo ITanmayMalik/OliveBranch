@@ -1,4 +1,4 @@
-// Asks an admin to type the username before an account is deleted for good.
+// Asks an admin to type the username before an account is locked and later erased.
 package com.olive.app.ui.users.admin
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.olive.app.R
+import com.olive.app.data.account.AccountRole
 import com.olive.app.data.account.AdminAccountSummary
 import com.olive.app.ui.session.confirmsUsername
 import com.olive.app.ui.shared.*
@@ -46,7 +47,12 @@ internal fun DeleteAccountDialog(
     val title: @Composable () -> Unit = { Text(uiText(R.string.ui_delete_value, account.username)) }
     val body: @Composable () -> Unit = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(OliveSpace.md)) {
-            Text(uiText(R.string.delete_managed_account_warning, account.role.localizedTitle(uiText)))
+            Text(stringResource(R.string.delete_schedule_warning))
+            Text(
+                // A User's records may be evidence, so each kind that is destroyed is named.
+                if (account.role == AccountRole.USER) stringResource(R.string.delete_user_data_warning)
+                else uiText(R.string.delete_other_data_warning, account.role.localizedTitle(uiText))
+            )
             Text(stringResource(R.string.account_delete_note))
             Field(stringResource(R.string.account_delete_type, account.username), typed, "admin_delete_username") {
                 typed = it.take(40)

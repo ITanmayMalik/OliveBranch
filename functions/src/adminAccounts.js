@@ -68,6 +68,10 @@ exports.adminListAccounts = onCall({enforceAppCheck: true}, async (request) => {
   const settingsByUid = new Map(settings.map(document => [document.id, document.data()]));
   // Delete is refused for reserved usernames and owner or protected claims, so those are marked here too.
   const usersByUid = new Map((await listEveryUser()).map(user => [user.uid, user]));
+  // Accounts that are locked and can still be restored.
+  const waiting = new Map((await db.collection("accountDeletions").where("eraseAt", ">=", 0).get()).docs
+    .map(document => [document.id, document.data()])
+    .filter(([, value]) => !value.startedAt && !value.erasing));
   const accounts = rows.map(value => {
     const role = value.role;
     const workload = workloads.get(value.uid) || {};
@@ -82,6 +86,7 @@ exports.adminListAccounts = onCall({enforceAppCheck: true}, async (request) => {
       profileComplete: value.profileComplete === true,
       protected: value.uid === request.auth.uid || value.protected === true ||
         protectedAccount(usersByUid.get(value.uid), value.username),
+      ...(waiting.has(value.uid) ? {eraseAt: waiting.get(value.uid).eraseAt} : {}),
       assignedUsers: role === "STAFF" ? (settingsByUid.get(value.uid)?.activeCount || 0) : 0,
       safetyPlans: role === "STAFF" ? (workload.safetyPlans || 0) : 0,
       completedSafetyPlans: role === "STAFF" ? (workload.completedSafetyPlans || 0) : 0,

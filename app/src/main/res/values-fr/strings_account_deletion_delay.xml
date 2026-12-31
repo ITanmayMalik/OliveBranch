@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_schedule_warning">Le compte est verrouillé maintenant et effacé après 7 jours. D\'ici là, un administrateur peut le restaurer. Tant qu\'il est verrouillé, la personne ne peut ni se connecter ni envoyer d\'alerte d\'urgence.</string>
+    <string name="delete_user_data_warning">L\'effacement détruit définitivement son plan de sécurité, ses notes privées et comptes rendus d\'incidents, ses fichiers et photos enregistrés (y compris les preuves), les fichiers partagés uniquement par un plan de sécurité, ses rapports d\'urgence, ses contacts, sa minuterie de suivi, son historique d\'activité, ses positions enregistrées et ses discussions d\'assistance. Aucune copie ni exportation n\'est faite.</string>
+    <string name="delete_other_data_warning">L\'effacement supprime définitivement le compte %1$s et ses données.</string>
+    <string name="account_delete_scheduled">%1$s est verrouillé et sera effacé dans 7 jours.</string>
+    <string name="account_delete_restored">%1$s a été restauré.</string>
+    <string name="account_delete_pending">Verrouillé. Sera effacé le %1$s.</string>
+    <string name="account_restore">Restaurer</string>
+    <string name="err_account_restore">Impossible de restaurer le compte.</string>
+</resources>

@@ -60,13 +60,13 @@ async function deleteAccount(idToken, account) {
     database.ref(`liveLocationTrails/${user.uid}`).remove(),
     database.ref(`users/${user.uid}`).remove(),
   ]);
-  console.log(`Deleted: ${account.username}`);
+  console.log(`Locked, to be erased in 7 days: ${account.username}`);
 }
 
 (async () => {
   const idToken = await adminIdToken();
   for (const account of accounts) await deleteAccount(idToken, account);
-  console.log(`Deleted all generated load-test accounts from ${projectId}.`);
+  console.log(`Scheduled the erasure of all generated load-test accounts from ${projectId}.`);
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;

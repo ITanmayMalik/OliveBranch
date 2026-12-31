@@ -294,7 +294,6 @@
     <string name="use_device_location">使用设备位置</string>
 
 
-    <string name="delete_managed_account_warning">这将从 Firebase 身份验证中永久删除 %1$s 帐户并删除其帐户数据。</string>
 
     <string name="camera_permission_required">在橄榄枝拍照需获得相机许可。</string>
     <string name="grant_camera_permission">授予相机权限</string>

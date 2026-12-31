@@ -294,7 +294,6 @@
     <string name="use_device_location">Utiliser l\'emplacement de l\'appareil</string>
 
 
-    <string name="delete_managed_account_warning">Cela supprime définitivement le compte %1$s de l\'authentification Firebase et supprime les données de son compte.</string>
 
     <string name="camera_permission_required">L\'autorisation de l\'appareil photo est requise pour prendre des photos à Olive Branch.</string>
     <string name="grant_camera_permission">Accorder l\'autorisation à la caméra</string>

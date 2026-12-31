@@ -2,6 +2,15 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fixture = require("./test-support/runtime.cjs");
 const data = {username: "fixture_user", role: "USER", password: "Test-password1!"};
+// Requests the deletion and then erases without the wait, for the tests of the erasure itself.
+async function erase(f, api, request) {
+  const result = await api.adminDeleteAccount(request);
+  if (!result.scheduled) return result;
+  const key = `accountDeletions/${request.data.uid}`;
+  f.records.set(key, {...f.records.get(key), erasing: true});
+  return api.adminDeleteAccount(request);
+}
+
 test("public account creation normalizes names, sets trusted claims and prevents cross-role duplicates", async () => {
   const f = fixture(), api = f.load("publicAccounts");
   const created = await api.createPublicAccount({data: {...data, username: " FIXTURE_USER "}});
@@ -113,7 +122,7 @@ test("deleting an ordinary account cleans nested records and incoming references
     ["connectionBlocks/other/people/former", {username: "former"}],
     ["connectionCleanups/other--target", {actorUid: "other", otherUid: "target"}],
   ]) f.records.set(key, value);
-  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
+  await erase(f, api, {auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
   assert.equal(f.users.has("target"), false);
   // A last known place would otherwise stay readable for ever.
   assert.equal(placeRemovals.length, 2);
@@ -153,7 +162,7 @@ test("deleting an account keeps other people's groups and tickets", async () => 
     ["conversations/alone", {type: "GROUP", ownerUid: "target", participantIds: ["target"]}],
     ["supportRequests/owner", {ownerUid: "owner", staffUid: "target"}],
   ]) f.records.set(key, value);
-  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
+  await erase(f, api, {auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
   const group = f.records.get("conversations/group");
   assert.deepEqual(group.participantIds, ["owner", "friend"]);
   assert.equal(group.ownerUid, "owner");
@@ -193,7 +202,7 @@ test("removing an admin keeps the consultation with its staff member", async () 
     ownerUid: "owner", staffUid: "staff", adminUid: "departing-admin", adminName: "Departing admin",
     consultationConversationId: "consult-room", supportSafeContactUid: "trusted-contact",
   });
-  assert.deepEqual(await api.adminDeleteAccount(request), {deleted: true, uid: "departing-admin"});
+  assert.deepEqual(await erase(f, api, request), {deleted: true, uid: "departing-admin"});
   assert.equal(f.records.get("safetyPlans/owner").adminUid, "");
   assert.equal(f.records.get("safetyPlans/owner").adminName, "");
   assert.equal(f.records.get("safetyPlans/owner").staffUid, "staff");
@@ -241,7 +250,7 @@ test("deleting an account queries many friend lists in parallel batches instead 
   };
 
   const api = f.load("accountDeletion");
-  await api.adminDeleteAccount({auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
+  await erase(f, api, {auth: {uid: "admin"}, data: {uid: "target", confirmUsername: "fixture_user"}});
 
   assert.equal(f.users.has("target"), false);
   for (let i = 0; i < 40; i++) {

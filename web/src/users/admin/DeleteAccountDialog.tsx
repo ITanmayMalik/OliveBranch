@@ -1,4 +1,4 @@
-// Admins: asks for the username before an account is deleted for good.
+// Admins: asks for the username before an account is locked and later erased.
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button, Field, Modal } from "../../components/SharedComponents";
@@ -19,8 +19,14 @@ export function DeleteAccountDialog({ account, busy, deleting, message, onDelete
     <Modal title="Delete this account?" onClose={() => { if (!deleting) onClose(); }}>
       <ShapeMark shape="clover" tint="rose" solid><Trash2 size={24} /></ShapeMark>
       <p>
-        This permanently deletes @{account.username} with their safety plan, notes, files, emergency reports and
-        location. This cannot be undone. Messages and files they shared in chats stay for the other people.
+        @{account.username} is locked now and erased after 7 days. Until then an admin can restore the account. While
+        it is locked, they cannot sign in or send an emergency alert.
+      </p>
+      <p>
+        {account.role === "USER"
+          ? "Erasing permanently destroys their safety plan, private notes and incident records, saved files and photos (including any evidence), files shared only through a safety plan, emergency reports, contacts, check-in timer, activity history, saved locations and support chats. No copy or export is made."
+          : "Erasing permanently removes the account and its data."}
+        {" "}Messages and files they shared in chats stay for the other people.
       </p>
       <p>An account with an open emergency cannot be deleted.</p>
       <form onSubmit={(event) => {

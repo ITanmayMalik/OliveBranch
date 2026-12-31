@@ -366,6 +366,8 @@ data class AdminAccountSummary(
     val available: Boolean? = null,
     val shiftEndsAt: Long = 0L,
     val clockedOutAt: Long = 0L,
+    /** When a locked account is erased, or 0 when no deletion is waiting. */
+    val eraseAt: Long = 0L,
 )
 
 data class AdminAccountDraft(
@@ -422,15 +424,22 @@ class AdminRepository(private val functions: FirebaseFunctions = FirebaseFunctio
     }
 
     /**
-     * Calls the protected backend to delete an allowed staff or admin account.
+     * Calls the protected backend to delete an allowed account. The server locks it and erases it later.
      *
-     * @param uid UID of the staff or admin account to delete.
+     * @return True when the account waits to be erased, false when it was erased at once.
+     * @param uid UID of the account to delete.
      * @param confirmUsername Username the admin typed, which the server compares with the account.
      */
-    suspend fun delete(uid: String, confirmUsername: String) {
-        functions.getHttpsCallable("adminDeleteAccount")
+    suspend fun delete(uid: String, confirmUsername: String): Boolean {
+        val result = functions.getHttpsCallable("adminDeleteAccount")
             .apply { setTimeout(560, java.util.concurrent.TimeUnit.SECONDS) }
             .call(mapOf("uid" to uid, "confirmUsername" to confirmUsername)).await()
+        return (result?.data as? Map<*, *>)?.get("scheduled") == true
+    }
+
+    /** Unlocks an account that is still waiting to be erased. */
+    suspend fun restore(uid: String) {
+        functions.getHttpsCallable("adminRestoreAccount").call(mapOf("uid" to uid)).await()
     }
 
     /**
@@ -486,6 +495,7 @@ internal fun parseAdminAccounts(raw: Any?): Pair<AccountCounts, List<AdminAccoun
                 value["available"] as? Boolean,
                 (value["shiftEndsAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
                 (value["clockedOutAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
+                (value["eraseAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
             )
         }
     }

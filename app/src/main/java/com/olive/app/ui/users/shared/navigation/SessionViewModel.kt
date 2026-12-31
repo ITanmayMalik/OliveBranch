@@ -766,6 +766,9 @@ internal interface SessionAccountManagementActions {
     fun deleteManagedAccount(value: AdminAccountSummary, typedUsername: String) =
         runtime.organization.deleteManagedAccount(value, typedUsername)
 
+    /** Unlocks an account that is waiting to be erased. */
+    fun restoreManagedAccount(value: AdminAccountSummary) = runtime.organization.restoreManagedAccount(value)
+
     /**
      * Saves the user profile and situation details from Safe App settings.
      *

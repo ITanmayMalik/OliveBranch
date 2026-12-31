@@ -294,7 +294,6 @@
     <string name="use_device_location">استخدام موقع الجهاز</string>
 
 
-    <string name="delete_managed_account_warning">يؤدي هذا إلى إزالة حساب %1$s نهائيًا من مصادقة Firebase وحذف بيانات الحساب الخاصة به.</string>
 
     <string name="camera_permission_required">مطلوب إذن الكاميرا لالتقاط الصور في غصن الزيتون.</string>
     <string name="grant_camera_permission">منح إذن الكاميرا</string>

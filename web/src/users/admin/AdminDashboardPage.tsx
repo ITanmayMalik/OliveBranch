@@ -37,6 +37,7 @@ import { ShapeMark, type Shape, type Tint } from "../shared/safe_app/ShapeMark";
 import {
   createAccount,
   deleteAccount,
+  restoreAccount,
   listAccounts,
   listStaffWorkloads,
   loadAdminSummary,
@@ -645,6 +646,11 @@ export default function AdminPortal() {
                                       : <Clock size={14} aria-hidden="true" />}
                                     {account.profileComplete ? "Complete" : "Needs setup"}
                                   </span>
+                                  {account.eraseAt && (
+                                    <span className="admin-chip" data-tint="sun">
+                                      Locked. Erased on {new Date(account.eraseAt).toLocaleString()}
+                                    </span>
+                                  )}
                                 </td>
                                 <td role="cell" className="admin-cell-actions">
                                   <div
@@ -670,7 +676,19 @@ export default function AdminPortal() {
                                     {menuUid === account.uid && (
                                       // Keeps focus on the trigger so the menu is not closed before the click lands.
                                       <div className="admin-menu-list" onMouseDown={(event) => event.preventDefault()}>
-                                        <Button
+                                        {account.eraseAt ? <Button
+                                          variant="outline"
+                                          disabled={session.busy}
+                                          onClick={() => {
+                                            setMenuUid(null);
+                                            void session.perform(async () => {
+                                              await restoreAccount(account.uid);
+                                              await refresh();
+                                            });
+                                          }}
+                                        >
+                                          Restore
+                                        </Button> : <Button
                                           variant="outline danger"
                                           disabled={account.protected || session.busy}
                                           onClick={() => {
@@ -680,7 +698,7 @@ export default function AdminPortal() {
                                           }}
                                         >
                                           <Trash2 size={16} aria-hidden="true" /> Delete
-                                        </Button>
+                                        </Button>}
                                       </div>
                                     )}
                                   </div>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_schedule_warning">账户现在会被锁定，并在 7 天后清除。在此之前，管理员可以恢复账户。锁定期间，对方无法登录，也无法发出紧急警报。</string>
+    <string name="delete_user_data_warning">清除会永久销毁其安全计划、私人笔记和事件记录、保存的文件和照片（包括任何证据）、仅通过安全计划分享的文件、紧急报告、联系人、报平安计时器、活动记录、保存的位置和支持聊天。不会制作任何副本或导出。</string>
+    <string name="delete_other_data_warning">清除会永久删除该 %1$s 账户及其数据。</string>
+    <string name="account_delete_scheduled">%1$s 已锁定，将在 7 天后清除。</string>
+    <string name="account_delete_restored">%1$s 已恢复。</string>
+    <string name="account_delete_pending">已锁定。将于 %1$s 清除。</string>
+    <string name="account_restore">恢复</string>
+    <string name="err_account_restore">无法恢复账户。</string>
+</resources>

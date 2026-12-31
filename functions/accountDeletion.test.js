@@ -52,11 +52,21 @@ function setup(role = "USER") {
   store.remove = async (key) => { removedObjects.push(key); };
   store.abort = async (key) => { removedObjects.push(`abort ${key}`); };
   const api = f.load("accountDeletion");
-  const remove = (data = {}, by = "admin") => quiet(() => api.adminDeleteAccount({
+  const request = (data = {}, by = "admin") => quiet(() => api.adminDeleteAccount({
     auth: {uid: by}, data: {uid: "target", confirmUsername: "target_name", ...data},
   }));
+  const restore = (by = "admin") => quiet(() => api.adminRestoreAccount({auth: {uid: by}, data: {uid: "target"}}));
+  const sweep = () => quiet(() => api._test.eraseDueAccounts());
+  // Requests the deletion and then erases without the wait, for the tests of the erasure itself.
+  const remove = async (data = {}, by = "admin") => {
+    const result = await request(data, by);
+    if (!result.scheduled) return result;
+    const key = `accountDeletions/${data.uid || "target"}`;
+    f.records.set(key, {...f.records.get(key), erasing: true});
+    return request(data, by);
+  };
   const add = (rows) => { for (const [key, value] of Object.entries(rows)) f.records.set(key, value); };
-  return {...f, services, places, stored, removedObjects, api, remove, add};
+  return {...f, services, places, stored, removedObjects, api, remove, request, restore, sweep, add};
 }
 
 test("the server checks the typed username, and refuses an older app that does not send one", async () => {
@@ -285,4 +295,47 @@ test("retired coaching account records are erased without an external billing cl
   await f.remove();
   assert.equal(f.records.has("fitnessAiBilling/target"), false);
   assert.equal(f.records.has("fitnessAiLimits/user-target"), false);
+});
+
+test("a deletion locks the account at once and erases it only after 7 days", async () => {
+  const f = setup();
+  let now = 1000;
+  f.api._test.setNow(() => now);
+  const eraseAt = 1000 + f.api._test.DELETE_DELAY;
+  assert.deepEqual(await f.request(), {deleted: false, scheduled: true, uid: "target", eraseAt});
+  assert.equal(f.users.get("target").disabled, true);
+  now = eraseAt - 1;
+  // Asking again never moves the date.
+  assert.equal((await f.request()).eraseAt, eraseAt);
+  await f.sweep();
+  assert.equal(f.records.has("accountDirectory/target_name"), true);
+  now = eraseAt;
+  await f.sweep();
+  assert.equal(f.users.has("target"), false);
+  assert.equal(f.records.has("accountDirectory/target_name"), false);
+});
+
+test("a restored account is unlocked and never erased", async () => {
+  const f = setup("STAFF");
+  await f.request();
+  assert.deepEqual(await f.restore(), {restored: true, uid: "target"});
+  assert.equal(f.users.get("target").disabled, false);
+  assert.equal(f.records.has("accountDeletions/target"), false);
+  assert.equal(f.records.has("endedAccounts/target"), false);
+  f.api._test.setNow(() => Date.now() + 2 * f.api._test.DELETE_DELAY);
+  await f.sweep();
+  assert.equal(f.users.has("target"), true);
+  await assert.rejects(f.restore(), {details: {reason: "not_restorable"}});
+});
+
+test("an emergency that is open when the wait ends keeps the account, which can still be restored", async () => {
+  const f = setup();
+  await f.request();
+  f.add({"emergencyReports/late": {ownerUid: "target"}});
+  f.api._test.setNow(() => Date.now() + 2 * f.api._test.DELETE_DELAY);
+  await f.sweep();
+  assert.equal(f.users.has("target"), true);
+  assert.equal(f.records.has("accountDirectory/target_name"), true);
+  await f.restore();
+  assert.equal(f.users.get("target").disabled, false);
 });
