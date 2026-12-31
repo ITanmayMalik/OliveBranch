@@ -146,6 +146,9 @@ function uploadRequest(data, uid) {
   };
 }
 
+// The most device keys one reader of a file may hold. The Firestore rules use the same number for private entries.
+const READER_DEVICE_LIMIT = 10;
+
 // Validates wrapped AES keys whose private halves stay on one account's devices.
 function validateDeviceWrappedKeys(value, uid) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -153,7 +156,8 @@ function validateDeviceWrappedKeys(value, uid) {
   }
   const entries = Object.entries(value);
   if (entries.length < 1 || entries.length > 50 || entries.some(([id, wrapped]) =>
-    !id.startsWith(`${uid}--`) || id.length > 300 || typeof wrapped !== "string" ||
+    !id.startsWith(`${uid}--`) || !/^[A-Za-z0-9_-]{1,128}$/.test(id.slice(uid.length + 2)) ||
+    typeof wrapped !== "string" ||
     wrapped.length < 1 || wrapped.length > 2048)) {
     throw new HttpsError("invalid-argument", "Invalid deviceWrappedKeys");
   }
@@ -783,7 +787,11 @@ exports.mediaUpdateDeviceKeys = onCall(options, async (request) => {
       throw new HttpsError("permission-denied", "Media access was denied");
     }
     const merged = { ...(value.device_wrapped_keys || {}), ...additions };
-    if (Object.keys(merged).length > 250) {
+    // A reader is limited, so a reader can never use up the room that the owner and the other readers need.
+    const readerIsFull = value.owner_id !== uid &&
+      Object.keys(additions).some(id => !Object.hasOwn(value.device_wrapped_keys || {}, id)) &&
+      Object.keys(merged).filter(id => id.startsWith(`${uid}--`)).length > READER_DEVICE_LIMIT;
+    if (Object.keys(merged).length > 250 || readerIsFull) {
       throw new HttpsError("failed-precondition", "Too many approved devices");
     }
     transaction.update(reference, { device_wrapped_keys: merged });

@@ -65,6 +65,19 @@ test("new-device wrappers are account-scoped and retain existing authorized devi
   await assert.rejects(f.api.mediaUpdateDeviceKeys(request("owner", {deviceWrappedKeys: {"friend--phone": "stolen-key"}})), {code: "invalid-argument"});
   await assert.rejects(f.api.mediaUpdateDeviceKeys(request("stranger", {deviceWrappedKeys: {"stranger--phone": "key"}})), {code: "permission-denied"});
 });
+test("a reader of a file may add only a limited number of well formed device keys", async () => {
+  const f = prepared();
+  f.records.get("files/file").allowed_users = ["owner", "friend"];
+  const add = (uid, ...ids) => f.api.mediaUpdateDeviceKeys(request(uid, {deviceWrappedKeys: Object.fromEntries(ids.map(id => [id, "key"]))}));
+  for (const id of ["friend--a\nb", "friend--a,b", "friend--", `friend--${"a".repeat(129)}`]) {
+    await assert.rejects(add("friend", id), {code: "invalid-argument"});
+  }
+  const devices = Array.from({length: 10}, (_, index) => `friend--d${index}`);
+  await add("friend", ...devices);
+  await assert.rejects(add("friend", "friend--extra"), {code: "failed-precondition"});
+  await add("friend", "friend--d0");
+  await add("owner", ...Array.from({length: 11}, (_, index) => `owner--d${index}`));
+});
 test("evidence changes are owner-only boolean updates and do not replace ciphertext or sharing", async () => {
   const f = prepared();
   await f.api.mediaUpdateEvidence(request("owner", {evidence: true}));
