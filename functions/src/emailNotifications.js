@@ -7,13 +7,14 @@ const { roleFromUser, text } = require("./accountPolicy");
 const { listEveryUser, readProfile } = require("./accountStorage");
 const {usernameOrBlank} = require("./accountUsername");
 const { deviceAccount, requireCurrentSession } = require("./accountSessions");
-const { signInRecords: { sameSignIn }, _test: { deviceDetails, recordLogin } } = require("./accountDevices");
+const { signInRecords: { sameSignIn, noticeKeyFor }, _test: { deviceDetails, recordLogin } } = require("./accountDevices");
 const {
   EMAIL_SECRETS,
   SIGN_IN_NOTICE,
   buildEmail,
   sendEmailOnce,
   hasUnfinishedSend,
+  SWEPT_LEASE_MS,
   resolveEmailRecipient,
   claimCooldown,
 } = require("./emailService");
@@ -100,6 +101,7 @@ async function sendLocationEndingSoonEmail(ownerUid, session) {
     `loc-ending-user:${ownerUid}:${session.sessionId}`,
     { uid: ownerUid, eventType: "location_ending_soon" },
     { to: recipient.email, ...mail },
+    { leaseMs: SWEPT_LEASE_MS },
   );
 }
 
@@ -532,11 +534,11 @@ async function handleRecordDeviceSignIn(request) {
     return Boolean(chatKeys?.docs?.some((doc) => doc.id !== deviceId && doc.id !== details.messageDeviceId));
   };
   const authTime = request.auth.token?.auth_time;
-  const {knownDevice, noticeDue} = await recordLogin(uid, deviceId, rawPlatform, details, hasEarlierKey, authTime);
+  const {knownDevice, noticeDue, noticeAt} = await recordLogin(uid, deviceId, rawPlatform, details, hasEarlierKey, authTime);
 
   let alerted = false;
   // noticeDue is saved with the sign-in and stays until the warning was sent, so a failure or a crash only delays it.
-  const noticeKey = `new-device-signin:${uid}:${deviceId}`;
+  const noticeKey = noticeKeyFor(uid, deviceId, noticeAt);
   if (role === "USER" && (noticeDue || (knownDevice && await hasUnfinishedSend(noticeKey)))) {
     try {
       // The server's own check may have warned about this very sign-in already.

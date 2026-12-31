@@ -3,7 +3,7 @@
     <string name="err_org_profile_finish">Could not finish your profile.</string>
     <string name="err_org_profile_save">Could not save your profile.</string>
     <string name="err_account_create">Could not create the account.</string>
-    <string name="err_username_taken">That username is already in use. Choose another.</string>
+    <string name="err_username_taken">Choose another username.</string>
     <string name="err_account_delete">Could not delete the account.</string>
     <string name="err_accounts_load">Could not load accounts.</string>
     <string name="err_staff_load">Could not load staff.</string>

@@ -596,6 +596,31 @@ test("the sweep gives an alarm to a repeat press that lost its ringing alarm", a
   assert.deepEqual(f.sent(), all);
 });
 
+test("a stalled grouping query cannot delay the first SOS", {timeout: 2000}, async () => {
+  const f = setup();
+  const collection = f.db.collection;
+  f.db.collection = name => {
+    const ref = collection(name);
+    return name === "emergencyResponses" ? {...ref, where: (...args) => args[0] === "ownerUid" ? {get: () => new Promise(() => {})} : ref.where(...args)} : ref;
+  };
+  await f.start();
+  f.db.collection = collection;
+  await created(f, id);
+  assert.deepEqual(f.sent().rang, everyone);
+});
+
+test("simultaneous starts preserve both reports but repeat only once", async () => {
+  const f = setup();
+  await Promise.all([f.start(), f.start(other)]);
+  assert.ok(f.state().open && f.state(other).open);
+  await Promise.all([created(f, id), created(f, other)]);
+  assert.ok(f.sent().rang.length >= everyone.length);
+  await f.minutes(5);
+  assert.deepEqual(f.sent(), all);
+  await f.minutes(5);
+  assert.deepEqual(f.sent(), all);
+});
+
 test("a failed grouping lookup still saves the alert with its own alarm", async () => {
   const f = setup();
   await f.start();

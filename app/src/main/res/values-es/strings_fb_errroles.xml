@@ -3,7 +3,7 @@
     <string name="err_org_profile_finish">No se pudo completar tu perfil.</string>
     <string name="err_org_profile_save">No se pudo guardar tu perfil.</string>
     <string name="err_account_create">No se pudo crear la cuenta.</string>
-    <string name="err_username_taken">Ese nombre de usuario ya está en uso. Elige otro.</string>
+    <string name="err_username_taken">Elige otro nombre de usuario.</string>
     <string name="err_account_delete">No se pudo eliminar la cuenta.</string>
     <string name="err_accounts_load">No se pudieron cargar las cuentas.</string>
     <string name="err_staff_load">No se pudo cargar el personal.</string>

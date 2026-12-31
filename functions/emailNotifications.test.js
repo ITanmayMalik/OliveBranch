@@ -167,6 +167,21 @@ test("live location notifies user & safe contacts at start and notifies user bef
   assert.equal(f.records.get("liveLocationSessions/owner").endingSoonNotified, true);
 });
 
+test("a stale location warning is retried while the share is still active", async () => {
+  const f = createEmailFixture();
+  const now = 1_700_000_000_000;
+  f.notifications._test._setRuntimeOverrides({now: () => now});
+  seedAccount(f, "owner", "USER", {email: "owner@example.com", consent: true});
+  f.records.set("liveLocationSessions/owner", {
+    sessionId: "short-window", active: true, startedAt: now - 17 * 60_000, expiresAt: now + 3 * 60_000,
+  });
+  stuckLog(f, "loc-ending-user:owner:short-window", Date.now() - 2 * 60_000);
+  await f.notifications.checkExpiringLocationShares();
+  await f.notifications.checkExpiringLocationShares();
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.sent[0].mail.subject, "Olive Fitness: You have an update");
+});
+
 test("scheduled location check warns before long session expires and stops silently if cancelled early", async () => {
   const f = createEmailFixture();
   let currentNow = 1_700_000_000_000;
