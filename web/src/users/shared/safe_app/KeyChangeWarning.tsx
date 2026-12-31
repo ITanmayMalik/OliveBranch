@@ -30,7 +30,7 @@ export default function KeyChangeWarning({ plan, viewerUid, onAccepted }: {
             accept it, new changes are not encrypted for the new key, so they may not be able to open them. If you are
             not sure, check with them another way first.
           </p>
-          <Button onClick={() => { acceptKeyChange(viewerUid, change.uid, change.publicKey); onAccepted?.(); }}>
+          <Button onClick={() => { if (acceptKeyChange(viewerUid, change)) onAccepted?.(); }}>
             Accept new key
           </Button>
         </div>

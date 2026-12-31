@@ -44,7 +44,7 @@ async function signedIn() {
   return (await firebase()).auth.currentUser?.uid ?? "";
 }
 
-// Readable text stays readable while a reader's key change is waiting, so nobody loses access to it.
+// Background conversion waits for acceptance. Explicit edits use remembered keys.
 const canConvert = (reader: PlanReader) => Boolean(reader.accountKeyset) && !reader.changed;
 
 // Only the owner turns a readable section into an encrypted one, and only when every reader can still open it.
@@ -52,7 +52,9 @@ async function readersForNewEncryption(plan: SafetyPlan): Promise<PlanReader[] |
   const viewer = await signedIn();
   if (viewer !== plan.ownerUid || !accountKeysetSession.current(viewer) || !await encryptPlansOn()) return null;
   const readers = await loadReaders(readerUids(plan));
-  return readers.every(canConvert) ? readers : null;
+  if (readers.every(reader => reader.accountKeyset)) return readers;
+  if (readers.some(reader => reader.changed)) throw new Error("Missing encryption key. Nothing was saved.");
+  return null;
 }
 
 /**

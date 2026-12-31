@@ -5,39 +5,60 @@ export type AccountKey = { keyId: string; epoch: number; publicKey: string };
 type Pin = AccountKey & { pending?: AccountKey };
 type Pins = Record<string, Pin>;
 
-const storageName = (viewerUid: string) => `olive.keyPins.${viewerUid}`;
-/** Used when the browser refuses storage, so a change is still noticed until the page closes. */
-const memory = new Map<string, string>();
+const prefix = "olive.keyPins.";
+const storageName = (viewerUid: string) => prefix + viewerUid;
 const listeners = new Set<() => void>();
 let revision = 0;
 
 function load(viewerUid: string): Pins {
-  const name = storageName(viewerUid);
   try {
-    return JSON.parse(memory.get(name) ?? localStorage.getItem(name) ?? "{}") as Pins;
+    const raw = localStorage.getItem(storageName(viewerUid));
+    const pins: Pins = JSON.parse(raw ?? "{}");
+    if (pins && typeof pins === "object" && !Array.isArray(pins) &&
+        Object.values(pins).every(pin => asKey(pin) && (!("pending" in pin) || asKey(pin.pending)))) {
+      return pins;
+    }
   } catch {
-    return {};
+    // Do not expose stored data in a parser error or replace an unreadable record.
   }
+  throw new Error("Cannot read remembered encryption keys. Nothing was saved.");
 }
 
-function store(viewerUid: string, pins: Pins) {
-  const name = storageName(viewerUid);
-  const value = JSON.stringify(pins);
-  try {
-    localStorage.setItem(name, value);
-    memory.delete(name);
-  } catch {
-    memory.set(name, value);
-  }
+function notify() {
   revision++;
   listeners.forEach((listener) => listener());
 }
 
+function store(viewerUid: string, pins: Pins) {
+  localStorage.setItem(storageName(viewerUid), JSON.stringify(pins));
+  notify();
+}
+
+/** A lock can be reversed. Only erase this browser's records after confirmed deletion. */
+export async function purgeDeletedPins(state: (uid: string) => Promise<unknown>) {
+  const names = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+  for (const name of names) {
+    if (!name?.startsWith(prefix)) continue;
+    try {
+      if (await state(name.slice(prefix.length)) === "erased") {
+        localStorage.removeItem(name);
+        notify();
+      }
+    } catch {
+      // Try again on a later visit.
+    }
+  }
+}
+
 const asKey = (value: unknown): AccountKey | null => {
   const key = value as Partial<AccountKey> | null | undefined;
-  return key && typeof key.keyId === "string" && typeof key.epoch === "number" && typeof key.publicKey === "string" &&
-    key.publicKey ? { keyId: key.keyId, epoch: key.epoch, publicKey: key.publicKey } : null;
+  return key && typeof key.keyId === "string" && key.keyId &&
+    typeof key.epoch === "number" && Number.isSafeInteger(key.epoch) && key.epoch > 0 &&
+    typeof key.publicKey === "string" && key.publicKey ? { keyId: key.keyId, epoch: key.epoch, publicKey: key.publicKey } : null;
 };
+
+const same = (a: AccountKey | undefined | null, b: AccountKey) =>
+  a?.keyId === b.keyId && a.epoch === b.epoch && a.publicKey === b.publicKey;
 
 /**
  * Compares a key from the server with the remembered one, remembering it the first time. Returns the key that plan
@@ -46,36 +67,42 @@ const asKey = (value: unknown): AccountKey | null => {
  * @param own This account's unlocked keys. A new key of one's own that they already hold needs no question.
  */
 export function pinKey(
-  viewerUid: string, uid: string, value: unknown, own?: { keyId: string; epoch: number } | null,
+  viewerUid: string, uid: string, value: unknown, own?: AccountKey | null,
 ): { key: AccountKey; changed: boolean } | null {
   const server = asKey(value);
   if (!server) return null;
   const pins = load(viewerUid);
-  const pin = pins[uid];
-  const ownReset = uid === viewerUid && pin && pin.keyId !== server.keyId &&
-    own?.keyId === server.keyId && own.epoch === server.epoch;
-  if (!pin || pin.publicKey === server.publicKey || ownReset) {
-    if (!pin || pin.pending || pin.keyId !== server.keyId || pin.epoch !== server.epoch ||
-        pin.publicKey !== server.publicKey) {
-      store(viewerUid, { ...pins, [uid]: server });
-    }
+  const pin = Object.hasOwn(pins, uid) ? pins[uid] : undefined;
+  const ownReset = uid === viewerUid && same(own, server);
+  if (!pin || same(pin, server) || ownReset) {
+    if (!pin || pin.pending || !same(pin, server)) store(viewerUid, { ...pins, [uid]: server });
     return { key: server, changed: false };
   }
-  if (pin.pending?.publicKey !== server.publicKey) store(viewerUid, { ...pins, [uid]: { ...pin, pending: server } });
+  if (!same(pin.pending, server)) store(viewerUid, { ...pins, [uid]: { ...pin, pending: server } });
   return { key: asKey(pin)!, changed: true };
 }
 
 /** The keys waiting for the person to accept them. */
-export function keyChanges(viewerUid: string): { uid: string; publicKey: string }[] {
-  return Object.entries(load(viewerUid))
-    .flatMap(([uid, pin]) => pin.pending ? [{ uid, publicKey: pin.pending.publicKey }] : []);
+export function keyChanges(viewerUid: string): (AccountKey & { uid: string })[] {
+  try {
+    return Object.entries(load(viewerUid))
+      .flatMap(([uid, pin]) => pin.pending ? [{ uid, ...asKey(pin.pending)! }] : []);
+  } catch {
+    return [];
+  }
 }
 
-/** Trusts the new key the person was shown. A key that changed again since then is asked about again. */
-export function acceptKeyChange(viewerUid: string, uid: string, publicKey: string) {
-  const pins = load(viewerUid);
-  const pending = pins[uid]?.pending;
-  if (pending?.publicKey === publicKey) store(viewerUid, { ...pins, [uid]: pending });
+/** Trust only the exact key and metadata shown by this warning. */
+export function acceptKeyChange(viewerUid: string, change: AccountKey & { uid: string }): boolean {
+  try {
+    const pins = load(viewerUid);
+    const pending = pins[change.uid]?.pending;
+    if (!pending || !same(pending, change)) return false;
+    store(viewerUid, { ...pins, [change.uid]: asKey(pending)! });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export const keyPinsRevision = () => revision;

@@ -2,13 +2,14 @@
 // Android follows the same rules in SafetyPlanSealing.kt.
 import { doc, getDocFromServer } from "firebase/firestore";
 import { accountKeysetSession, firebase } from "./AccountService";
-import { pinKey } from "./KeyPins";
+import { accountKeysetWrappers } from "./AccountKeysetCrypto";
+import { pinKey, type AccountKey } from "./KeyPins";
 import { readSafetyChecklist } from "./SafetyChecklistCodec";
 import { sealText } from "./SafetyPlanSeal";
 
 export type PlanReader = {
   uid: string;
-  accountKeyset: { keyId: string; epoch: number } | null;
+  accountKeyset: AccountKey | null;
   /** Set while the server's key differs from the remembered one and is not accepted. accountKeyset is the old one. */
   changed?: { keyId: string; epoch: number; viewerUid: string };
 };
@@ -30,10 +31,32 @@ export function readerUids(plan: Shared): string[] {
     .filter((uid): uid is string => Boolean(uid)))];
 }
 
+/** Prove the directory key works with the unlocked private key. Browser keys are non-extractable. */
+async function matchesOwnKey(uid: string, key: AccountKey) {
+  const own = accountKeysetSession.current(uid);
+  if (!own || own.accountId !== uid || own.keyId !== key.keyId || own.epoch !== key.epoch) return false;
+  try {
+    const probe = crypto.getRandomValues(new Uint8Array(32));
+    const wrapped = await accountKeysetWrappers.wrap(uid, probe, { ...key, ownerUid: uid });
+    const opened = await accountKeysetWrappers.unwrap(uid, wrapped, own);
+    return opened?.every((byte, i) => byte === probe[i]) === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Keeps a reader on the remembered key until the person accepts a new one (KeyPins.ts). */
-function pinned(viewerUid: string, reader: PlanReader): PlanReader {
-  const result = pinKey(viewerUid, reader.uid, reader.accountKeyset, accountKeysetSession.current(viewerUid));
-  if (!result?.changed) return reader;
+async function pinned(viewerUid: string, reader: PlanReader): Promise<PlanReader> {
+  const key = reader.accountKeyset;
+  if (!key) return reader;
+  const own = viewerUid === reader.uid && await matchesOwnKey(viewerUid, key) ? key : null;
+  const result = pinKey(viewerUid, reader.uid, key, own);
+  if (!result) throw new Error("Invalid encryption key. Nothing was saved.");
+  if (viewerUid === reader.uid && !own && accountKeysetSession.current(viewerUid) &&
+      (!result.changed || !await matchesOwnKey(viewerUid, { ...key, ...result.key }))) {
+    throw new Error("The encryption key does not match this account. Nothing was saved.");
+  }
+  if (!result.changed) return reader;
   const { keyId, epoch } = reader.accountKeyset!;
   return { uid: reader.uid, accountKeyset: { ...reader.accountKeyset, ...result.key },
     changed: { keyId, epoch, viewerUid } };
@@ -72,8 +95,13 @@ export async function sealedChange(ownerUid: string, key: string, text: string, 
       "Review the warning on this page before saving.");
   }
   const items = readSafetyChecklist(text);
+  const value = await sealText(ownerUid, key, text, readers);
+  const wrapped = JSON.parse(value).keys;
+  if (!Object.hasOwn(wrapped, ownerUid) || readers.some(reader => reader.accountKeyset && !Object.hasOwn(wrapped, reader.uid))) {
+    throw new Error("Could not encrypt for every intended reader. Nothing was saved.");
+  }
   return {
-    value: await sealText(ownerUid, key, text, readers),
+    value,
     empty: items.length === 0,
     ...(key.endsWith("_documents") ? {
       attachmentIds: [...new Set(items.flatMap((item) => (item.attachmentIds ?? [])

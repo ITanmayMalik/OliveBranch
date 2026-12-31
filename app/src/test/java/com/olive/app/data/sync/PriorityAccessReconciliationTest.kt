@@ -53,6 +53,22 @@ class PriorityAccessReconciliationTest {
         SafetyPlan(owner, "Synthetic owner", mapOf("primary_documents" to SafetyField(note, 2)))
 
     @Test
+    fun accountRemovalClearsOnlyThatViewersPins() {
+        TestAndroidKeyStore.install().use {
+            val pins = appKeyPins(app)
+            val reader = com.olive.app.security.SealReader("friend", "id", 1, "old")
+            for (uid in listOf("viewer", "other")) {
+                pins.apply(uid, listOf(reader))
+                pins.apply(uid, listOf(reader.copy(publicKey = "new")))
+            }
+            removeAccountData(app, "viewer", SyncCheckpointStore(app), forgetAlerts = false)
+            assertTrue(appKeyPins(app).pending("viewer").isEmpty())
+            assertEquals(listOf(reader.copy(publicKey = "new")), appKeyPins(app).pending("other"))
+            assertFalse(app.getSharedPreferences("key_pins", 0).contains("viewer"))
+        }
+    }
+
+    @Test
     fun accountReconciliationRefreshesTheAuthoritativeTokenAndRejectsPreviousAccounts() = runBlocking<Unit> {
         val reconciler = AccountAccessReconciler(auth)
         reconciler.reconcile("viewer")

@@ -48,9 +48,9 @@ internal fun KeyChangeWarning(plan: SafetyPlan, viewerUid: String) {
                 )
                 Text(stringResource(R.string.safety_key_changed, name), style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = {
-                    pins.accept(viewerUid, change)
+                    val accepted = pins.accept(viewerUid, change)
                     // Encrypts for the accepted key now instead of waiting for the next edit.
-                    if (owner) SafetyPlanSyncWorker.enqueue(context.applicationContext, viewerUid, plan.ownerUid)
+                    if (accepted && owner) SafetyPlanSyncWorker.enqueue(context.applicationContext, viewerUid, plan.ownerUid)
                 }) { Text(stringResource(R.string.safety_key_accept)) }
             }
         }
