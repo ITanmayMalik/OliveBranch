@@ -106,7 +106,9 @@ export async function reconnect(password: string): Promise<void> {
 let lastEmail = "";
 
 /** True when the server ended this session because a device was removed. */
-export const sessionEnded = (error: unknown) => codeOf(error) === "functions/unauthenticated";
+// A failed App Check is also "unauthenticated", with only that word as its message. It does not end the session.
+export const sessionEnded = (error: unknown) =>
+  codeOf(error) === "functions/unauthenticated" && (error as { message?: string }).message !== "Unauthenticated";
 
 let removing = 0;
 /**

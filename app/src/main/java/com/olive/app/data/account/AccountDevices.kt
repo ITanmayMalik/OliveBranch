@@ -43,7 +43,11 @@ class DeviceRemovalUnfinishedException(cause: Throwable) : Exception(cause)
  */
 internal fun Throwable.sessionEnded(): Boolean =
     generateSequence(this) { it.cause }.take(8)
-        .any { it is FirebaseFunctionsException && it.code == FirebaseFunctionsException.Code.UNAUTHENTICATED }
+        .any {
+            // A failed App Check is also UNAUTHENTICATED, with only that word as its message.
+            it is FirebaseFunctionsException && it.code == FirebaseFunctionsException.Code.UNAUTHENTICATED &&
+                it.message?.equals("Unauthenticated", ignoreCase = true) != true
+        }
 
 /** Reads the device list from the server's answer. */
 internal fun parseAccountDevices(value: Any?): List<AccountDevice> =

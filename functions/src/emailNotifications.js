@@ -570,7 +570,7 @@ exports.emailOnEmergencyCreated = onDocumentCreated(
   { document: "emergencyReports/{id}", retry: true, secrets: EMAIL_SECRETS },
   handleEmergencyCreated,
 );
-exports.recordDeviceSignIn = onCall({ secrets: EMAIL_SECRETS }, handleRecordDeviceSignIn);
+exports.recordDeviceSignIn = onCall({ enforceAppCheck: true, secrets: EMAIL_SECRETS }, handleRecordDeviceSignIn);
 
 Object.defineProperty(exports, "_test", {
   value: {

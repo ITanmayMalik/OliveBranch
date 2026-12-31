@@ -189,7 +189,7 @@ function selfAndTarget(devices, data) {
   return {self, target};
 }
 
-exports.accountDevices = onCall(async (request) => {
+exports.accountDevices = onCall({enforceAppCheck: true}, async (request) => {
   const uid = await requireCurrentSession(request);
   await ensureBaseline(uid);
   const devices = await readDevices(uid);
@@ -211,7 +211,7 @@ exports.accountDevices = onCall(async (request) => {
 });
 
 // "Yes, this was me". A device that is itself new can only quiet its own screen, never the others.
-exports.accountDeviceConfirm = onCall(async (request) => {
+exports.accountDeviceConfirm = onCall({enforceAppCheck: true}, async (request) => {
   const uid = await requireCurrentSession(request);
   const {self, target} = selfAndTarget(await readDevices(uid), request.data);
   if (isNew(self.row)) {
@@ -268,7 +268,7 @@ async function deletePushRegistrations(uid, self) {
 }
 
 // Removes one device. Firebase can only end all sessions together, so the asking device signs in again right after.
-exports.accountDeviceRemove = onCall({timeoutSeconds: 120}, async (request) => {
+exports.accountDeviceRemove = onCall({enforceAppCheck: true, timeoutSeconds: 120}, async (request) => {
   const uid = await requireCurrentSession(request);
   const passwordAt = request.auth.token?.auth_time * 1000;
   if (!(Date.now() - passwordAt <= RECENT_PASSWORD_MS)) {

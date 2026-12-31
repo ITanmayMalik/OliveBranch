@@ -37,7 +37,7 @@ exports.completeOrganizationProfile = onCall({enforceAppCheck: true}, async (req
 
 exports.resolveOrganizationLogin = onCall({enforceAppCheck: true}, resolveLogin);
 
-exports.restoreOrganizationLoginAlias = onCall(async (request) => {
+exports.restoreOrganizationLoginAlias = onCall({enforceAppCheck: true}, async (request) => {
   const user = await callerAccount(request);
   await requireCurrentSession(request);
   const profile = await readProfile(user.uid);

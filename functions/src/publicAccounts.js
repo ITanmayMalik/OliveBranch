@@ -75,7 +75,7 @@ exports.createPublicAccount = onCall({enforceAppCheck: true}, async (request) =>
 
 
 // Copies the caller's own saved profile details into their admin directory row after onboarding or an edit.
-exports.syncAccountSummary = onCall(async (request) => {
+exports.syncAccountSummary = onCall({enforceAppCheck: true}, async (request) => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in first.");
   const user = await auth.getUser(request.auth.uid);
   const role = roleFromUser(user);

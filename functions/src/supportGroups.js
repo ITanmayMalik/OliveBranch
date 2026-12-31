@@ -347,7 +347,7 @@ async function createGroupFromDirect(reference, caller, participantUid, targetNa
  * Adds one accepted trusted contact. A group or ticket keeps its ID and history. A one to one chat is never opened to
  * a third person: a new group is started instead, and its ID is returned.
  */
-exports.conversationAddParticipant = onCall({invoker: "public"}, async (request) => {
+exports.conversationAddParticipant = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
   const participantUid = typeof request.data?.participantUid === "string" ? request.data.participantUid : "";
@@ -450,7 +450,7 @@ async function validateTicketRemoval(transaction, reference, conversation, calle
 }
 
 /** Removes a member using the authorization rules for the conversation type. */
-exports.conversationRemoveParticipant = onCall({invoker: "public"}, async (request) => {
+exports.conversationRemoveParticipant = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
   const participantUid = typeof request.data?.participantUid === "string" ? request.data.participantUid : "";
@@ -516,7 +516,7 @@ function groupLeaveUpdate(conversation, caller) {
   return update;
 }
 
-exports.conversationLeave = onCall({invoker: "public"}, async (request) => {
+exports.conversationLeave = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   const conversationId = request.data?.conversationId;
   if (typeof conversationId !== "string" || !conversationId || conversationId.includes("/")) {
