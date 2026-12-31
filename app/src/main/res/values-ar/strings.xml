@@ -560,4 +560,6 @@
     <string name="camera_zoom_unavailable">تكبير الكاميرا غير متاح</string>
     <string name="camera_photo_failed">فشل التقاط الصورة</string>
     <string name="camera_video_failed">فشل تسجيل الفيديو</string>
+    <string name="chat_keys_changed_warning">تغيّرت مفاتيح تشفير هذه المحادثة بشكل غير متوقع. ربما عبث بها شخص ما. لا يزال بإمكانك إرسال الرسائل.</string>
+    <string name="chat_new_device_warning">أُضيف جهاز جديد غير مؤكَّد إلى أحد الحسابات في هذه المحادثة. يمكنه قراءة الرسائل هنا.</string>
 </resources>

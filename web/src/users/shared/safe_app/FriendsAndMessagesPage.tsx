@@ -225,6 +225,8 @@ function Inbox({ example }: { example: boolean }) {
   const [rows, setRows] = useState<Message[]>([]);
 
   const [feedback, setFeedback] = useState("");
+  const [keyWarning, setKeyWarning] = useState("");
+  const [deviceWarning, setDeviceWarning] = useState(false);
   const [draft, setDraft] = useState("");
   // The open chat and its unsent text come back after the app lock.
   const [openChat, setOpenChat] = useKeptWhileLocked<{ id: string; text: string } | null>("open-chat", null);
@@ -331,11 +333,20 @@ function Inbox({ example }: { example: boolean }) {
     setRoom(null);
     media.close();
     setViewerEntry(null);
+    setKeyWarning("");
+    setDeviceWarning(false);
     if (touring || !conversation || !identity || conversation.participantIds.length < 2) return;
     let active = true;
     let stop: (() => void) | undefined;
+    let stopWarning: (() => void) | undefined;
+    void messaging.subscribeDeviceWarning(conversation, (found) => { if (active) setDeviceWarning(found); })
+      .then((cleanup) => {
+        if (active) stopWarning = cleanup;
+        else cleanup();
+      })
+      .catch(() => undefined);
     void messaging
-      .roomKey(conversation.id, identity, conversation)
+      .roomKey(conversation.id, identity, conversation, (text) => { if (active) setKeyWarning(text); })
       .then((key) => {
         if (!active) return undefined;
         setRoom({ scope: roomScope, key });
@@ -366,6 +377,7 @@ function Inbox({ example }: { example: boolean }) {
     return () => {
       active = false;
       stop?.();
+      stopWarning?.();
     };
   }, [roomScope, deviceKeyAvailable]);
   if (!cloudMode && !touring)
@@ -742,6 +754,9 @@ function Inbox({ example }: { example: boolean }) {
           </Empty>
         )}
       </section>
+      {[keyWarning, deviceWarning && messaging.CHAT_NEW_DEVICE_WARNING].filter(Boolean).map((text) => (
+        <p key={String(text)} className="form-error message-feedback" role="alert">{text}</p>
+      ))}
       {feedback && (
         <p className="form-error message-feedback" role="status">
           {feedback}

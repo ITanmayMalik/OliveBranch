@@ -96,3 +96,11 @@ internal fun ChatConversation.withRoomKey(key: SecretKey) = copy(
     keyGeneration = key.chatGeneration, roomKeyGeneration = key.chatGeneration,
     keyHistory = (key as? HistoryRoomKey)?.encryptedHistory.orEmpty(),
 )
+
+/** False when [new] lost or replaced a chat key that [old] held. An ordinary key change keeps every earlier key. */
+internal fun keepsEarlierKeys(old: SecretKey, new: SecretKey): Boolean {
+    fun keys(key: SecretKey): Map<Long, SecretKey> =
+        (key as? HistoryRoomKey)?.let { it.previous + (it.generation to it) } ?: mapOf(0L to key)
+    val now = keys(new)
+    return keys(old).all { (generation, key) -> now[generation]?.encoded?.contentEquals(key.encoded) == true }
+}

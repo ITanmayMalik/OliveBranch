@@ -108,6 +108,7 @@ vi.mock("../../services/MessagingService", async () => {
     prepareSupportTickets: () => mocks.prepareSupportTickets(),
     subscribeConversations: (...args: unknown[]) => mocks.subscribeConversations(...args),
     roomKey: (...args: unknown[]) => mocks.roomKey(...args),
+    subscribeDeviceWarning: async () => () => {},
     subscribeMessages: (...args: unknown[]) => mocks.subscribeMessages(...args),
     sendMessage: (...args: unknown[]) => mocks.sendMessage(...args),
   };

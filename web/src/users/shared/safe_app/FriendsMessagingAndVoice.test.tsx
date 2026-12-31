@@ -78,6 +78,7 @@ vi.mock("../../../services/MessagingService", async () => {
     subscribeSocial: (...args: unknown[]) => mocks.subscribeSocial(...args),
     subscribeConversations: (...args: unknown[]) => mocks.subscribeConversations(...args),
     roomKey: (...args: unknown[]) => mocks.roomKey(...args),
+    subscribeDeviceWarning: async () => () => {},
     subscribeMessages: (...args: unknown[]) => mocks.subscribeMessages(...args),
     acceptRequest: (...args: unknown[]) => mocks.acceptRequest(...args),
     dismissRequest: (...args: unknown[]) => mocks.dismissRequest(...args),

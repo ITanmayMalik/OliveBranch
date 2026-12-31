@@ -78,6 +78,7 @@ async function deleteOwnedMedia(uid, chatPeople) {
     (object) => object.delete({ignoreNotFound: true}));
   await db.recursiveDelete(grants);
   await db.recursiveDelete(db.collection("chatShareGrants").doc(uid));
+  await db.recursiveDelete(db.collection("noteShareOwners").doc(uid));
   const shares = await db.collection("chatShareMessages").where("ownerUid", "==", uid).get();
   await inBatches(shares.docs, (share) => share.ref.delete());
 }

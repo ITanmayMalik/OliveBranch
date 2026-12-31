@@ -1,6 +1,7 @@
 // Safe app users and support staff, opens encrypted documents for approved viewers.
 package com.olive.app.data.safety
 
+import com.google.firebase.firestore.Transaction
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -46,6 +47,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         ownerUid: String,
         recipientPublicKeys: Map<String, PublicKey>,
         freshKeys: Boolean = false,
+        deferShare: (((Transaction, String) -> Unit) -> Unit)? = null,
     ) {
         // Encrypt the full report so chat recipients see its date, time, location, body, and links.
         val payload = entry.toJson().toString()
@@ -93,9 +95,16 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             put("updatedAt", FieldValue.serverTimestamp())
         }
 
-        // 6. Upload to Firestore (using set with merge to handle updates cleanly)
-        documentRef.set(secureEntry).await()
+        if (deferShare == null) {
+            documentRef.set(secureEntry).await()
+            return
+        }
+        deferShare(noteShareWrite(firestore, ownerUid, entry.id, existing, secureEntry,
+            recipientPublicKeys.keys, existingWrapped.keys))
     }
+
+    /** True when the server takes this message's access back itself once the message is unsent. */
+    suspend fun trackedNote(ownerUid: String, key: String): Boolean = isTrackedNote(firestore, ownerUid, key)
 
     /**
      * Revokes a recipient's access to a shared entry. Removes them from the readers together with every copy of the
@@ -180,6 +189,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         entry: PrivateEntry,
         ownerUid: String,
         recipientPublicKeys: Map<String, PublicKey>,
+        directSelection: Boolean = false,
     ) {
         val nonOwnerRecipients = recipientPublicKeys.filterKeys { it != ownerUid }
         if (nonOwnerRecipients.isEmpty()) {
@@ -224,7 +234,20 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             put("createdAt", existing?.get("createdAt") ?: FieldValue.serverTimestamp())
             put("updatedAt", FieldValue.serverTimestamp())
         }
-        documentRef.set(secureEntry).await()
+        if (directSelection) {
+            // A new explicit selection replaces the complete list of grants.
+            firestore.batch().set(documentRef, secureEntry)
+                .delete(noteLedger(firestore, ownerUid, entry.id)).commit().await()
+        } else if (existing?.exists() == true) {
+            // An edit prepared before an unsend must not restore the old recipient list.
+            firestore.runTransaction { tx ->
+                check(tx.get(documentRef).data == existing.data) { "The shared entry changed" }
+                tx.set(documentRef, secureEntry)
+                Unit
+            }.await()
+        } else {
+            documentRef.set(secureEntry).await()
+        }
     }
 
     /**
@@ -242,7 +265,9 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             if (error.meansNoRecord) return
             throw error
         }
-        if (snapshot.exists() && snapshot.getString("ownerUid") == ownerUid) documentRef.delete().await()
+        if (snapshot.exists() && snapshot.getString("ownerUid") == ownerUid) {
+            firestore.batch().delete(documentRef).delete(noteLedger(firestore, ownerUid, entryId)).commit().await()
+        }
     }
 
     /**
@@ -258,6 +283,7 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
         entryId: String,
         callerUid: String,
         recipientPublicKeys: Map<String, PublicKey>,
+        conversationId: String? = null,
     ) {
         val documentRef = firestore.collection("privateEntries").document(entryId)
         val snapshot = try {
@@ -292,7 +318,12 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
             if (updatedAccountWrapped.isNotEmpty()) put("accountWrappedKeys", updatedAccountWrapped)
             put("updatedAt", FieldValue.serverTimestamp())
         }
-        documentRef.update(updates).await()
+        if (!isOwner || conversationId == null) {
+            documentRef.update(updates).await()
+            return
+        }
+        addTrackedNoteReaders(firestore, callerUid, conversationId, snapshot, updates,
+            recipientPublicKeys.keys, missing.keys)
     }
 
     /**
@@ -406,13 +437,6 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
      * @param raw Raw Firestore map value for `accountWrappedKeys`.
      * @return Map of UID to parsed [AccountKeysetWrappedKey].
      */
-    private fun parseAccountWrappedKeys(raw: Any?): Map<String, AccountKeysetWrappedKey> =
-        (raw as? Map<*, *>)?.entries?.mapNotNull { (k, v) ->
-            val uid = (k as? String)?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-            val map = v as? Map<*, *> ?: return@mapNotNull null
-            runCatching { uid to AccountKeysetWrappedKey.fromMap(map) }.getOrNull()
-        }?.toMap().orEmpty()
-
     /**
      * Builds account keyset recovery wrappers for every authorized user in [uids], preserving valid existing ones.
      *
@@ -488,30 +512,6 @@ class SecureDocumentRepository(private val firestore: FirebaseFirestore = Fireba
     }
 
 }
-
-internal data class SharedPrivateEntry(
-    val entry: PrivateEntry,
-    val ownerUid: String,
-)
-
-internal data class PrivateEntriesSnapshot(
-    val sharedWithMe: List<SharedPrivateEntry> = emptyList(),
-    val ownedSharedRecipients: Map<String, List<String>> = emptyMap(),
-)
-
-internal data class SafetyConsultation(
-    val ownerUid: String,
-    val ownerName: String,
-    val conversationId: String = "",
-    val staffUid: String = "",
-    val staffName: String = "",
-    val ticketNumber: Long = -1L,
-)
-internal data class SharedSafetyPlan(
-    val ownerUid: String,
-    val ownerName: String,
-    val updatedAt: Long = 0
-)
 
 
 data class IndexedDocuments(
@@ -757,10 +757,6 @@ private fun JSONObject.toDocument(viewerUid: String, id: String): SafetyDocument
         chatOnly = optBoolean("chatOnly"),
     )
 }
-
-/** The rules refuse to read a record that does not exist, so both answers mean that there is none. */
-private val FirebaseFirestoreException.meansNoRecord
-    get() = code == FirebaseFirestoreException.Code.PERMISSION_DENIED || code == FirebaseFirestoreException.Code.NOT_FOUND
 
 private const val MAX_ID_LENGTH = 160
 private const val MAX_INDEXED_ALLOWED_USERS = 200

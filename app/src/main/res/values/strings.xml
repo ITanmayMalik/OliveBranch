@@ -600,4 +600,6 @@
     <string name="camera_zoom_unavailable">Camera zoom is unavailable</string>
     <string name="camera_photo_failed">Photo capture failed</string>
     <string name="camera_video_failed">Video capture failed</string>
+    <string name="chat_keys_changed_warning">The encryption keys for this chat changed unexpectedly. Someone may have tampered with them. You can still send messages.</string>
+    <string name="chat_new_device_warning">A new device that has not been confirmed was added to an account in this chat. It can read the messages here.</string>
 </resources>

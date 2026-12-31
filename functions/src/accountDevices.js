@@ -85,7 +85,7 @@ async function ensureBaseline(uid, joiningKey = "") {
 async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = async () => false, authTime = 0) {
   await ensureBaseline(uid);
   const earlierKey = !(await logins(uid).doc(deviceId).get()).exists && await hasEarlierKey();
-  return db.runTransaction(async (transaction) => {
+  const result = await db.runTransaction(async (transaction) => {
     const signIns = (await transaction.get(logins(uid))).docs;
     const chatKeys = (await transaction.get(keys(uid))).docs;
     const current = signIns.find((row) => row.id === deviceId);
@@ -115,6 +115,9 @@ async function recordLogin(uid, deviceId, platform, details, hasEarlierKey = asy
     }, {merge: true});
     return {knownDevice: Boolean(current), noticeDue, noticeAt};
   });
+  // Failing to copy the chat warning must not fail the sign-in. The next device write retries it.
+  await publishWarning(uid, details.messageDeviceId).catch(() => {});
+  return result;
 }
 
 // A device that is already on record has signed in again, for example to confirm the password. An unknown device ID
@@ -156,6 +159,22 @@ async function noteChatKey(uid, id, platform, mismatch) {
   });
 }
 
+// Copies the warning, never login identifiers, to the public-key directory so chat members can be told about a
+// device its owner has not confirmed. It never limits what that device can open.
+async function publishWarning(uid, id) {
+  if (!id) return;
+  for (const directory of await directoryRows(uid)) {
+    if (isTicketAlias(uid, directory.id)) continue;
+    const device = directory.ref.collection("devices").doc(id);
+    await db.runTransaction(async (transaction) => {
+      const [key, row] = await Promise.all([transaction.get(keys(uid).doc(id)), transaction.get(device)]);
+      if (!key.exists || !row.exists || row.get("uid") !== uid) return;
+      const unconfirmed = isNew(key) || Boolean(key.get("mismatch"));
+      if ((row.get("unconfirmed") === true) !== unconfirmed) transaction.update(device, {unconfirmed});
+    });
+  }
+}
+
 async function chatKeyWritten(event) {
   const before = event.data?.before?.exists ? event.data.before.data() : null;
   const after = event.data?.after?.exists ? event.data.after.data() : null;
@@ -171,8 +190,10 @@ async function chatKeyWritten(event) {
     if (row.exists && !isNew(row)) await row.ref.delete();
     return;
   }
-  if (before?.publicKey === after.publicKey) return;
-  await noteChatKey(after.uid, id, after.platform || "", chatKeyId(after.publicKey) !== id);
+  if (before?.publicKey !== after.publicKey) {
+    await noteChatKey(after.uid, id, after.platform || "", chatKeyId(after.publicKey) !== id);
+  }
+  await publishWarning(after.uid, id);
 }
 
 // The account's main chat key can be replaced without a device entry. That must show too.
@@ -250,6 +271,7 @@ exports.accountDeviceConfirm = onCall({enforceAppCheck: true}, async (request) =
     const key = await keys(uid).doc(target.keyId).get();
     if (key.exists && !key.get("mismatch")) await key.ref.update({status: "known"});
   }
+  await publishWarning(uid, target.keyId);
   await announceChange(uid);
   return {confirmed: true, everywhere: true};
 });
