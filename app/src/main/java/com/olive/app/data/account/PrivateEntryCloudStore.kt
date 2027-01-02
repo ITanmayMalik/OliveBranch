@@ -51,23 +51,18 @@ internal class PrivateEntryCloudStore(
     private fun encrypted(uid: String) = folder(uid, "encrypted_entries")
 
     /**
-     * Saves one entry. Without unlocked keys a new entry is saved in the readable form used before and
-     * converted later, so a failed enrolment never stops a note from being saved.
+     * Saves one entry, only ever encrypted. Without unlocked keys nothing is uploaded: the entry stays in the
+     * phone's encrypted storage, also through sign out, and is sent once the account password opens the keys.
      */
     suspend fun save(uid: String, id: String, json: String) {
         val name = "$id.json"
         val entry = PrivateEntry.fromJson(JSONObject(json))
         val plain = entry.toJson().toString(2).toByteArray(Charsets.UTF_8)
         require(plain.size <= MAX_PLAIN_BYTES) { "Entry is too large" }
-        val keyset = keys(uid)
-        if (keyset == null) {
-            if (exists(encrypted(uid).child(name))) throw PrivateEntryLockedException()
-            put(legacy(uid).child(name), plain)
-            return
-        }
+        val keyset = keys(uid) ?: throw PrivateEntryLockedException()
         writeVerified(uid, id, plain, keyset)
         // A permanent deletion must also clear the text from a readable copy that still exists.
-        if (entry.purgedAt != null && exists(legacy(uid).child(name))) put(legacy(uid).child(name), plain)
+        if (entry.purgedAt != null && exists(legacy(uid).child(name))) legacy(uid).child(name).delete().await()
     }
 
     /**

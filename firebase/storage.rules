@@ -60,11 +60,11 @@ service firebase.storage {
     // Each account owns its activity history plus private notes and incident records.
     match /accounts/{uid}/history/{kind}/{entry} {
       allow read: if owner(uid) && sessionNotEnded() && kind in ['settings', 'triggers', 'private_entries'];
+      // Notes and incidents are written only as ciphertext, under encrypted_entries below.
       allow create, update: if owner(uid) && sessionNotEnded() && (resource == null || unlocked())
-        && kind in ['settings', 'triggers', 'private_entries']
+        && kind in ['settings', 'triggers']
         && entry.matches('[A-Za-z0-9-]{8,64}\\.json')
-        && ((kind == 'private_entries' && request.resource.size <= 5 * 1024 * 1024)
-          || (kind != 'private_entries' && request.resource.size <= 64 * 1024))
+        && request.resource.size <= 64 * 1024
         && request.resource.contentType == 'application/json';
       allow delete: if owner(uid) && sessionNotEnded() && kind in ['settings', 'triggers', 'private_entries'] && unlocked();
     }
@@ -101,7 +101,8 @@ service firebase.storage {
         let record = firestore.get(/databases/(default)/documents/files/$(fileId)).data;
         return record.owner_id == userId && request.auth.uid in record.allowed_users;
       }
-      allow create, update: if owner(userId) && (resource == null || unlocked()) && request.resource.size <= 250 * 1024 * 1024;
+      // Files go encrypted to private object storage. Nothing new is accepted here.
+      allow update: if owner(userId) && unlocked() && request.resource.size <= 250 * 1024 * 1024;
       allow read: if owner(userId)
         || (request.auth != null && resource.metadata['access_' + request.auth.uid] == 'true' && currentSession())
         || (request.auth != null && sharedByOwner() && currentSession());

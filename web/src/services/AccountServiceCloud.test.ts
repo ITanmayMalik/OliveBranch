@@ -123,6 +123,7 @@ vi.mock("firebase/storage", () => ({
       throw Object.assign(new Error("missing"), { code: "storage/object-not-found" });
     return { generation: "1" };
   }),
+  deleteObject: vi.fn(async () => undefined),
   uploadBytes: vi.fn(async (reference: { fullPath: string }, bytes: Uint8Array) => {
     mocks.storageObjects.set(reference.fullPath, bytes);
   }),
@@ -335,7 +336,8 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
     await vi.waitFor(() => expect(cleanUps()).toBe(before + 1));
 
     await svc.saveRecord("settings", { id: "ev-1", timestamp: 100, action: "Updated" });
-    await svc.saveRecord("private_entries", {
+    // This account has no recovery key, so the note is not uploaded at all, readable or otherwise.
+    await expect(svc.saveRecord("private_entries", {
       id: "note-1",
       timestamp: 100,
       updatedAt: 100,
@@ -344,11 +346,12 @@ describe("AccountService cloud flows and SharedPrivateEntryService", () => {
       body: "B",
       pinned: false,
       edits: [],
-    });
+    })).rejects.toThrow("Unlock");
+    expect([...mocks.storageObjects.keys()].some((key) => String(key).includes("note-1"))).toBe(false);
 
     const reloaded = await svc.load();
     expect(reloaded.profile?.fullName).toBe("Alex Rivera");
-    expect(reloaded.history.private_entries).toHaveLength(1);
+    expect(reloaded.history.private_entries).toHaveLength(0);
 
     // Enroll + wrong PIN + lock/unlock + changePassword + changePin + signOut.
     await svc.enroll(profile, "123456");

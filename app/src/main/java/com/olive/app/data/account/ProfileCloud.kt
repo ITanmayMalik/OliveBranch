@@ -98,8 +98,9 @@ internal class ProfileCloud(
 
     /** The form a settings history record is uploaded in. */
     suspend fun historyUpload(json: String): String {
-        val keyset = keys(uid) ?: return json
-        if (encryptionSwitches(functions)?.encryptProfiles != true) return json
+        // A record without private values needs no keys. One with them is never uploaded readable.
+        if (!hasPrivateValues(json)) return json
+        val keyset = keys(uid) ?: throw PrivateEntryLockedException()
         return sealHistory(json, uid, keyset) ?: json
     }
 

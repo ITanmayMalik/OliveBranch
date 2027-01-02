@@ -505,9 +505,8 @@ service cloud.firestore {
           && data.created_at is timestamp
           && (!data.keys().hasAny(['evidence']) || data.evidence is bool);
       }
-      allow create: if signedIn()
-        && request.resource.data.owner_id == request.auth.uid
-        && validFileMetadata(request.resource.data, fileId);
+      // Records of encrypted files are made by the server. Readable file records are no longer accepted.
+      allow create: if false;
       // A direct document read can validate both authorization and the complete stored shape because
       // Firestore evaluates the rule against one concrete resource.
       allow get: if signedIn() &&

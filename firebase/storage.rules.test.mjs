@@ -135,43 +135,19 @@ test("activity history belongs to its account and accepts only small JSON events
   );
 });
 
-test("private notes and incident records belong only to their account", async () => {
+test("private notes and incident records are never written readable", async () => {
   const owner = env.authenticatedContext("alice-uid").storage();
   const other = env.authenticatedContext("bob-uid").storage();
   const path = "accounts/alice-uid/history/private_entries/12345678-1234.json";
-  const body = JSON.stringify({
-    kind: "Incident",
-    title: "Private record",
-    body: "Sensitive details",
+  const options = { contentType: "application/json" };
+  await assertFails(uploadString(ref(owner, path), "{}", "raw", options));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), path), "{}", "raw", options);
   });
-  await assertSucceeds(
-    uploadString(ref(owner, path), body, "raw", {
-      contentType: "application/json",
-    }),
-  );
   await assertSucceeds(getBytes(ref(owner, path)));
-  await assertSucceeds(
-    uploadString(
-      ref(owner, path),
-      JSON.stringify({ body: "Edited private details" }),
-      "raw",
-      { contentType: "application/json" },
-    ),
-  );
-  await assertSucceeds(
-    uploadString(
-      ref(owner, path),
-      JSON.stringify({ edits: "x".repeat(70 * 1024) }),
-      "raw",
-      { contentType: "application/json" },
-    ),
-  );
+  await assertFails(uploadString(ref(owner, path), "[]", "raw", options));
   await assertFails(getBytes(ref(other, path)));
-  await assertFails(
-    uploadString(ref(other, path), body, "raw", {
-      contentType: "application/json",
-    }),
-  );
+  await assertFails(deleteObject(ref(other, path)));
   await assertSucceeds(deleteObject(ref(owner, path)));
 });
 
@@ -204,14 +180,12 @@ test("media files follow protected object sharing metadata", async () => {
   const bob = env.authenticatedContext("media-bob").storage();
   const charlie = env.authenticatedContext("media-charlie").storage();
   const anonymous = env.unauthenticatedContext().storage();
-  await assertSucceeds(
-    uploadString(ref(alice, path), "private media", "raw", {
-      customMetadata: {
-        "access_media-alice": "true",
-        "access_media-bob": "true",
-      },
-    }),
-  );
+  await assertFails(uploadString(ref(alice, path), "private media"));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), path), "private media", "raw", {
+      customMetadata: { "access_media-alice": "true", "access_media-bob": "true" },
+    });
+  });
   await assertSucceeds(getBytes(ref(alice, path)));
   await assertSucceeds(getBytes(ref(bob, path)));
   await assertFails(getBytes(ref(charlie, path)));
@@ -230,7 +204,10 @@ test("media owners can read their own object before sharing metadata is availabl
   const path = "users/private-owner/media/private-media-1";
   const owner = env.authenticatedContext("private-owner").storage();
   const other = env.authenticatedContext("another-user").storage();
-  await assertSucceeds(uploadString(ref(owner, path), "private media"));
+  await assertFails(uploadString(ref(owner, path), "private media"));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), path), "private media");
+  });
   await assertSucceeds(getBytes(ref(owner, path)));
   await assertFails(getBytes(ref(other, path)));
   await assertSucceeds(deleteObject(ref(owner, path)));
@@ -248,7 +225,7 @@ test("history object names and category boundaries are exact", async () => {
   const owner = env.authenticatedContext("history-owner").storage();
   const options = { contentType: "application/json" };
   await assertSucceeds(uploadString(ref(owner, "accounts/history-owner/history/settings/12345678.json"), "{}", "raw", options));
-  await assertSucceeds(uploadString(ref(owner, `accounts/history-owner/history/private_entries/${"a".repeat(64)}.json`), "{}", "raw", options));
+  await assertFails(uploadString(ref(owner, `accounts/history-owner/history/private_entries/${"a".repeat(64)}.json`), "{}", "raw", options));
   await assertFails(uploadString(ref(owner, "accounts/history-owner/history/settings/1234567.json"), "{}", "raw", options));
   await assertFails(uploadString(ref(owner, `accounts/history-owner/history/settings/${"a".repeat(65)}.json`), "{}", "raw", options));
   await assertFails(uploadString(ref(owner, "accounts/history-owner/history/notes/12345678.json"), "{}", "raw", options));
@@ -280,13 +257,13 @@ test("a sharing record opens only media in its own owner's folder", async () => 
     allowed_users: allowed,
     created_at: new Date(),
   });
-  // The attacker may create a record for this ID under their own account.
-  await assertSucceeds(
-    setDoc(
-      doc(attacker.firestore(), "files/bound-media-1"),
+  // Even a record planted under the attacker's own account opens nothing.
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), "files/bound-media-1"),
       record("bound-attacker", "bound-media-1", ["bound-attacker"]),
-    ),
-  );
+    );
+  });
   await assertFails(getBytes(ref(attacker.storage(), victimPath)));
   // The real owner's record still shares the file without any object metadata.
   await env.withSecurityRulesDisabled(async (context) => {
@@ -353,10 +330,10 @@ test("a removed device cannot read or destroy the owner's private files, or dele
     "accounts/removed-owner/profile.json",
   ];
   const media = "users/removed-owner/media/file-0001";
-  for (const path of paths) await assertSucceeds(uploadString(ref(storage(1_700_000_000), path), "{}", "raw", json));
+  await env.withSecurityRulesDisabled(async (context) => {
+    for (const path of [...paths, media]) await uploadString(ref(context.storage(), path), "{}", "raw", json);
+  });
   const old = storage(1_699_999_999);
-  // An SOS may upload media, so creating it is never held back.
-  await assertSucceeds(uploadString(ref(old, media), "evidence"));
   for (const path of paths) {
     await assertFails(getBytes(ref(old, path)));
     await assertFails(uploadString(ref(old, path), "[]", "raw", json));

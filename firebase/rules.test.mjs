@@ -421,7 +421,11 @@ test('file metadata is owned, shareable for reads, and cannot be reshaped', asyn
   const metadata={owner_id:'file-alice',storage_path:'users/file-alice/media/file-metadata-1',
     file_name:'Evidence file',file_type:'image/jpeg',allowed_users:['file-alice','file-bob'],
     created_at:serverTimestamp()};
-  await assertSucceeds(setDoc(target,metadata));
+  // New readable file records are refused, even from their owner. Older ones keep working.
+  await assertFails(setDoc(target,metadata));
+  await env.withSecurityRulesDisabled(async context=>{
+    await setDoc(doc(context.firestore(),'files/file-metadata-1'),metadata);
+  });
   await assertSucceeds(getDoc(doc(bob,'files/file-metadata-1')));
   await assertFails(getDoc(doc(charlie,'files/file-metadata-1')));
   await assertFails(setDoc(doc(bob,'files/file-2'),{...metadata,storage_path:'users/file-alice/media/file-2'}));
