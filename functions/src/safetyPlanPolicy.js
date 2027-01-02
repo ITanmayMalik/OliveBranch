@@ -1,6 +1,5 @@
 // Users and support staff: checks safety plan rules.
 const {HttpsError} = require("firebase-functions/v2/https");
-const {mergeChecklist} = require("./safetyChecklistMerge");
 const {isSealed, validEnvelope, publishedDetails, validPublishedDetails, MAX_SEALED_LENGTH} = require("./sealedSection");
 const SECTIONS = ["destination", "travel", "contacts", "essentials", "dependants", "aftercare", "documents", "grab", "finances"];
 const FIELD_KEYS = ["primary", "backup"].flatMap((plan) => SECTIONS.map((section) => `${plan}_${section}`));
@@ -28,23 +27,21 @@ function validFields(defaults, changes, ownerUid) {
     seen.add(change.key);
   }
 }
-// Field-level revisions merge independent edits and preserve both versions when the same section changes offline.
-function mergeFields(existing, defaults, changes, actorUid = "", refuseReadable = false, ownerUid) {
+// Field-level revisions keep both versions when the same section changes offline. The server stores no readable text:
+// devices merge and encrypt, and only sealed or empty sections are saved.
+function mergeFields(existing, defaults, changes, actorUid = "", ownerUid) {
   validFields(defaults, changes, ownerUid);
   const fields = {...existing};
   const conflicts = [];
   const conflictValues = {};
-  const converted = Object.values(existing || {}).some((field) => isSealed(field?.value)) ||
-    changes.some((change) => isSealed(change.value));
   // Applies changes only when their revision still matches the stored section.
   for (const change of changes) {
     const old = fields[change.key];
     const sameWriter = actorUid && change.writerId && old?.writerUid === actorUid &&
       old?.writerId === change.writerId && Number.isSafeInteger(old?.clientSequence);
     if (sameWriter && change.clientSequence <= old.clientSequence) continue;
-    // An app that cannot encrypt must not put readable text back. Its text is returned as a conflict, so it is kept.
-    // With refuseReadable on, an encrypted plan also takes no readable text into a section it does not have yet.
-    if (!isSealed(change.value) && (isSealed(old?.value) || (refuseReadable && converted && !old))) {
+    // Readable text is never stored. It is returned as a conflict, so the sending device keeps it.
+    if (!isSealed(change.value) && (change.value !== "" || isSealed(old?.value))) {
       if (old?.mutationId !== change.mutationId) {
         conflicts.push(change.key);
         conflictValues[change.key] = change.value;
@@ -65,36 +62,18 @@ function mergeFields(existing, defaults, changes, actorUid = "", refuseReadable 
     }
     if (old?.mutationId === change.mutationId) continue; // Retrying an acknowledged operation is idempotent.
     if ((old?.revision || 0) !== change.revision) {
-      const merged = mergeChecklist(change.baseValue, change.value, old?.value);
-      if (!merged || merged.conflicted) {
-        conflicts.push(change.key);
-        conflictValues[change.key] = merged?.localValue ?? change.value;
-      }
-      if (merged && (!merged.conflicted || merged.remoteValue !== old.value)) {
-        fields[change.key] = merged.conflicted ?
-          {...old, value: merged.remoteValue, revision: old.revision + 1} :
-          {value: merged.remoteValue, revision: old.revision + 1, mutationId: change.mutationId,
-            ...publishedDetails(change),
-            ...(change.writerId ? {writerUid: actorUid, writerId: change.writerId, clientSequence: change.clientSequence} : {})};
-      }
+      conflicts.push(change.key);
+      conflictValues[change.key] = change.value;
       continue;
     }
     fields[change.key] = {value: change.value, revision: (old?.revision || 0) + 1, mutationId: change.mutationId,
       ...publishedDetails(change),
       ...(change.writerId ? {writerUid: actorUid, writerId: change.writerId, clientSequence: change.clientSequence} : {})};
   }
-  // Adds starter content to new plans and to untouched blank plans created by older app versions.
+  // Adds the empty sections of a new plan.
   for (const [key, value] of Object.entries(defaults)) {
-    // Sealed text is saved only as a change, which names its files.
-    if (isSealed(value) || (refuseReadable && converted)) continue;
-    if (!fields[key]) {
-      fields[key] = {value, revision: 1, mutationId: "initial"};
-      continue;
-    }
-    const old = fields[key];
-    if (old?.revision === 1 && old?.mutationId === "initial" && old?.value === "" && value !== "") {
-      fields[key] = {value, revision: 1, mutationId: "initial"};
-    }
+    // Only empty starter sections are stored. Sealed text is saved only as a change, which names its files.
+    if (value === "" && !fields[key]) fields[key] = {value, revision: 1, mutationId: "initial"};
   }
   return {fields, conflicts, conflictValues};
 }

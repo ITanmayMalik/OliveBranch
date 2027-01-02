@@ -4,14 +4,11 @@ const {db, FieldValue} = require("./firebaseAdminClient");
 const {FIELD_KEYS} = require("./safetyPlanPolicy");
 const {safetyCaller, planReference, canRead} = require("./safetyPlanAccess");
 const {isSealed} = require("./sealedSection");
-const {encryptionSettings} = require("./encryptionSettings");
 
 const ORGANIZATION_ROLES = ["STAFF", "ADMIN"];
 const WHOLE_PLAN = "all";
 // Refreshing the same section again inside one window belongs to the same opening.
 const SAME_READ_MILLIS = 10 * 60 * 1000;
-const EMERGENCY_READ_MILLIS = 30 * 60 * 1000;
-const REOPENED_LIMIT_MILLIS = 24 * 60 * 60 * 1000;
 
 function logEntry(caller, action, sections, reason = "") {
   return {byUid: caller.uid, byName: caller.name || "", byRole: caller.role, action, sections, reason,
@@ -78,22 +75,6 @@ function olderSections(plan) {
   });
 }
 
-// An administrator cannot reopen an old, finished emergency only to read the plan.
-function openEmergency(report, caller, now) {
-  if (report.get("resolvedAt")) return false;
-  const createdAt = report.get("createdAt")?.toMillis?.() ?? 0;
-  return report.get("reopenedBy") !== caller.uid || now - createdAt <= REOPENED_LIMIT_MILLIS;
-}
-
-function emergencyReason(value) {
-  if (value == null) return "";
-  const reason = typeof value === "string" ? value.trim() : "";
-  if (reason.length < 10 || reason.length > 300) {
-    throw new HttpsError("invalid-argument", "Give a reason of 10 to 300 characters.");
-  }
-  return reason;
-}
-
 exports.safetyPlanOpen = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
   const caller = await safetyCaller(request);
   if (!ORGANIZATION_ROLES.includes(caller.role)) throw new HttpsError("permission-denied", "Organization access only.");
@@ -101,7 +82,6 @@ exports.safetyPlanOpen = onCall({enforceAppCheck: true, invoker: "public"}, asyn
   const section = request.data?.section;
   const reference = planReference(ownerUid);
   if (!FIELD_KEYS.includes(section)) throw new HttpsError("invalid-argument", "Choose a plan section.");
-  const reason = emergencyReason(request.data?.reason);
   return db.runTransaction(async (transaction) => {
     const snapshot = await transaction.get(reference);
     const plan = snapshot.data();
@@ -113,29 +93,9 @@ exports.safetyPlanOpen = onCall({enforceAppCheck: true, invoker: "public"}, asyn
     if (caller.role !== "ADMIN") {
       throw new HttpsError("permission-denied", "Plan is no longer shared with this account.");
     }
-    if ((await encryptionSettings(transaction)).endAdminPlanRead) {
-      throw new HttpsError("failed-precondition",
-          "Administrators see a plan only as the copy sent with SOS. Open it from the emergency.", {reason: "SOS_COPY_ONLY"});
-    }
-    const now = Date.now();
-    const reports = await transaction.get(db.collection("emergencyReports").where("ownerUid", "==", ownerUid));
-    if (!reports.docs.some((report) => openEmergency(report, caller, now))) {
-      throw new HttpsError("failed-precondition", "You are not assigned to this plan, and there is no open emergency.",
-          {reason: "NO_OPEN_EMERGENCY"});
-    }
-    if (!plan) throw new HttpsError("not-found", "This person has no safety plan yet.", {reason: "NO_PLAN"});
-    const grantReference = reference.collection("emergencyReads").doc(caller.uid);
-    const saved = (await transaction.get(grantReference)).data();
-    const grant = reason ? {reason, startedAt: now, expiresAt: now + EMERGENCY_READ_MILLIS} : saved;
-    if (!(grant?.expiresAt > now)) {
-      throw new HttpsError("failed-precondition", "Give a reason to read this plan.", {reason: "REASON_REQUIRED"});
-    }
-    const record = await prepareRead(transaction, reference, caller, [section],
-        {action: "EMERGENCY_READ", reason: grant.reason, scope: String(grant.startedAt)});
-    if (reason) transaction.set(grantReference, grant);
-    record();
-    return {plan: planSections(plan, [section], {named: true}), olderSections: olderSections(plan), emergency: true,
-      expiresAt: grant.expiresAt};
+    // Nobody reads a plan they are not assigned to. In an emergency the phone sends administrators an encrypted copy.
+    throw new HttpsError("failed-precondition",
+        "Administrators see a plan only as the copy sent with SOS. Open it from the emergency.", {reason: "SOS_COPY_ONLY"});
   });
 });
 

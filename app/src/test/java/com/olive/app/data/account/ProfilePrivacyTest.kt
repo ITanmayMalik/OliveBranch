@@ -17,31 +17,32 @@ class ProfilePrivacyTest {
     private val profile = UserProfile(
         username = "user_one", abuserName = "Sam", address = DeliveryAddress(line1 = "1 Elm", city = "Ottawa"),
     )
-    private val on = EncryptionSwitches(encryptProfiles = true, now = 1000)
 
     @Test
-    fun readableFieldsGoOnlyAfterAVerifiedCopyHasWaitedAndCleanupIsOn() {
-        val (first, mark) = prepareProfile(profile, null, null, uid, on, keyset)
-        assertEquals(MARK_COPY, mark)
-        assertEquals("Sam", first.abuserName)
-        val verified = checkNotNull(verifiedCopy(first, profile, uid, keyset, 1000))
-        val later = on.copy(now = 1000 + CLEANUP_WAIT_MS)
-        assertFalse(needsUpkeep(verified, MARK_COPY, uid, later, keyset))
-        val cleanup = later.copy(cleanupReadable = true, refuseReadable = true)
-        val (cleaned, locked) = prepareProfile(profile, verified, MARK_COPY, uid, cleanup, keyset)
-        assertEquals(MARK_LOCKED, locked)
-        assertEquals("", cleaned.abuserName)
-        assertEquals("", cleaned.address.line1)
-        assertEquals("Ottawa", cleaned.address.city)
-        assertEquals("Sam", openProfile(cleaned, uid, keyset).abuserName)
-        assertTrue(openProfile(cleaned, uid, null).privateLocked)
-        assertThrows(IllegalStateException::class.java) {
-            prepareProfile(profile, cleaned, MARK_LOCKED, uid, cleanup, null)
-        }
+    fun privateFieldsAreOnlyEverStoredEncrypted() {
+        val (stored, mark) = prepareProfile(profile, null, uid, keyset)
+        assertEquals(MARK_LOCKED, mark)
+        assertEquals("", stored.abuserName)
+        assertEquals("", stored.address.line1)
+        assertEquals("Ottawa", stored.address.city)
+        assertFalse(stored.toJson().toString().contains("Sam"))
+        assertEquals("Sam", openProfile(stored, uid, keyset).abuserName)
+        assertTrue(openProfile(stored, uid, null).privateLocked)
         // A form filled while locked does not erase what it could not show.
         val blind = UserProfile(username = "user_one", privateLocked = true)
-        val (saved, _) = prepareProfile(blind, cleaned, MARK_LOCKED, uid, cleanup, keyset)
+        val (saved, _) = prepareProfile(blind, stored, uid, keyset)
         assertEquals("Sam", openProfile(saved, uid, keyset).abuserName)
+    }
+
+    @Test
+    fun withoutTheKeyPrivateDetailsWaitAndTheRestIsStillSaved() {
+        assertThrows(IllegalStateException::class.java) { prepareProfile(profile, null, uid, null) }
+        val public = UserProfile(username = "user_one", language = "French")
+        assertEquals(MARK_CLEAN, prepareProfile(public, null, uid, null).second)
+        val (stored, _) = prepareProfile(profile, null, uid, keyset)
+        val (kept, mark) = prepareProfile(public, stored, uid, null)
+        assertEquals(MARK_LOCKED, mark)
+        assertEquals(stored.encryptedPrivate, kept.encryptedPrivate)
     }
 
     @Test

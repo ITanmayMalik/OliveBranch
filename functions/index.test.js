@@ -374,9 +374,11 @@ test("default profiles keep role-specific fields separated", () => {
   const input={fullName:" Person ",dob:"2000-01-01",language:"French",affectedNames:"Child",
     abuserName:"Private",situation:"Support",phone:"555",address:{city:"Edmonton"}};
   const user=_test.defaultProfile("olive_user","USER",input,"olive_user@users.olive.invalid");
-  assert.equal(user.affectedNames,"Child");
-  assert.equal(user.abuserName,"Private");
-  assert.equal(user.situation,"Support");
+  // Private details are never stored readable by the server.
+  assert.equal(user.affectedNames,"");
+  assert.equal(user.abuserName,"");
+  assert.equal(user.situation,"");
+  assert.equal(user.address.city,"Edmonton");
   const safe=_test.defaultProfile("olive_safe","SAFE_CONTACT",input,"olive_safe@safe.olive.invalid");
   assert.equal(safe.affectedNames,"");
   assert.equal(safe.abuserName,"");
@@ -394,7 +396,7 @@ test("default profile construction bounds untrusted fields", () => {
   assert.equal(profile.fullName.length,120);
   assert.equal(profile.dob.length,10);
   assert.equal(profile.language.length,60);
-  assert.equal(profile.situation.length,2000);
+  assert.equal(profile.situation.length,0);
   assert.equal(profile.region.length,200);
   assert.equal(profile.phone.length,40);
   assert.equal(profile.address.country,"Canada");

@@ -57,9 +57,6 @@ class SafetyPlanPinnedSaveTest {
         )
         val plan = SafetyPlan("owner", fields = fields, safeContactUids = listOf("friend"))
         fun result(data: Any) = Tasks.forResult(HttpsCallableResult::class.java.getConstructor(Any::class.java).newInstance(data))
-        val switches = mock(HttpsCallableReference::class.java)
-        `when`(functions.getHttpsCallable("encryptionSwitches")).thenReturn(switches)
-        `when`(switches.call(emptyMap<String, Any>())).thenReturn(result(mapOf("encryptPlans" to true)))
         val sync = mock(HttpsCallableReference::class.java)
         `when`(functions.getHttpsCallable("safetyPlanSync")).thenReturn(sync)
         `when`(sync.call(any())).thenAnswer { invocation ->

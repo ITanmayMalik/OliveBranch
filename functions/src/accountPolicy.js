@@ -175,23 +175,24 @@ function defaultProfile(username, role, input, email) {
   return {
     username,
     fullName: text(input.fullName, 120),
-    affectedNames: role === "USER" ? text(input.affectedNames, 500) : "",
-    abuserName: role === "USER" ? text(input.abuserName, 120) : "",
+    // Private details are never stored readable. The person's own device saves them encrypted.
+    affectedNames: "",
+    abuserName: "",
     dob: text(input.dob, 10),
     language:
       role === "USER" || role === "SAFE_CONTACT"
         ? text(input.language, 60) || "English"
         : "English",
-    situation: role === "USER" ? text(input.situation, 2000) : "",
+    situation: "",
     region: text(input.region, 200),
     triggerHash: "",
     contacts: [],
     address: {
-      line1: text(address.line1, 160),
-      line2: text(address.line2, 160),
+      line1: "",
+      line2: "",
       city: text(address.city, 160),
       province: text(address.province, 160),
-      postalCode: text(address.postalCode, 160),
+      postalCode: "",
       country: text(address.country, 160) || "Canada",
     },
     coverType: "FITNESS",

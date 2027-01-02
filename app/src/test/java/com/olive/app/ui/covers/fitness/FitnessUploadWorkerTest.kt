@@ -25,6 +25,7 @@ import org.robolectric.RuntimeEnvironment
 class FitnessUploadWorkerTest {
     private val context = RuntimeEnvironment.getApplication()
     private val uid = "fitness-test-owner"
+    private val keyset = fitnessTestKeyset(uid)
     private val outbox = FitnessAccountSync.outbox(context, uid)
     private val firestore = FirestoreTestDriver()
     private val user = mock(FirebaseUser::class.java)
@@ -52,8 +53,20 @@ class FitnessUploadWorkerTest {
         doReturn(Tasks.forResult<Void>(null)).`when`(reference).set(anyMap<String, Any>())
         assertEquals(Result.success(), worker.doWork())
         assertFalse(outbox.contains("goal"))
-        verify(reference).set(argThat<Map<String, Any>> { it["payload"] == "pending" && it["schemaVersion"] == 1 })
-        verify(reference).set(argThat<Map<String, Any>> { it["payload"] == "newer" && it["schemaVersion"] == 1 })
+        listOf("pending", "newer").forEach { sent ->
+            verify(reference).set(argThat<Map<String, Any>> {
+                it["schemaVersion"] == 1 && openFitness(it["payload"] as String, uid, keyset) == sent
+            })
+        }
+    }
+
+    @Test
+    fun withoutTheAccountKeyEntriesWaitInTheOutbox() = withWorker { worker ->
+        fitnessKeys = { null }
+        outbox.edit().putBoolean("_hydrated", true).putString("goal", "pending").commit()
+        assertEquals(Result.retry(), worker.doWork())
+        assertTrue(firestore.records.isEmpty())
+        assertEquals("pending", outbox.getString("goal", null))
     }
 
     @Test
@@ -78,6 +91,7 @@ class FitnessUploadWorkerTest {
     private fun withWorker(test: suspend (FitnessUploadWorker) -> Unit) = runBlocking<Unit> {
         `when`(auth.currentUser).thenReturn(user)
         `when`(user.uid).thenReturn(uid)
+        fitnessKeys = { keyset }
         mockStatic(FirebaseAuth::class.java).use { authSdk ->
             authSdk.`when`<FirebaseAuth> { FirebaseAuth.getInstance() }.thenReturn(auth)
             mockStatic(FirebaseFirestore::class.java).use { firestoreSdk ->

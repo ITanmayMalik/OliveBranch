@@ -459,13 +459,9 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
     var email by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var city by remember { mutableStateOf("") }
-    var affected by remember { mutableStateOf("") }
-    var abuser by remember { mutableStateOf("") }
-    var situation by remember { mutableStateOf("") }
     var showErrors by remember { mutableStateOf(false) }
     var shakeAttempt by remember { mutableIntStateOf(0) }
     var submitted by remember { mutableStateOf(false) }
-    val deviceOnly by produceState(false) { value = session.deviceOnlyProfileFields() }
     val orgRole = role in setOf(AccountRole.STAFF, AccountRole.ADMIN)
     // Only staff and admin usernames start with the organization prefix.
     val usernamePrefixValid = orgRole == InputPolicy.reservedUsername(username)
@@ -600,23 +596,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                                 onChange = { city = it.city },
                             )
                         }
-                        if (role == AccountRole.USER && !deviceOnly) {
-                            Field(
-                                uiText(R.string.names_of_people_experiencing_abuse_optional),
-                                affected,
-                                "admin_affected"
-                            ) { affected = it.take(500) }
-                            Field(
-                                uiText(R.string.abuser_s_name_optional),
-                                abuser,
-                                "admin_abuser"
-                            ) { abuser = it.take(120) }
-                            Field(
-                                uiText(R.string.ui_situation_optional),
-                                situation,
-                                "admin_situation",
-                                multiline = true
-                            ) { situation = it.take(2000) }
+                        if (role == AccountRole.USER) {
                             Text(
                                 uiText(R.string.ui_the_user_sets_their_own_trigger_word_and_device_pin_on_first_sign),
                                 style = MaterialTheme.typography.bodySmall,
@@ -656,10 +636,7 @@ internal fun CreateAccountDialog(session: SessionViewModel, onDismiss: () -> Uni
                             dob = birthday,
                             email = email,
                             phone = phone,
-                            city = city,
-                            affectedNames = if (deviceOnly) "" else affected,
-                            abuserName = if (deviceOnly) "" else abuser,
-                            situation = if (deviceOnly) "" else situation
+                            city = city
                         ),
                         onCreated = onDismiss,
                     )

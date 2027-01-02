@@ -93,8 +93,6 @@ class KeyPinsTest {
         pins.forPlan("me", listOf(own, reader("old")), null, fetch)
         val waiting = pins.forPlan("me", listOf(own, reader("new")), null, fetch)
         assertEquals(0, calls)
-        assertTrue(waiting.canSealEdits(complete = true))
-        assertTrue(runCatching { waiting.canSealEdits(complete = false) }.isFailure)
         assertEquals(listOf(own, reader("old")), waiting.readers)
         pins.forPlan("me", listOf(reader("reset", "me")), null, fetch)
         assertEquals(1, calls)

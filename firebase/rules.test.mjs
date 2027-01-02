@@ -1247,12 +1247,12 @@ test('private entry recipients and wrapped keys must match exactly', async () =>
 });
 
 
-test('fitness records are profile-owned, bounded, and retain deletion tombstones', async () => {
+test('fitness records are sealed, profile-owned, bounded, and retain deletion tombstones', async () => {
   const alice = env.authenticatedContext('fitness-alice').firestore();
   const bob = env.authenticatedContext('fitness-bob').firestore();
   const anon = env.unauthenticatedContext().firestore();
   const path = 'users/fitness-alice/fitness/meal_2026-11-15_test-entry';
-  const record = {schemaVersion: 1, payload: JSON.stringify({type:'string', value:'synthetic meal'}), updatedAt:serverTimestamp()};
+  const record = {schemaVersion: 1, payload: 'sealed1:c3ludGhldGljIG1lYWw=', updatedAt:serverTimestamp()};
   await assertSucceeds(setDoc(doc(alice,path),record));
   await assertSucceeds(getDoc(doc(alice,path)));
   await assertSucceeds(getDocs(collection(alice,'users/fitness-alice/fitness')));
@@ -1261,12 +1261,14 @@ test('fitness records are profile-owned, bounded, and retain deletion tombstones
   await assertFails(getDoc(doc(anon,path)));
   await assertFails(setDoc(doc(bob,path),record));
   await assertFails(setDoc(doc(alice,path),{...record,admin:true}));
-  await assertFails(setDoc(doc(alice,path),{...record,payload:'x'.repeat(524289)}));
+  await assertFails(setDoc(doc(alice,path),{...record,payload:'sealed1:'+'x'.repeat(524289)}));
   await assertFails(setDoc(doc(alice,path),{...record,schemaVersion:2}));
   await assertFails(deleteDoc(doc(alice,path)));
-  const tombstone={...record,payload:JSON.stringify({type:'null',value:null})};
+  await assertFails(setDoc(doc(alice,path),{...record,payload:JSON.stringify({type:'string',value:'readable meal'})}));
+  await assertFails(setDoc(doc(alice,path),{...record,payload:'sealed1:'}));
+  const tombstone={...record,payload:'sealed1:dG9tYnN0b25l'};
   await assertSucceeds(setDoc(doc(alice,path),tombstone));
-  assert.equal(JSON.parse((await getDoc(doc(alice,path))).data().payload).type,'null');
+  assert.equal((await getDoc(doc(alice,path))).data().payload,tombstone.payload);
   await assertSucceeds(setDoc(doc(alice,path),record));
 });
 

@@ -33,6 +33,11 @@ const users = new Map([
   ["plan-forged",{uid:"plan-forged",email:"forged@users.olive.invalid",displayName:"Forged"}],
 ]);
 let env;
+// Devices send only sealed text. This is the wire format with a wrapper for the plan owner.
+const seal = (owner, text) => JSON.stringify({oliveSealed: 1,
+  payload: Buffer.concat([Buffer.alloc(28), Buffer.from(text)]).toString("base64"),
+  keys: {[owner]: {keyId: "123e4567-e89b-42d3-a456-426614174000", epoch: 1, algorithm: "RSA-OAEP-256",
+    wrappedKey: Buffer.alloc(384).toString("base64")}}});
 const originalGetUser=auth.getUser, originalListUsers=auth.listUsers, originalFile=bucket.file;
 const accountWrappedKeys=(...uids)=>Object.fromEntries(uids.map((uid,index)=>[uid,{
   keyId:"123e4567-e89b-42d3-a456-426614174000",epoch:1,algorithm:"RSA-OAEP-256",
@@ -48,14 +53,13 @@ before(async () => {
 test("open user and safe contact listeners receive edits, staff use the logged callable, and a completed consultation revokes plan grants", {timeout: 25000}, async (t) => {
   const owner = "plan-live-owner", contact = "plan-live-contact";
   const fileId = "plan-live-attachment";
-  const documents = JSON.stringify({oliveSafetyChecklist: 1, items: [
-    {id: "documents", text: "Test attachment", checked: false, attachmentIds: [fileId]},
-  ]});
   const update = (uid, value, revision, mutationId) => call(safetyPlanSync, uid, {ownerUid: owner,
-    changes: [{key: "primary_destination", value, revision, mutationId}]});
-  await call(safetyPlanSync, owner, {ownerUid: owner, defaults: {
-    primary_destination: "Initial", primary_documents: documents,
-  }});
+    changes: [{key: "primary_destination", value: seal(owner, value), revision, mutationId}]});
+  await call(safetyPlanSync, owner, {ownerUid: owner, changes: [
+    {key: "primary_destination", value: seal(owner, "Initial"), revision: 0, mutationId: "start"},
+    {key: "primary_documents", value: seal(owner, "Test attachment"), revision: 0, mutationId: "files",
+      attachmentIds: [fileId]},
+  ]});
   await db.collection("friendLists").doc(owner).collection("friends").doc("live-contact").set({friendUid: contact});
   await call(safetyPlanShareContacts, owner, {contacts: [{uid: contact, friendshipId: "live-contact"}]});
   await Promise.all(["plan-staff", "plan-staff2"].map(uid => call(safetyPlanAvailability, uid, {available: true})));
@@ -84,25 +88,25 @@ test("open user and safe contact listeners receive edits, staff use the logged c
       await new Promise(resolve => setTimeout(resolve, 20));
     }
   };
-  await waitFor(() => listeners.every(({seen}) => seen.has("Initial")));
+  await waitFor(() => listeners.every(({seen}) => seen.has(seal(owner, "Initial"))));
   await update(owner, "Owner edit", 1, "owner-live");
-  await waitFor(() => listeners.every(({seen}) => seen.has("Owner edit")));
+  await waitFor(() => listeners.every(({seen}) => seen.has(seal(owner, "Owner edit"))));
   await update(staff, "Staff edit", 2, "staff-live");
-  await waitFor(() => listeners.every(({seen}) => seen.has("Staff edit")));
+  await waitFor(() => listeners.every(({seen}) => seen.has(seal(owner, "Staff edit"))));
   const opened = await call(safetyPlanOpen, staff, {ownerUid: owner, section: "primary_destination"});
-  assert.equal(opened.plan.fields.primary_destination.value, "Staff edit");
+  assert.equal(opened.plan.fields.primary_destination.value, seal(owner, "Staff edit"));
   const stale = await update(staff, "Staff proposal", 2, "staff-stale");
   assert.deepEqual(stale.conflicts, ["primary_destination"]);
-  assert.equal(stale.plan.pendingConflicts.primary_destination.value, "Staff proposal");
+  assert.equal(stale.plan.pendingConflicts.primary_destination.value, seal(owner, "Staff proposal"));
   const resolution = {key: "primary_destination", revision: 3, mutationId: "staff-stale", useIncoming: true};
   await assert.rejects(call(safetyPlanSync, staff, {ownerUid: owner, resolution}));
   await call(safetyPlanSync, owner, {ownerUid: owner, resolution});
-  await waitFor(() => listeners.every(({seen}) => seen.has("Staff proposal")));
+  await waitFor(() => listeners.every(({seen}) => seen.has(seal(owner, "Staff proposal"))));
   await update(staff, "Another proposal", 2, "staff-older");
   const kept = await call(safetyPlanSync, owner, {ownerUid: owner, resolution: {
     key: "primary_destination", revision: 4, mutationId: "staff-older", useIncoming: false,
   }});
-  assert.equal(kept.plan.fields.primary_destination.value, "Staff proposal");
+  assert.equal(kept.plan.fields.primary_destination.value, seal(owner, "Staff proposal"));
   assert.deepEqual(kept.plan.pendingConflicts, {});
   const retried = await update(staff, "Another proposal", 2, "staff-older");
   assert.deepEqual(retried.plan.pendingConflicts, {});
@@ -347,35 +351,6 @@ test("ticket owners can remove friends they added, while staff, admins, and orig
       ["ADDED", "REMOVED"]);
 });
 
-test("only competing checklist properties create owner proposals and later independent edits survive resolution", async () => {
-  const owner = "plan-checklist-owner", key = "primary_documents";
-  const reference = db.collection("safetyPlans").doc(owner);
-  const rows = [{id:"a",text:"Original",checked:false},{id:"b",text:"Second",checked:false}];
-  const encode = items => JSON.stringify({oliveSafetyChecklist:1,items});
-  const base = encode(rows);
-  await reference.set({ownerUid:owner,staffUid:"plan-staff",consultationRequested:true,
-    safeContactUids:[],fields:{[key]:{value:base,revision:1,mutationId:"initial"}}});
-  const edit = (uid,value,revision,mutationId,baseValue) =>
-    call(safetyPlanSync,uid,{ownerUid:owner,changes:[{key,value,revision,mutationId,baseValue}]});
-  await edit(owner,encode([{...rows[0],text:"Owner"},rows[1]]),1,"owner-change",base);
-  const independent=await edit("plan-staff",encode([rows[0],{...rows[1],checked:true}]),1,"staff-other",base);
-  assert.deepEqual(independent.conflicts,[]);
-  assert.deepEqual(independent.plan.pendingConflicts,{});
-  const current=independent.plan.fields[key];
-  const conflict=await edit("plan-staff",encode([{...rows[0],text:"Staff"},rows[1]]),1,"staff-conflict",base);
-  assert.deepEqual(conflict.conflicts,[key]);
-  const laterRows=JSON.parse(current.value).items.map(item=>item.id==="b"?{...item,text:"Later independent edit"}:item);
-  const later=await edit(owner,encode(laterRows),current.revision,"owner-later",current.value);
-  const resolved=await call(safetyPlanSync,owner,{ownerUid:owner,resolution:{
-    key,revision:later.plan.fields[key].revision,mutationId:"staff-conflict",useIncoming:true,
-  }});
-  const finalRows=JSON.parse(resolved.plan.fields[key].value).items;
-  assert.equal(finalRows[0].text,"Staff");
-  assert.equal(finalRows[1].text,"Later independent edit");
-  assert.equal(finalRows[1].checked,true);
-  await reference.delete();
-});
-
 test("a legacy support ticket with mixed-case usernames can initialize encryption after repair", async () => {
   const id = "support-plan-owner-key-test";
   const reference = db.collection("conversations").doc(id);
@@ -441,8 +416,8 @@ test("legacy safety plan and its existing chat share one durable ticket number",
 });
 test("full consultation workflow enforces owner consent, assigned-staff edits, conflicts and revocation", async () => {
   const owner="plan-owner";
-  let response=await call(safetyPlanSync,owner,{ownerUid:owner,defaults:{primary_destination:"Initial",backup_destination:"Backup"},changes:[]});
-  assert.equal(response.plan.fields.primary_destination.value,"Initial");
+  let response=await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:seal(owner,"Initial"),revision:0,mutationId:"start"}]});
+  assert.equal(response.plan.fields.primary_destination.value,seal(owner,"Initial"));
   await assert.rejects(call(safetyPlanSync,"plan-staff",{ownerUid:owner}));
   await assert.rejects(call(safetyPlanSync,"plan-other",{ownerUid:owner}));
   await assert.rejects(call(safetyPlanAvailability,"plan-forged",{available:true}));
@@ -482,18 +457,18 @@ test("full consultation workflow enforces owner consent, assigned-staff edits, c
   assert.ok((await db.collection("conversations").doc(consultationId).get()).get("closedAt"));
   assert.equal((await db.collection("conversations").doc(secondConsultationId).get()).get("closedAt"),undefined);
   assert.equal((await call(safetyPlanConsultations,staff)).plans[0].ownerUid,owner);
-  await call(safetyPlanSync,staff,{ownerUid:owner,changes:[{key:"primary_destination",value:"Staff edit",revision:1,mutationId:"staff-1"}]});
-  response=await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:"Offline owner edit",revision:1,mutationId:"owner-1"}]});
+  await call(safetyPlanSync,staff,{ownerUid:owner,changes:[{key:"primary_destination",value:seal(owner,"Staff edit"),revision:1,mutationId:"staff-1"}]});
+  response=await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:seal(owner,"Offline owner edit"),revision:1,mutationId:"owner-1"}]});
   assert.deepEqual(response.conflicts,["primary_destination"]);
-  assert.equal(response.plan.fields.primary_destination.value,"Staff edit");
-  response=await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:"Resolved owner edit",revision:2,mutationId:"owner-2"}]});
-  assert.equal(response.plan.fields.primary_destination.value,"Resolved owner edit");
-  const adminEdit={ownerUid:owner,changes:[{key:"primary_destination",value:"Admin edit",revision:3,mutationId:"admin-1"}]};
+  assert.equal(response.plan.fields.primary_destination.value,seal(owner,"Staff edit"));
+  response=await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:seal(owner,"Resolved owner edit"),revision:2,mutationId:"owner-2"}]});
+  assert.equal(response.plan.fields.primary_destination.value,seal(owner,"Resolved owner edit"));
+  const adminEdit={ownerUid:owner,changes:[{key:"primary_destination",value:seal(owner,"Admin edit"),revision:3,mutationId:"admin-1"}]};
   await assert.rejects(call(safetyPlanSync,"plan-admin",adminEdit),{code:"permission-denied"});
   await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section:"primary_destination"}),{code:"failed-precondition"});
   await call(safetySupportAdmin,staff,{conversationId:secondConsultationId});
   response=await call(safetyPlanSync,"plan-admin",adminEdit);
-  assert.equal(response.plan.fields.primary_destination.value,"Admin edit");
+  assert.equal(response.plan.fields.primary_destination.value,seal(owner,"Admin edit"));
   assert.ok((await call(safetyPlanConsultations,"plan-admin")).plans.some((plan) => plan.ownerUid===owner));
   await call(safetyPlanConsult,owner,{action:"stop"});
   assert.ok((await db.collection("conversations").doc(secondConsultationId).get()).get("closedAt"));
@@ -504,29 +479,16 @@ test("full consultation workflow enforces owner consent, assigned-staff edits, c
   await assertFails(getDoc(doc(client,"safetyPlans",owner)));
   await assertFails(setDoc(doc(client,"safetyPlans",owner),{staffUid:staff}));
 });
-test("an unassigned admin reads in an open emergency, and only the owner can see the log", async () => {
+test("an unassigned admin cannot read a plan, also during an open emergency", async () => {
   const owner="plan-emergency-owner", section="primary_destination";
   const reference=db.collection("safetyPlans").doc(owner);
   await reference.set({ownerUid:owner,ownerName:"Owner",staffUid:"",adminUid:"",consultationRequested:false,safeContactUids:[],
-    fields:{[section]:{value:"Shelter",revision:1,mutationId:"initial"}}});
-  const report=db.collection("emergencyReports").doc("plan-emergency-report");
-  await report.set({ownerUid:owner,createdAt:new Date(),status:"awaiting_report"});
-  await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section}),error=>error.details?.reason==="REASON_REQUIRED");
-  // Two openings at the same time leave one entry.
-  const reason="Checking where this person planned to go.";
-  const opened=await call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section,reason});
-  assert.equal(opened.plan.fields[section].value,"Shelter");
-  await Promise.all([1,2].map(()=>call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section})));
-  const entries=await reference.collection("accessLog").get();
-  assert.deepEqual(entries.docs.map(row=>[row.get("byUid"),row.get("action"),row.get("reason"),row.get("sections")]),
-    [["plan-admin","EMERGENCY_READ",reason,[section]]]);
-  assert.ok(entries.docs[0].get("at").toMillis()>0);
-  const log=(uid,role)=>collection(env.authenticatedContext(uid,{role}).firestore(),"safetyPlans",owner,"accessLog");
-  assert.equal((await getDocsFromServer(query(log(owner,"USER"),orderBy("at","desc"),limit(50)))).size,1);
-  assert.equal((await getDocsFromServer(query(log(owner,"USER"),where("action","==","EMERGENCY_READ")))).size,1);
-  await assertFails(getDocsFromServer(log("plan-admin","ADMIN")));
-  await report.update({resolvedAt:new Date()});
-  await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section}),error=>error.details?.reason==="NO_OPEN_EMERGENCY");
+    fields:{[section]:{value:seal(owner,"Shelter"),revision:1,mutationId:"initial"}}});
+  await db.collection("emergencyReports").doc("plan-emergency-report")
+      .set({ownerUid:owner,createdAt:new Date(),status:"awaiting_report"});
+  await assert.rejects(call(safetyPlanOpen,"plan-admin",{ownerUid:owner,section,reason:"Checking where this person went."}),
+      error=>error.details?.reason==="SOS_COPY_ONLY");
+  assert.equal((await reference.collection("accessLog").get()).size,0);
 });
 test("no available staff leaves a durable waiting request and repeated requests do not double-assign", async () => {
   await call(safetyPlanAvailability,"plan-staff",{available:false});
@@ -594,12 +556,12 @@ test("support tickets create an anonymous chat without sharing the safety plan",
 });
 test("owners can share a read-only plan with an accepted safe contact and revoke it", async () => {
   const owner="plan-share-owner",contact="plan-contact",friendship="owner-contact-friendship";
-  await call(safetyPlanSync,owner,{ownerUid:owner,defaults:{primary_destination:"Safe place"},changes:[]});
+  await call(safetyPlanSync,owner,{ownerUid:owner,changes:[{key:"primary_destination",value:seal(owner,"Safe place"),revision:0,mutationId:"start"}]});
   await db.collection("friendLists").doc(owner).collection("friends").doc(friendship).set({friendUid:contact,friendUsername:"safe_contact"});
   await call(safetyPlanShareContacts,owner,{contacts:[{uid:contact,friendshipId:friendship,name:"Safe contact"}]});
   assert.equal((await call(safetyPlansSharedWithMe,contact)).plans[0].ownerUid,owner);
   const shared=await call(safetyPlanSync,contact,{ownerUid:owner,changes:[]});
-  assert.equal(shared.plan.fields.primary_destination.value,"Safe place");
+  assert.equal(shared.plan.fields.primary_destination.value,seal(owner,"Safe place"));
   await assert.rejects(call(safetyPlanSync,contact,{ownerUid:owner,changes:[{
     key:"primary_destination",value:"Unauthorized edit",revision:0,mutationId:"bad-edit"}]}));
   await call(safetyPlanShareContacts,owner,{contacts:[]});
@@ -659,9 +621,9 @@ test("encrypted chat media sharing is atomic, authorized and idempotent", async 
       .collection("messages").doc(incompleteMessageId).get()).exists,false);
 });
 
-test("no app reads or writes the kept readable plan copies or the encryption switches", async () => {
+test("no app reads or writes the server settings", async () => {
   const context = env.authenticatedContext("plan-owner", {role: "USER"}).firestore();
-  for (const path of ["safetyPlanReadableCopies/plan-owner", "serverSettings/encryption"]) {
+  for (const path of ["serverSettings/encryption"]) {
     await env.withSecurityRulesDisabled((admin) => setDoc(doc(admin.firestore(), path), {fields: {}}));
     await assertFails(getDoc(doc(context, path)));
     await assertFails(setDoc(doc(context, path), {refuseReadable: false}));

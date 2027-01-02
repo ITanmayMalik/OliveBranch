@@ -105,7 +105,6 @@ internal fun createUiTestSession(
     val locations = mock(LocationSharingRepository::class.java)
     val adminLocations = mock(AdminLocationRepository::class.java)
     // A mocked suspend function otherwise answers null where the screen expects yes or no.
-    kotlinx.coroutines.runBlocking { `when`(admin.deviceOnlyProfileFields()).thenReturn(false) }
     `when`(accounts.authenticatedUid()).thenReturn(uid)
     `when`(accounts.authenticatedUsername()).thenReturn(username)
 

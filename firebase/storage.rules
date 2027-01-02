@@ -33,7 +33,7 @@ service firebase.storage {
     }
 
     // Keep this path aligned with FirebaseAccountRepository.profileObject and its tests; each profile belongs to its owner.
-    // Encrypted private fields (serverSettings/encryption). The rules see only metadata, never the content.
+    // Private profile fields are encrypted. The rules see only metadata, never the content.
     // baseGeneration: the writer read this version, so it must not replace a newer one.
     function currentBase() {
       return resource == null || request.resource.metadata == null
@@ -41,11 +41,9 @@ service firebase.storage {
         || request.resource.metadata.baseGeneration == string(resource.generation);
     }
 
-    // 'locked' is written when readable fields were removed and serverSettings/encryption refuseReadable is on,
-    // so an older app may not put them back. Kept in metadata: these rules have no Firestore lookups to spare.
-    function keepsReadableRemoved() {
-      return resource == null || resource.metadata == null || resource.metadata.get('sealed', '') != 'locked'
-        || (request.resource.metadata != null && request.resource.metadata.get('sealed', '') in ['clean', 'locked']);
+    // Apps mark every upload: 'locked' when private fields are encrypted, 'clean' when there are none.
+    function marksNothingReadable() {
+      return request.resource.metadata != null && request.resource.metadata.get('sealed', '') in ['clean', 'locked'];
     }
 
     match /accounts/{uid}/profile.json {
@@ -53,7 +51,7 @@ service firebase.storage {
       allow create, update: if owner(uid) && sessionNotEnded() && (resource == null || unlocked())
         && request.resource.size <= 64 * 1024
         && request.resource.contentType == 'application/json'
-        && currentBase() && keepsReadableRemoved();
+        && currentBase() && marksNothingReadable();
       allow delete: if owner(uid) && sessionNotEnded() && unlocked();
     }
 

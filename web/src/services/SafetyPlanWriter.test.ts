@@ -8,21 +8,19 @@ import { isSealed, openSealed } from "./SafetyPlanSeal";
 import { openPlan, type SafetyPlan } from "./SafetyPlanOpening";
 
 const require = createRequire(import.meta.url);
-const server = require("../../../functions/src/safetyChecklistMerge.js") as { mergeChecklist: typeof mergeChecklist };
 const { mergeFields } = require("../../../functions/src/safetyPlanPolicy.js") as {
-  mergeFields: (fields: object, defaults: object, changes: any[], actor: string, refuseReadable?: boolean) =>
+  mergeFields: (fields: object, defaults: object, changes: any[], actor: string, ownerUid: string) =>
     { fields: any; conflicts: string[]; conflictValues: object };
 };
 
 const mocks = vi.hoisted(() => ({
   viewer: "owner", keysets: new Map<string, unknown>(), directories: new Map<string, object>(),
-  call: vi.fn(), switches: vi.fn(),
+  call: vi.fn(),
 }));
 vi.mock("./AccountService", () => ({
   firebase: async () => ({ db: {}, functions: {}, auth: { currentUser: { uid: mocks.viewer } } }),
   accountKeysetSession: { current: (uid: string) => mocks.keysets.get(uid) ?? null },
 }));
-vi.mock("./EncryptionSwitches", () => ({ encryptionSwitches: () => mocks.switches() }));
 vi.mock("firebase/functions", () => ({ httpsCallable: (_: unknown, name: string) =>
   async (data: unknown) => ({ data: mocks.call(name, data) }) }));
 vi.mock("firebase/firestore", () => ({
@@ -41,7 +39,12 @@ const row = (id: string, text: string, extra: Partial<SafetyChecklistItem> = {})
 const list = (...items: SafetyChecklistItem[]) => writeSafetyChecklist(items);
 const read = async (uid: string, value: string = record.fields[key].value) =>
   openSealed("owner", key, value, uid, mocks.keysets.get(uid) as UnlockedAccountKeyset);
-const view = (): Promise<SafetyPlan> => openPlan(structuredClone(record));
+const starter = () => list(row("a", "Passport", { attachmentIds: ["file"] }));
+// As loadPlan returns it: a section the server does not hold yet is filled with its starter list.
+const view = async (): Promise<SafetyPlan> => {
+  const plan = await openPlan(structuredClone(record));
+  return { ...plan, fields: { [key]: { value: starter(), revision: 0 }, ...plan.fields } };
+};
 // A fresh module is another device: it writes under its own writer ID.
 const otherDevice = async () => {
   vi.resetModules();
@@ -66,79 +69,55 @@ beforeEach(async () => {
   vi.resetModules();
   writer = await otherDevice();
   mocks.viewer = "owner";
-  mocks.switches.mockResolvedValue({ encryptPlans: true });
   sent = [];
   record = { ownerUid: "owner", ownerName: "", staffUid: "", staffName: "", consultationRequested: false,
     safeContactUids: ["friend"], safeContactNames: {},
-    fields: { [key]: { value: list(row("a", "Passport", { attachmentIds: ["file"] })), revision: 1 } } };
+    fields: {} };
   mocks.call.mockReset().mockImplementation((_name: string, data: any) => {
     sent.push(data);
-    const merged = mergeFields(record.fields, {}, data.changes ?? [], mocks.viewer);
+    const merged = mergeFields(record.fields, {}, data.changes ?? [], mocks.viewer, "owner");
     record.fields = merged.fields;
-    return structuredClone({ plan: record, ...merged,
-      ...(data.readableCopies ? { readableCopies: { [key]: { value: list(row("a", "Passport",
-        { attachmentIds: ["file"] })), revision: 2 } } } : {}) });
+    return structuredClone({ plan: record, ...merged });
   });
 });
 
 describe("checklist merge", () => {
-  it("answers like the server", () => {
+  it("merges steps by ID and leaves free text alone", () => {
     const base = list(row("a", "one"), row("b", "two", { attachmentIds: ["x"] }));
-    const cases = [
-      [list(row("a", "mine"), row("b", "two", { attachmentIds: ["x", "y"] })), list(row("a", "one"), row("b", "two"))],
-      [list(row("a", "mine")), list(row("a", "theirs"), row("c", "new"))],
-      [list(row("a", "one"), row("b", "two", { attachmentIds: ["x"] })), list()],
-    ];
-    for (const [local, remote] of cases) {
-      expect(mergeChecklist(base, local, remote)).toEqual(server.mergeChecklist(base, local, remote));
-    }
+    expect(mergeChecklist(base, list(row("a", "mine"), row("b", "two", { attachmentIds: ["x"] })),
+      list(row("a", "one")))?.conflicted).toBe(false);
     expect(mergeChecklist("free text", base, base)).toBeNull();
   });
 });
 
 describe("encrypting plan sections", () => {
-  it("encrypts for the current readers, publishes file IDs and confirms the copy", async () => {
+  it("encrypts a starter list for the current readers and publishes file IDs", async () => {
     const next = await writer.keepPlanSealed(await view());
     expect(isSealed(record.fields[key].value)).toBe(true);
     expect(await read("friend")).toBe(next!.fields[key].value);
     expect(await read("staff")).toBeNull();
     expect(record.fields[key]).toMatchObject({ attachmentIds: ["file"] });
-    expect(sent.at(-1)).toEqual({ ownerUid: "owner", verified: [{ key, revision: 2 }] });
+    expect(JSON.stringify(sent)).not.toContain("Passport");
   });
 
-  it.each([
-    ["the switch is off", () => mocks.switches.mockResolvedValue({ encryptPlans: false })],
-    ["the server cannot be asked", () => mocks.switches.mockResolvedValue(null)],
-    ["a reader has no account key", () => { record.safeContactUids = ["nobody"]; }],
-  ])("leaves the plan readable when %s", async (_, arrange) => {
-    arrange();
-    expect(await writer.keepPlanSealed(await view())).toBeNull();
-    await writer.savePlanSection(await view(), key, list(row("a", "Edited")));
-    expect(record.fields[key].value).toBe(list(row("a", "Edited")));
+  it("encrypts for the readers that have a key and wraps the others later", async () => {
+    record.safeContactUids = ["friend", "nobody"];
+    await writer.savePlanSection(await view(), key, "Secret");
+    expect(await read("friend")).toBe("Secret");
+    expect(Object.keys(JSON.parse(record.fields[key].value).keys).sort()).toEqual(["friend", "owner"]);
+    expect(JSON.stringify(sent)).not.toContain("Secret");
   });
 
-  it("records nothing as checked when the uploaded copy differs, and tries again after a failure", async () => {
-    const plan = await view();
-    const serve = mocks.call.getMockImplementation()!;
-    mocks.call.mockImplementation((name: string, data: any) => {
-      if (data.verified) throw new Error("offline");
-      return serve(name, data);
-    });
-    expect(await writer.keepPlanSealed(plan)).toBeNull();
-    mocks.call.mockImplementation((name: string, data: any) => {
-      const result = serve(name, data);
-      if (result.readableCopies) result.readableCopies[key].value = list(row("a", "Something else"));
-      return result;
-    });
-    sent = [];
-    await writer.keepPlanSealed(await view());
-    expect(sent).toHaveLength(1);
-    expect(sent[0].readableCopies).toBe(true);
-    mocks.call.mockImplementation(serve);
-    sent = [];
-    record.fields[key].revision = 2;
-    await (await otherDevice()).keepPlanSealed(await view());
-    expect(sent.at(-1)).toEqual({ ownerUid: "owner", verified: [{ key, revision: 2 }] });
+  it("sends nothing while the owner has no account key", async () => {
+    const real = mocks.directories.get("owner")!;
+    mocks.directories.delete("owner");
+    try {
+      await expect(writer.savePlanSection(await view(), key, "Secret")).rejects.toThrow("Nothing was saved");
+      expect(await writer.keepPlanSealed(await view())).toBeNull();
+      expect(sent).toEqual([]);
+    } finally {
+      mocks.directories.set("owner", real);
+    }
   });
 
   it("uploads nothing that this device cannot open again", async () => {
@@ -153,8 +132,9 @@ describe("encrypting plan sections", () => {
   });
 
   it("applies an edit made while a free text section was being encrypted", async () => {
-    record.fields[key].value = "Free text";
+    await writer.savePlanSection(await view(), key, "Free text");
     const stale = await view();
+    record.safeContactUids = [];
     await (await otherDevice()).keepPlanSealed(await view());
     const result = await writer.savePlanSection(stale, key, "Newer free text");
     expect(result.conflicts).toEqual([]);
@@ -219,15 +199,6 @@ describe("encrypting plan sections", () => {
     }
   });
 
-  it("does not confirm a different revision after rewrapping incomplete text", async () => {
-    record.fields[key].value = "Incomplete";
-    await writer.keepPlanSealed(await view());
-    record.safeContactUids = [];
-    await writer.keepPlanSealed(await view());
-    expect(record.fields[key].revision).toBe(3);
-    expect(sent.some(request => request.verified)).toBe(false);
-  });
-
   it("keeps the later edit when the first save finishes encryption last", async () => {
     await writer.keepPlanSealed(await view());
     const plan = await view();
@@ -252,14 +223,6 @@ describe("encrypting plan sections", () => {
     }
   });
 
-  it("never sends readable text for an encrypted section", async () => {
-    await writer.keepPlanSealed(await view());
-    mocks.switches.mockResolvedValue({ encryptPlans: false });
-    await writer.savePlanSection(await view(), key, list(row("a", "Secret")));
-    expect(isSealed(record.fields[key].value)).toBe(true);
-    expect(JSON.stringify(sent)).not.toContain("Secret");
-  });
-
   it("keeps a changed key waiting until it is accepted", async () => {
     await writer.keepPlanSealed(await view());
     const original = mocks.directories.get("friend")!;
@@ -278,16 +241,6 @@ describe("encrypting plan sections", () => {
     mocks.directories.set("friend", original);
   }, 30_000);
 
-  it("keeps the switch-off save unchanged with a pending key warning", async () => {
-    const pins = await import("./KeyPins");
-    pins.pinKey("owner", "friend", { keyId: "old", epoch: 1, publicKey: "old" });
-    pins.pinKey("owner", "friend", mocks.directories.get("friend"));
-    mocks.switches.mockResolvedValue({ encryptPlans: false });
-    await writer.savePlanSection(await view(), key, "Readable");
-    expect(record.fields[key].value).toBe("Readable");
-    expect(pins.keyChanges("owner")).toHaveLength(1);
-  });
-
   it("does not fall back to a readable save when pins cannot be read", async () => {
     localStorage.setItem("olive.keyPins.owner", "{");
     await expect(writer.savePlanSection(await view(), key, "Secret")).rejects.toThrow("Nothing was saved");
@@ -295,7 +248,7 @@ describe("encrypting plan sections", () => {
     expect(localStorage.getItem("olive.keyPins.owner")).toBe("{");
   });
 
-  it("saves new and readable edits under remembered keys while a metadata change waits", async () => {
+  it("saves edits under remembered keys while a metadata change waits", async () => {
     const original = mocks.directories.get("friend")!;
     const pins = await import("./KeyPins");
     pins.pinKey("owner", "friend", original);
@@ -306,7 +259,7 @@ describe("encrypting plan sections", () => {
       const old = structuredClone(record.fields);
       await writer.savePlanSection(await view(), "primary_travel", "Secret route");
       const changes = sent.at(-1).changes;
-      expect(mergeFields(old, {}, changes, "owner", true).conflicts).toEqual([]);
+      expect(mergeFields(old, {}, changes, "owner", "owner").conflicts).toEqual([]);
       expect(await openSealed("owner", "primary_travel", changes[0].value, "owner",
         mocks.keysets.get("owner") as UnlockedAccountKeyset)).toBe("Secret route");
       expect(JSON.stringify(sent)).not.toContain("Secret");
@@ -335,13 +288,9 @@ describe("encrypting plan sections", () => {
     }
   });
 
-  it("does not convert, or let staff write, while a key change waits", async () => {
+  it("does not let staff write while the owner's key change waits", async () => {
     const pins = await import("./KeyPins");
     const original = mocks.directories.get("owner") as { keyId: string };
-    pins.pinKey("owner", "friend", { keyId: "old", epoch: 1, publicKey: "old" });
-    expect(await writer.keepPlanSealed(await view())).toBeNull();
-    expect(isSealed(record.fields[key].value)).toBe(false);
-    for (const change of pins.keyChanges("owner")) pins.acceptKeyChange("owner", change);
 
     record.staffUid = "staff";
     record.consultationRequested = true;

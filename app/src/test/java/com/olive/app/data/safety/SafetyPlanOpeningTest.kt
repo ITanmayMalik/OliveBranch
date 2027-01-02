@@ -33,17 +33,6 @@ class SafetyPlanOpeningTest {
         )
     }
 
-    @Test fun sealedEditsAreRemovedFromReadableDefaultsOnly() {
-        val defaults = mapOf(section to "Sensitive edit", "backup_documents" to "Another default")
-        val request = mapOf("defaults" to defaults, "changes" to listOf(mapOf("key" to section, "value" to value)))
-        val safe = withoutSealedDefaults(request)
-        assertEquals(defaults - section, safe["defaults"])
-        assertEquals(request["changes"], safe["changes"])
-        assertFalse(safe.toString().contains("Sensitive edit"))
-        val readable = request + ("changes" to listOf(mapOf("key" to section, "value" to "Readable")))
-        assertSame(readable, withoutSealedDefaults(readable))
-    }
-
     @Test fun opensTheFixtureSharedWithTheWeb() {
         assertEquals(fixture.getString("text"), SafetyPlanSeal.open(value, owner, section, keyset))
         assertNull(SafetyPlanSeal.open(value, "someone-else", section, keyset))

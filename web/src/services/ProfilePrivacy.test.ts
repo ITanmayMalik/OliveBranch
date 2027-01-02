@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { createAccountKeysetEnvelope } from "./AccountKeysetCrypto";
-import { needsUpkeep, openProfile, prepareProfile, verifiedCopy, CLEANUP_WAIT_MS } from "./ProfilePrivacy";
+import { openProfile, prepareProfile } from "./ProfilePrivacy";
 import { emptyProfile, type Profile } from "../domain/DomainModels";
 
 const uid = "uid-1";
@@ -14,53 +14,39 @@ const profile = (): Profile => ({
   ...emptyProfile("user_one", "USER"), abuserName: "Sam", situation: "At home",
   address: { ...emptyProfile("user_one", "USER").address, line1: "1 Elm", city: "Ottawa", postalCode: "K1A" },
 });
-const on = { encryptProfiles: true, encryptPlans: false, cleanupReadable: false, refuseReadable: false, now: 1000 };
-
 describe("encrypted profile fields", () => {
-  it("keeps the readable copy until a verified one is 30 days old and cleanup is on", async () => {
+  it("never uploads a readable private field", async () => {
     const own = await keys();
-    const first = await prepareProfile(profile(), null, null, uid, on, own);
-    expect(first.mark).toBe("copy");
-    expect(first.stored.abuserName).toBe("Sam");
-    expect(await verifiedCopy(first.stored, profile(), uid, own)).toBe(true);
-    const verified = { ...first.stored, encryptedPrivate: { ...first.stored.encryptedPrivate, verifiedAt: 1000 } };
-    const later = { ...on, now: 1000 + CLEANUP_WAIT_MS };
-    expect(await needsUpkeep(verified, "copy", uid, later, own)).toBe(false);
-    const cleanup = { ...later, cleanupReadable: true, refuseReadable: true };
-    expect(await needsUpkeep(verified, "copy", uid, cleanup, own)).toBe(true);
-    const cleaned = await prepareProfile(profile(), verified, "copy", uid, cleanup, own);
-    expect(cleaned.mark).toBe("locked");
-    expect(cleaned.stored.abuserName).toBe("");
-    expect(cleaned.stored.address).toMatchObject({ line1: "", postalCode: "", city: "Ottawa" });
-    expect(JSON.stringify(cleaned.stored)).not.toContain("Elm");
+    const saved = await prepareProfile(profile(), null, uid, own);
+    expect(saved.mark).toBe("locked");
+    expect(saved.stored.address).toMatchObject({ line1: "", postalCode: "", city: "Ottawa" });
+    for (const word of ["Sam", "At home", "Elm", "K1A"]) expect(JSON.stringify(saved.stored)).not.toContain(word);
 
-    const opened = await openProfile(cleaned.stored, uid, own);
+    const opened = await openProfile(saved.stored, uid, own);
     expect(opened.profile).toMatchObject({ abuserName: "Sam", address: { line1: "1 Elm", city: "Ottawa" } });
-    // Without keys the blanks are marked, and nothing may be saved over them.
-    expect((await openProfile(cleaned.stored, uid, null)).locked).toBe(true);
-    await expect(prepareProfile(profile(), cleaned.stored, "locked", uid, cleanup, null)).rejects.toThrow();
-    await expect(prepareProfile(profile(), cleaned.stored, "locked", uid, cleanup, await keys())).rejects.toThrow();
+    // Without keys the blanks are marked, and nothing private may be saved over them.
+    expect((await openProfile(saved.stored, uid, null)).locked).toBe(true);
+    await expect(prepareProfile(profile(), saved.stored, uid, null)).rejects.toThrow("Nothing was saved");
+    await expect(prepareProfile(profile(), saved.stored, uid, await keys())).rejects.toThrow("Nothing was saved");
     // A form filled while locked does not erase what it could not show.
-    const blind = await prepareProfile(
-      { ...emptyProfile("user_one", "USER"), privateLocked: true }, cleaned.stored, "locked", uid, cleanup, own);
-    expect((await openProfile(blind.stored, uid, own)).profile.abuserName).toBe("Sam");
-    // Something an older app typed wins.
-    expect((await openProfile({ ...cleaned.stored, situation: "Moved" }, uid, own)).profile)
-      .toMatchObject({ situation: "Moved", abuserName: "Sam" });
-    // Switching encryption off writes the details back readable.
-    const off = await prepareProfile(opened.profile, cleaned.stored, "locked", uid,
-      { ...cleanup, encryptProfiles: false }, own);
-    expect(off.mark).toBe("clean");
-    expect(off.stored.abuserName).toBe("Sam");
-    expect(off.stored.encryptedPrivate).toBeUndefined();
+    const blind = { ...emptyProfile("user_one", "USER"), privateLocked: true };
+    expect((await prepareProfile(blind, saved.stored, uid, null)).stored.encryptedPrivate)
+      .toEqual(saved.stored.encryptedPrivate);
+    expect((await openProfile((await prepareProfile(blind, saved.stored, uid, own)).stored, uid, own))
+      .profile.abuserName).toBe("Sam");
+    // Clearing the details with the keys open removes them.
+    const cleared = await prepareProfile(emptyProfile("user_one", "USER"), saved.stored, uid, own);
+    expect(cleared.mark).toBe("clean");
+    expect(cleared.stored.encryptedPrivate).toBeUndefined();
   });
 
-  it("changes nothing while switched off, and keeps what it does not understand", async () => {
-    const off = { ...on, encryptProfiles: false };
+  it("saves nothing private without keys, and keeps what it does not understand", async () => {
+    await expect(prepareProfile(profile(), null, uid, null)).rejects.toThrow("Nothing was saved");
+    const blank = emptyProfile("user_one", "USER");
+    expect((await prepareProfile(blank, null, uid, null)).mark).toBe("clean");
     const unknown = { version: 2, ciphertext: "x" };
-    const saved = await prepareProfile(profile(), { encryptedPrivate: unknown }, null, uid, off, await keys());
-    expect(saved.mark).toBeNull();
+    await expect(prepareProfile(profile(), { encryptedPrivate: unknown }, uid, await keys())).rejects.toThrow();
+    const saved = await prepareProfile(blank, { encryptedPrivate: unknown }, uid, await keys());
     expect(saved.stored.encryptedPrivate).toEqual(unknown);
-    expect((await prepareProfile(profile(), null, null, uid, on, null)).stored.encryptedPrivate).toBeUndefined();
   });
 });

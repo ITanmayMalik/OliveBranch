@@ -1,17 +1,18 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fixture = require("./test-support/runtime.cjs");
+const sealed = require("./test-support/sealed.cjs");
 function prepared() {
   const f = fixture();
   return {...f, api: f.load("safetyPlans")};
 }
-const changes = (value, revision, mutationId) => [{key: "primary_destination", value, revision, mutationId}];
+const changes = (value, revision, mutationId) => [{key: "primary_destination", value: sealed(value), revision, mutationId}];
 test("owner initializes, retries and updates a plan while an unshared account is denied", async () => {
   const f = prepared();
-  let response = await f.api.safetyPlanSync({data: {ownerUid: "owner", defaults: {primary_destination: "Initial"}}});
-  assert.equal(response.plan.fields.primary_destination.value, "Initial");
+  let response = await f.api.safetyPlanSync({data: {ownerUid: "owner", defaults: {primary_destination: ""}}});
+  assert.equal(response.plan.fields.primary_destination.value, "");
   response = await f.api.safetyPlanSync({data: {ownerUid: "owner", changes: changes("Updated", 1, "edit-1")}});
-  assert.equal(response.plan.fields.primary_destination.value, "Updated");
+  assert.equal(response.plan.fields.primary_destination.value, sealed("Updated"));
   assert.equal(response.plan.fields.primary_destination.revision, 2);
   await f.api.safetyPlanSync({data: {ownerUid: "owner", changes: changes("Updated", 1, "edit-1")}});
   assert.equal(f.records.get("safetyPlans/owner").fields.primary_destination.revision, 2);
@@ -20,7 +21,7 @@ test("owner initializes, retries and updates a plan while an unshared account is
 });
 for (const useIncoming of [true, false]) test(`owner resolves a staff conflict with ${useIncoming ? "incoming" : "existing"} value and stale resolutions abort`, async () => {
   const f = prepared();
-  f.records.set("safetyPlans/owner", {ownerUid: "owner", staffUid: "staff", consultationRequested: true, fields: {primary_destination: {value: "Owner update", revision: 2, mutationId: "owner-edit"}}});
+  f.records.set("safetyPlans/owner", {ownerUid: "owner", staffUid: "staff", consultationRequested: true, fields: {primary_destination: {value: sealed("Owner update"), revision: 2, mutationId: "owner-edit"}}});
   f.setCaller({uid: "staff", role: "STAFF"});
   const result = await f.api.safetyPlanSync({data: {ownerUid: "owner", changes: changes("Staff update", 1, "staff-edit")}});
   assert.ok(result.conflicts.includes("primary_destination"));
@@ -29,7 +30,7 @@ for (const useIncoming of [true, false]) test(`owner resolves a staff conflict w
   f.setCaller({uid: "owner", role: "USER"});
   await assert.rejects(f.api.safetyPlanSync({data: {ownerUid: "owner", resolution: {...resolution, revision: 1}}}), {code: "aborted"});
   const resolved = await f.api.safetyPlanSync({data: {ownerUid: "owner", resolution}});
-  assert.equal(resolved.plan.fields.primary_destination.value, useIncoming ? "Staff update" : "Owner update");
+  assert.equal(resolved.plan.fields.primary_destination.value, sealed(useIncoming ? "Staff update" : "Owner update"));
   assert.deepEqual(resolved.plan.pendingConflicts, {});
   assert.deepEqual(resolved.plan.resolvedConflicts.primary_destination, ["staff-edit"]);
 });
