@@ -176,7 +176,7 @@
 
 /* Sudoku */
 .sudoku-layout { display: grid; grid-template: minmax(0, 1fr) / auto minmax(9rem, 22rem); align-items: center; justify-content: center; gap: clamp(0.8rem, 3cqi, 3rem); width: 100%; height: 100%; }
-.sudoku-grid { display: grid; grid-template-columns: repeat(9, 1fr); --w: min(100cqb, 62cqi); width: var(--w); aspect-ratio: 1; overflow: hidden; border: 3px solid #35467c; border-radius: 14px; background: #35467c; }
+.sudoku-grid { display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(9, minmax(0, 1fr)); --w: min(100cqb, 62cqi); width: var(--w); aspect-ratio: 1; overflow: hidden; border: 3px solid #35467c; border-radius: 14px; background: #35467c; }
 .sudoku-grid button { display: grid; place-items: center; min-width: 0; padding: 0; border: 0; box-shadow: inset 0 0 0 0.5px #b3bdd9; background: #fff; color: #2b56b8; font-size: calc(var(--w) * 0.062); font-weight: 650; touch-action: manipulation; }
 .sudoku-grid button:nth-child(3n):not(:nth-child(9n)) { border-right: 2px solid #35467c; } .sudoku-grid button:is(:nth-child(n + 19):nth-child(-n + 27), :nth-child(n + 46):nth-child(-n + 54)) { border-bottom: 2px solid #35467c; }
 .sudoku-grid [data-given="true"] { color: #14261b; font-weight: 800; } .sudoku-grid [data-near="true"] { background: #e9eefb; } .sudoku-grid [data-same="true"] { background: #c3d1f5; } .sudoku-grid [data-at="true"] { background: #ffd166; } .sudoku-grid [data-wrong="true"] { background: #fbdcd8; color: #b3261e; }

@@ -139,6 +139,43 @@ export function loopTap(play: LoopPlay, position: number): LoopPlay | string {
   return { ...play, draft: [...play.draft, position] };
 }
 
+/**
+ * A typed letter. It can be on the ring twice, so the typed words are placed again as a whole: on whichever copies
+ * spell them all and use the most letters, moving as few as possible.
+ */
+export function loopType(play: LoopPlay, letters: string, letter: string): LoopPlay | string {
+  const spots = [...letters].flatMap((item, i) => (item === letter ? [i] : []));
+  if (!spots.length) return "That letter is not on the ring";
+  const before = [...play.words, play.draft];
+  const texts = before.map((path) => loopWord(letters, path));
+  texts[texts.length - 1] += letter;
+  let best: number[][] | undefined, bestScore = -1;
+  const paths: number[][] = before.map(() => []);
+  const place = (word: number, at: number) => {
+    if (word === texts.length) {
+      const moved = before.flatMap((path, i) => path.filter((spot, j) => paths[i][j] !== spot)).length;
+      const score = new Set(paths.flat()).size * 100 - moved;
+      if (score > bestScore) { bestScore = score; best = paths.map((path) => [...path]); }
+      return;
+    }
+    if (at === texts[word].length) { place(word + 1, 0); return; }
+    const path = paths[word];
+    // Every word after the first starts where the one before it ended.
+    const start = word && !at ? paths[word - 1].at(-1)! : undefined;
+    for (let i = 0; i < letters.length; i++) {
+      if (letters[i] !== texts[word][at] || (start !== undefined && i !== start)) continue;
+      if (path.includes(i) || (at && loopArc(path[at - 1]) === loopArc(i))) continue;
+      path.push(i);
+      place(word, at + 1);
+      path.pop();
+    }
+  };
+  place(0, 0);
+  if (best) return { words: best.slice(0, -1), draft: best.at(-1)! };
+  // No copy can follow, so say why the first one cannot.
+  return loopTap(play, spots[0]);
+}
+
 /** One step of a slide. Going back over the letter before the last one takes the last step back. Letters that cannot follow are passed over. */
 export function loopSlide(play: LoopPlay, position: number): LoopPlay {
   if (play.draft.length >= 2 && play.draft.at(-2) === position) return { ...play, draft: play.draft.slice(0, -1) };
