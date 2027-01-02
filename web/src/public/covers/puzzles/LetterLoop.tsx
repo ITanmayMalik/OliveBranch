@@ -6,7 +6,7 @@ import { PuzzleFrame, useMessage, useTyping } from "./PuzzleFrame";
 import { WordBox } from "./WordBox";
 import { useLetterSlide } from "./touch";
 import { usePuzzle } from "./usePuzzle";
-import { loopArc, loopDelete, loopSlide, loopSubmit, loopTap, loopUsed, loopWord, parseLoop, type LoopPlay, type LoopPuzzle } from "./word-rules";
+import { loopArc, loopDelete, loopSlide, loopSubmit, loopTap, loopType, loopUsed, loopWord, parseLoop, type LoopPlay, type LoopPuzzle } from "./word-rules";
 
 // Each arc of three letters sits together, with a gap before the next arc.
 const place = (i: number, radius: number) => {
@@ -37,10 +37,11 @@ export default function LetterLoop() {
     if (!puzzle || !state || done) return false;
     if (name === "Backspace") { game.update(loopDelete(state)); say(""); return true; }
     if (/^[a-z]$/.test(name)) {
-      // A letter can be on the ring twice. Prefer one that may come next and is not used yet.
-      const spots = [...puzzle.letters].flatMap((letter, i) => (letter === name ? [i] : []));
-      const allowed = spots.filter((i) => typeof loopTap(state, i) !== "string");
-      if (!spots.length) say("That letter is not on the ring"); else pick(allowed.find((i) => !used.has(i)) ?? allowed[0] ?? spots[0]);
+      const next = loopType(state, puzzle.letters, name);
+      if (typeof next === "string") { say(next); gameSfx.miss(); return true; }
+      say("");
+      gameSfx.tap();
+      game.update(next);
       return true;
     }
     if (name !== "Enter") return false;

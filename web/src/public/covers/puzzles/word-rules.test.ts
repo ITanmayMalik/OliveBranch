@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  fiveBestMarks, fiveMarks, guessGroups, loopDelete, loopSubmit, loopTap, loopUsed, parseCross, parseGroups,
+  fiveBestMarks, fiveMarks, guessGroups, loopDelete, loopSubmit, loopTap, loopType, loopUsed, parseCross, parseGroups,
   parseLoop, parseTrail, parseWheel, trailDrag, wheelProblem, type LoopPlay, type LoopPuzzle,
 } from "./word-rules";
 
@@ -105,5 +105,20 @@ describe("edge cases", () => {
     expect(trailDrag([0, 1], 0)).toEqual([0]);
     expect(trailDrag([0], 2)).toEqual([0]);
     expect(trailDrag([5], 6)).toEqual([5]);
+  });
+});
+
+describe("typing on the letter ring", () => {
+  it("can type every solution, also when a letter is on the ring twice", () => {
+    const failed = lines("loop").flatMap((line, number) => {
+      const puzzle = parseLoop(line)!;
+      let play: LoopPlay | string = { words: [], draft: [] };
+      for (const [index, word] of puzzle.solution.entries()) {
+        for (const letter of index ? word.slice(1) : word) if (typeof play !== "string") play = loopType(play, puzzle.letters, letter);
+        if (typeof play !== "string") play = loopSubmit(play, puzzle);
+      }
+      return typeof play === "string" || loopUsed(play).size !== 12 ? [number] : [];
+    });
+    expect(failed).toEqual([]);
   });
 });
