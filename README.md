@@ -1,29 +1,59 @@
 # Olive Branch
 
-Olive Branch helps people experiencing domestic violence make a personal safety plan and stay in touch with people they trust. It works on Android 9 and newer, with a [web portal](https://yourolivebranch.ca/) and a Wear OS companion.
+**A private place to plan for your safety and stay close to people you trust.**
 
-> **If you’re in immediate danger, call your local emergency number.** Olive Branch is a project for educational use. It cannot dispatch help and has not been independently audited for security.
+Olive Branch is for people experiencing domestic violence. It helps you prepare, keep records and reach people who can help, from an app that does not have to look like a safety app.
+
+> **If you are in immediate danger, call your local emergency number.** Olive Branch cannot send police or an ambulance. Its security has not been independently audited.
+
+> **If someone else checks your phone or computer,** use a device they cannot reach before you open the links below or install the app.
+
+[Take the guided tour](https://yourolivebranch.ca/tour/) · [Get the Android app](https://yourolivebranch.ca/get) · [Use it on the web](https://yourolivebranch.ca/)
 
 ## What you can do
 
-- **Make a plan.** Write down a first choice and a backup for where to go, what to take and who to contact. Update your checklists as circumstances change.
-- **Choose who can help.** Invite someone you trust as a Safe Contact. You decide which Safe Contacts can see your plan and can revoke access later. Staff and administrators assigned to your consultation can open it, an administrator can read it during an emergency by giving a reason, and the app lists each time they did.
-- **Stay in touch.** Send a message or share your location with a trusted contact. Messages and live location updates depend on a network connection.
+**Make a safety plan.** Decide where you would go, what you would take and who you would call, with a backup for each. Change it whenever your situation changes.
 
-## Before you open the app
+**Keep records.** On Android, write private notes and incident reports, and save photos and documents.
 
-The Android app can look like Olive Fitness (the default), Daily Digest, Zen, Park Out or Morning Puzzles. A PIN or your device lock protects the private workspace. **Quick Exit** returns you to the cover screen. It does not erase your browsing history or hide every trace of activity.
+**Choose your people.** Invite someone you trust as a Safe Contact. You decide who can see your plan, and you can take that access back.
 
-If someone else monitors your device, consider using a device they cannot access before opening the [guided tour](https://yourolivebranch.ca/tour/).
+**Stay in touch.** Send messages and files, make calls on Android, and share your location with someone you choose.
 
-## Privacy and platform limits
+**Ask for help.** Send an SOS to Olive Branch administrators, set a check-in timer on Android that tells your people if you do not respond, or find crisis lines for your province or territory.
 
-An SOS alerts administrators only. It never calls emergency services and does not mean help is coming. Emergency PDFs include all saved, non-deleted incidents.
+**Leave quickly.** Quick Exit takes you straight back to the cover screen.
 
-Android is available in English, French, Spanish, Arabic and Simplified Chinese. Web, watch, emails and emergency PDF text are English only. The watch is fitness only and cannot send an SOS. A home screen widget is planned. Staff and Admins share the Olive Tree name and icon; it is not a cover.
+## Made to be discreet
 
-The trigger word is checked and kept only on the phone; a new phone asks for it again. Contacts and Safe Contacts are one page, and saving a person does not connect or alert them. Only Users open regular support tickets; Users and Safe Contacts can request staff from a chat. Safe Contacts view shared User locations on Android, not web.
+On Android the app can appear as a fitness tracker, a daily digest, a calm space or one of two puzzle games. Your private space stays behind a PIN or your device lock.
 
-Document text is processed on the phone and stored encrypted. Messages, shared note copies, files and calls are encrypted end to end, but the main cloud copy of private notes and incidents remains readable by the server until Item 27 is built. Location and safety-plan cloud data are access-controlled, not end-to-end encrypted. Servers still see who called, when and for how long. Firebase Authentication receives the sign-in password. Android backup is off and there is no general data export; both are deliberate privacy choices.
+A cover helps against a quick glance. It cannot protect you from monitoring software, and Quick Exit does not erase browsing history or every trace on a device.
 
-See [verified safety behavior and deployment limits](docs/SAFETY-IMPLEMENTATION.md).
+## What an SOS does
+
+- It alerts Olive Branch administrators and gives them details to follow up, including a copy of your safety plan.
+- It **does not** call emergency services, and sending it does not mean help is on the way.
+- It needs a connection to arrive. Your phone's permissions and settings decide whether your location can be shared.
+
+## Your privacy
+
+**Encrypted, so the service cannot simply read it:** messages, calls, files, private notes, incident reports, safety plans, private profile details and fitness records.
+
+**Readable by the service:** your location, name, username, email, phone number, city and province, check-in times, and who called whom, when and for how long.
+
+**Who can open your safety plan:** you, the people you approve, staff or an administrator assigned to your consultation, and administrators when you send an SOS. The app shows you when staff or an administrator opened it.
+
+**Keep your password safe.** Forgetting it can mean losing your encrypted information for good. There is also no option to export your whole account.
+
+## Where it works
+
+| | What you get |
+| --- | --- |
+| Android 9 and newer | The full app, in English, French, Spanish, Arabic and Simplified Chinese |
+| Web browser | Safety plan, messages and voice notes, SOS and crisis lines, in English. No calls |
+| Wear OS watch | Fitness tracking only. It cannot send an SOS |
+
+## For developers
+
+See the notes on [safety behaviour and limits](docs/SAFETY-IMPLEMENTATION.md), [testing](docs/TESTING.md) and [app distribution](docs/DISTRIBUTION.md).
