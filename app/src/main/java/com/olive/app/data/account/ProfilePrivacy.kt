@@ -1,9 +1,7 @@
 // Encrypted private profile fields (issue #32). Same rules as web ProfilePrivacy.ts.
 //
-// Stored form: encryptedPrivate = {version: 1, sealed, verifiedAt?, cleaned?}. `sealed` is a SafetyPlanSeal
-// envelope with the section name "profile", readable only by the owner. Until `cleaned`, the readable fields are
-// kept and are the authority, so an older app's edit is never lost. After it, the envelope is the authority and a
-// readable value an older app typed still wins over it.
+// Stored form: encryptedPrivate = {version: 1, sealed}. `sealed` is a SafetyPlanSeal envelope with
+// the section name "profile", readable only by the owner. The private fields are never uploaded readable.
 package com.olive.app.data.account
 
 import com.olive.app.data.network.decodeJsonObject
@@ -14,30 +12,16 @@ import com.olive.app.security.UnlockedAccountKeyset
 import java.util.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/** Which parts of the encryption rollout the server has switched on. */
-internal data class EncryptionSwitches(
-    val encryptProfiles: Boolean = false,
-    val encryptPlans: Boolean = false,
-    val cleanupReadable: Boolean = false,
-    val refuseReadable: Boolean = false,
-    /** Server time when asked. */
-    val now: Long = 0L,
-)
-
 /** The mark the storage rules see. They cannot read the file. */
-internal const val MARK_COPY = "copy"
 internal const val MARK_CLEAN = "clean"
 internal const val MARK_LOCKED = "locked"
 
-internal const val CLEANUP_WAIT_MS = 30L * 24 * 60 * 60 * 1000
 internal const val LOCKED_PROFILE_MESSAGE = "Some profile details are encrypted and cannot be opened on this phone. " +
     "Nothing was saved. Sign in again with your password, then try again."
 
@@ -87,24 +71,15 @@ internal fun UserProfile.keepingPrivate(previous: UserProfile?) =
     if (!privateLocked || previous == null) this
     else withParts(overlay(previous.privateParts(), privateParts())).copy(privateLocked = previous.privateLocked)
 
-private data class Envelope(val sealed: String, val verifiedAt: Long?, val cleaned: Boolean)
-
-private fun envelope(value: JsonObject?): Envelope? = runCatching {
+private fun envelope(value: JsonObject?): String? = runCatching {
     val saved = requireNotNull(value)
     require(saved["version"]?.jsonPrimitive?.intOrNull == 1)
-    val sealed = requireNotNull(saved["sealed"]?.jsonPrimitive?.contentOrNull)
-    require(SafetyPlanSeal.isSealed(sealed))
-    Envelope(
-        sealed, saved["verifiedAt"]?.jsonPrimitive?.longOrNull,
-        saved["cleaned"]?.jsonPrimitive?.booleanOrNull == true,
-    )
+    requireNotNull(saved["sealed"]?.jsonPrimitive?.contentOrNull).also { require(SafetyPlanSeal.isSealed(it)) }
 }.getOrNull()
 
-private fun envelopeJson(sealed: String, verifiedAt: Long?, cleaned: Boolean) = buildJsonObject {
+private fun envelopeJson(sealed: String) = buildJsonObject {
     put("version", 1)
     put("sealed", sealed)
-    verifiedAt?.let { put("verifiedAt", it) }
-    if (cleaned) put("cleaned", true)
 }
 
 private fun openParts(sealed: String, uid: String, keyset: UnlockedAccountKeyset?): PrivateParts? = keyset?.let {
@@ -118,85 +93,42 @@ private fun sealParts(parts: PrivateParts, uid: String, keyset: UnlockedAccountK
     listOf(SealReader(uid, keyset.keyId, keyset.epoch, Base64.getEncoder().encodeToString(keyset.publicKey.encoded))),
 )
 
-/** Whether the stored profile has readable fields removed, so keys are needed to show it. */
-internal fun UserProfile.privateCleaned() = envelope(encryptedPrivate)?.cleaned == true
-
 /** The stored profile with its private fields filled in, or marked locked when they cannot be opened. */
 internal fun openProfile(stored: UserProfile, uid: String, keyset: UnlockedAccountKeyset?): UserProfile {
-    val saved = envelope(stored.encryptedPrivate)?.takeIf { it.cleaned } ?: return stored.copy(privateLocked = false)
-    val parts = openParts(saved.sealed, uid, keyset) ?: return stored.copy(privateLocked = true)
+    val sealed = envelope(stored.encryptedPrivate) ?: return stored.copy(privateLocked = false)
+    val parts = openParts(sealed, uid, keyset) ?: return stored.copy(privateLocked = true)
     return stored.withParts(overlay(parts, stored.privateParts())).copy(privateLocked = false)
 }
 
 /**
- * What to upload for [next], given what the account holds now.
+ * What to upload for [next], given what the account holds now. Without the account key, private details cannot be
+ * uploaded: this fails, and they stay on the phone until the key opens.
  *
  * @param current The stored profile as it is, or null for a new account.
- * @param switches Null when the server could not be asked. The stored form is then kept.
  * @return The profile to store and the mark for the storage rules.
  */
 internal fun prepareProfile(
-    next: UserProfile, current: UserProfile?, currentMark: String?, uid: String,
-    switches: EncryptionSwitches?, keyset: UnlockedAccountKeyset?,
-): Pair<UserProfile, String?> {
+    next: UserProfile, current: UserProfile?, uid: String, keyset: UnlockedAccountKeyset?,
+): Pair<UserProfile, String> {
     val saved = envelope(current?.encryptedPrivate)
-    val unknown = current?.encryptedPrivate?.takeIf { saved == null }
-    val opened = saved?.let { openParts(it.sealed, uid, keyset) }
+    val opened = saved?.let { openParts(it, uid, keyset) }
     // Never write over details that cannot be read here.
-    check(!(saved?.cleaned == true && opened == null)) { LOCKED_PROFILE_MESSAGE }
+    check(keyset == null || saved == null || opened != null) { LOCKED_PROFILE_MESSAGE }
     // A form filled while the details were locked has blanks that must not erase them.
     var parts = next.privateParts()
     if (next.privateLocked && opened != null) parts = overlay(opened, parts)
-    val readable = next.withParts(parts).copy(privateLocked = false, encryptedPrivate = unknown)
-    val encrypt = switches?.encryptProfiles ?: (saved != null)
-    if (!encrypt) return readable to if (currentMark == MARK_LOCKED) MARK_CLEAN else null
-    // Not ready on this phone. An older envelope stays, and the readable fields are the authority.
+    val public = next.withParts(blankParts).copy(privateLocked = false)
     if (keyset == null) {
-        return if (saved == null) readable to null
-        else readable.copy(encryptedPrivate = current?.encryptedPrivate) to MARK_COPY
+        check(parts == blankParts) { LOCKED_PROFILE_MESSAGE }
+        val kept = current?.encryptedPrivate
+        return public.copy(encryptedPrivate = kept) to if (kept == null) MARK_CLEAN else MARK_LOCKED
     }
-    val unchanged = opened == parts
-    val sealed = if (unchanged && saved != null) saved.sealed else sealParts(parts, uid, keyset)
+    if (parts == blankParts) {
+        // A newer format this build does not know is kept.
+        return public.copy(encryptedPrivate = current?.encryptedPrivate?.takeIf { saved == null }) to MARK_CLEAN
+    }
+    val sealed = if (saved != null && opened == parts) saved else sealParts(parts, uid, keyset)
     // Opened here before anything is uploaded, so a copy that cannot be read never replaces one that can.
-    check(unchanged || openParts(sealed, uid, keyset) == parts) { LOCKED_PROFILE_MESSAGE }
-    // Only an envelope this phone has downloaded and opened counts towards removing the readable fields.
-    val verifiedAt = if (opened != null) saved?.verifiedAt else null
-    // Never without the refusal: a build from before encryption would erase the only copy left in the account.
-    val due = switches?.cleanupReadable == true && switches.refuseReadable && unchanged && verifiedAt != null &&
-        switches.now - verifiedAt >= CLEANUP_WAIT_MS
-    val cleaned = saved?.cleaned == true || due
-    val stored = (if (cleaned) readable.withParts(blankParts) else readable)
-        .copy(encryptedPrivate = envelopeJson(sealed, verifiedAt, cleaned))
-    val locked = switches?.refuseReadable ?: (currentMark == MARK_LOCKED)
-    return stored to when {
-        !cleaned -> MARK_COPY
-        locked -> MARK_LOCKED
-        else -> MARK_CLEAN
-    }
-}
-
-/** The stored profile with the verification time, when its envelope opens to what was meant to be saved. */
-internal fun verifiedCopy(
-    uploaded: UserProfile, intended: UserProfile, uid: String, keyset: UnlockedAccountKeyset, now: Long,
-): UserProfile? {
-    val saved = envelope(uploaded.encryptedPrivate) ?: return null
-    if (openParts(saved.sealed, uid, keyset) != intended.privateParts()) return null
-    return uploaded.copy(encryptedPrivate = envelopeJson(saved.sealed, now, saved.cleaned))
-}
-
-/** Whether this stored profile still lacks a verified time although it has an envelope. */
-internal fun UserProfile.awaitsVerification() = envelope(encryptedPrivate)?.let { it.verifiedAt == null } == true
-
-/** Whether the account needs converting, re-encrypting, verifying or cleaning. */
-internal fun needsUpkeep(
-    stored: UserProfile, mark: String?, uid: String, switches: EncryptionSwitches, keyset: UnlockedAccountKeyset?,
-): Boolean {
-    val saved = envelope(stored.encryptedPrivate)
-    if (!switches.encryptProfiles || keyset == null || (stored.encryptedPrivate != null && saved == null)) return false
-    if (saved == null) return true
-    val parts = openParts(saved.sealed, uid, keyset) ?: return false
-    // An older app typed something readable, or the refusal switch changed.
-    if (saved.cleaned) return stored.privateParts() != blankParts || (mark == MARK_LOCKED) != switches.refuseReadable
-    if (parts != stored.privateParts() || saved.verifiedAt == null) return true
-    return switches.cleanupReadable && switches.refuseReadable && switches.now - saved.verifiedAt >= CLEANUP_WAIT_MS
+    check(openParts(sealed, uid, keyset) == parts) { LOCKED_PROFILE_MESSAGE }
+    return public.copy(encryptedPrivate = envelopeJson(sealed)) to MARK_LOCKED
 }

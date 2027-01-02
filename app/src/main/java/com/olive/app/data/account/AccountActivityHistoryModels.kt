@@ -373,7 +373,7 @@ class FirebaseAccountRepository internal constructor(
      */
     private fun profileObject(uid: String) = storage.reference.child("accounts/$uid/profile.json")
 
-    private fun profileCloud(uid: String) = ProfileCloud(profileObject(uid), functions, uid, entryKeys)
+    private fun profileCloud(uid: String) = ProfileCloud(profileObject(uid), uid, entryKeys)
     /**
      * Returns the Firebase Storage folder used by this account's history.
      *
@@ -480,17 +480,7 @@ class FirebaseAccountRepository internal constructor(
                 val current = String(bytes, Charsets.UTF_8)
                 // The secret word belongs to one phone. This also deletes a check value that an older version uploaded.
                 val profile = UserProfile.fromJson(JSONObject(current)).copy(triggerHash = "")
-                // A rewrite would drop the marks the storage rules rely on, so encrypted profiles are left alone.
-                if (profile.encryptedPrivate == null) runCatching {
-                    rewriteIfNeeded(
-                        profileObject(identity.uid),
-                        current,
-                        profile.toJson().toString(2),
-                        MAX_PROFILE_BYTES.toInt()
-                    )
-                }
-                profileCloud(identity.uid).upkeep()
-                openProfile(profile, identity.uid, if (profile.privateCleaned()) entryKeys(identity.uid) else null)
+                openProfile(profile, identity.uid, profile.encryptedPrivate?.let { entryKeys(identity.uid) })
             } finally {
                 bytes.fill(0)
             }

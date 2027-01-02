@@ -95,15 +95,16 @@ async function call<T>(name: string, data: unknown = {}): Promise<T> {
 export const sealedNotice = () =>
   "This section is encrypted and cannot be opened here. Nothing was removed. Unlock encrypted access with your account password, then open this page again.";
 
-// Loads one user's safety plan through the protected cloud function.
+// Loads one user's safety plan through the protected cloud function. The server takes no readable text, so the
+// owner's starter lists are filled in here and saved encrypted by keepPlanSealed.
 export async function loadPlan(ownerUid: string, hasAffectedPeople = false) {
-  return opened((
-    await call<{ plan: SafetyPlan }>("safetyPlanSync", {
-      ownerUid,
-      defaults: initialDefaults(hasAffectedPeople),
-      changes: [],
-    })
+  const plan = await opened((
+    await call<{ plan: SafetyPlan }>("safetyPlanSync", { ownerUid, defaults: {}, changes: [] })
   ).plan);
+  if ((await firebase()).auth.currentUser?.uid !== ownerUid) return plan;
+  const starters = Object.entries(initialDefaults(hasAffectedPeople))
+    .map(([key, value]) => [key, { value, revision: 0 }]);
+  return { ...plan, fields: { ...Object.fromEntries(starters), ...plan.fields } };
 }
 
 // Staff and administrators: opens one section. The server records the opening, then returns the section.

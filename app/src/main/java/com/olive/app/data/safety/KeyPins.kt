@@ -32,11 +32,6 @@ internal data class PinnedReaders(val readers: List<SealReader>, val changed: Ma
         listOfNotNull(reader, changed[reader.uid]).any { "${it.uid}:${it.keyId}:${it.epoch}" in sealedFor }
     }
 
-    /** Explicit edits may use remembered keys. Background conversion still waits for acceptance. */
-    fun canSealEdits(complete: Boolean): Boolean {
-        check(complete || changed.isEmpty()) { "Missing encryption key. Nothing was saved." }
-        return complete
-    }
 }
 
 private fun SealReader.toJson() = JSONObject().put("keyId", keyId).put("epoch", epoch).put("publicKey", publicKey)

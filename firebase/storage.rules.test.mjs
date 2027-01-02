@@ -65,14 +65,14 @@ test("only the account owner can read and write its profile object", async () =>
   const body = JSON.stringify({ username: "alice", fullName: "Test Person" });
   await assertSucceeds(
     uploadString(ref(alice, path), body, "raw", {
-      contentType: "application/json",
+      contentType: "application/json", customMetadata: { sealed: "clean" },
     }),
   );
   await assertSucceeds(getBytes(ref(alice, path)));
   await assertFails(getBytes(ref(bob, path)));
   await assertFails(
     uploadString(ref(bob, path), body, "raw", {
-      contentType: "application/json",
+      contentType: "application/json", customMetadata: { sealed: "clean" },
     }),
   );
   await assertFails(getBytes(ref(anonymous, path)));
@@ -83,12 +83,12 @@ test("profile objects enforce their path, type and size", async () => {
   const owner = env.authenticatedContext("alice-uid").storage();
   await assertFails(
     uploadString(ref(owner, "accounts/alice-uid/extra.json"), "{}", "raw", {
-      contentType: "application/json",
+      contentType: "application/json", customMetadata: { sealed: "clean" },
     }),
   );
   await assertFails(
     uploadString(ref(owner, "accounts/alice-uid/profile.json"), "{}", "raw", {
-      contentType: "text/plain",
+      contentType: "text/plain", customMetadata: { sealed: "clean" },
     }),
   );
   await assertFails(
@@ -96,7 +96,7 @@ test("profile objects enforce their path, type and size", async () => {
       ref(owner, "accounts/alice-uid/profile.json"),
       "x".repeat(64 * 1024 + 1),
       "raw",
-      { contentType: "application/json" },
+      { contentType: "application/json", customMetadata: { sealed: "clean" } },
     ),
   );
 });
@@ -236,7 +236,7 @@ test("profile writes cannot use metadata tricks or another account path", async 
   const owner = env.authenticatedContext("profile-owner").storage();
   const other = env.authenticatedContext("profile-other").storage();
   const path = "accounts/profile-owner/profile.json";
-  await assertSucceeds(uploadString(ref(owner, path), "{}", "raw", {contentType:"application/json",customMetadata:{purpose:"profile"}}));
+  await assertSucceeds(uploadString(ref(owner, path), "{}", "raw", {contentType:"application/json",customMetadata:{purpose:"profile", sealed:"locked"}}));
   await assertFails(updateMetadata(ref(other, path), {contentType:"application/json"}));
   await assertFails(deleteObject(ref(other, path)));
   await assertFails(uploadString(ref(owner, "accounts/profile-owner/profile.JSON"), "{}", "raw", {contentType:"application/json"}));
@@ -291,7 +291,7 @@ test("a locked account cannot delete or overwrite its files and records, but can
   });
   const client = env.authenticatedContext(uid);
   await assertFails(deleteObject(ref(client.storage(), profile)));
-  await assertFails(uploadString(ref(client.storage(), profile), "[]", "raw", json));
+  await assertFails(uploadString(ref(client.storage(), profile), "[]", "raw", { ...json, customMetadata: { sealed: "clean" } }));
   await assertFails(deleteDoc(doc(client.firestore(), `users/${uid}`)));
   await assertFails(deleteDoc(doc(client.firestore(), `privateEntries/entry-locked`)));
   await assertSucceeds(deleteDoc(doc(client.firestore(), `sharedLocations/${uid}/recipients/friend`)));
@@ -344,20 +344,17 @@ test("a removed device cannot read or destroy the owner's private files, or dele
   await assertSucceeds(deleteObject(ref(storage(1_700_000_000), media)));
 });
 
-test("an encrypted profile is not replaced from a stale copy or made readable again once locked", async () => {
+test("a profile upload must say it holds nothing readable, and is not replaced from a stale copy", async () => {
   const storage = env.authenticatedContext("sealed-uid").storage();
   const profile = ref(storage, "accounts/sealed-uid/profile.json");
   const upload = (customMetadata) => uploadString(profile, "{}", "raw",
     { contentType: "application/json", ...(customMetadata ? { customMetadata } : {}) });
-  await assertSucceeds(upload({ sealed: "copy" }));
-  const first = (await getMetadata(profile)).generation;
-  await assertSucceeds(upload({ sealed: "copy", baseGeneration: first }));
-  await assertFails(upload({ sealed: "copy", baseGeneration: first }));
-  // Older apps send no metadata. They may write until the readable fields are locked away.
-  await assertSucceeds(upload());
-  await assertSucceeds(upload({ sealed: "locked" }));
   await assertFails(upload());
   await assertFails(upload({ sealed: "copy" }));
-  await assertSucceeds(upload({ sealed: "clean", baseGeneration: (await getMetadata(profile)).generation }));
-  await assertSucceeds(upload());
+  await assertSucceeds(upload({ sealed: "clean" }));
+  const first = (await getMetadata(profile)).generation;
+  await assertSucceeds(upload({ sealed: "locked", baseGeneration: first }));
+  await assertFails(upload({ sealed: "locked", baseGeneration: first }));
+  await assertFails(upload());
+  await assertFails(upload({ sealed: "copy" }));
 });

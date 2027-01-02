@@ -12,7 +12,7 @@ import {
 import { guardKey, pinProof, unwrapKey, wrapKey } from "./EncryptionService";
 import { changePasswordWithRecovery } from "./PasswordChangeCoordinator";
 import { readStoredObject } from "./StoredAccountJson";
-import { openCloudProfile, openHistory, readCurrentProfile, upkeepProfile, writeProfile } from "./ProfileCloud";
+import { openCloudProfile, openHistory, readCurrentProfile, writeProfile } from "./ProfileCloud";
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 import {
   emptyHistory,
@@ -573,7 +573,7 @@ export class Accounts {
       };
       void recordWebSignIn(user.uid, create);
       // Turns on password recovery and unlocks the account keys, so notes can be saved encrypted.
-      // A failure never blocks sign-in: notes are then saved as before and converted later.
+      // A failure never blocks sign-in: private text then waits until the keys are unlocked.
       try {
         await (await import("./BrowserAccountKeysetRecovery")).prepareRecoveryAtSignIn(user.uid, password);
       } catch {
@@ -597,13 +597,7 @@ export class Accounts {
         passwordKey: await wrapKey(password, this.raw),
       });
     }
-    const account = await this.load();
-    // Converts or cleans the encrypted profile after sign-in. It never delays the sign-in.
-    if (cloudMode) {
-      const uid = this.identity?.uid;
-      if (uid) void this.serialize(() => upkeepProfile(uid)).catch(() => {});
-    }
-    return account;
+    return this.load();
   }
   /** Entries that exist only in encrypted form and cannot be opened in this tab. */
   lockedEntries = 0;

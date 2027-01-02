@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fixture = require("./test-support/runtime.cjs");
+const sealed = require("./test-support/sealed.cjs");
 
 const START = Date.UTC(2026, 0, 5, 12, 0, 0);
 const REASON = "Checking where the person planned to go.";
@@ -9,7 +10,8 @@ const staff = {uid: "staff", role: "STAFF", name: "sam_staff"};
 const admin = {uid: "admin", role: "ADMIN", name: "ada_admin"};
 const created = millis => ({toMillis: () => millis});
 const field = value => ({value, revision: 1, mutationId: `${value}-1`});
-const change = (key, value, revision, mutationId) => ({key, value, revision, mutationId});
+// Devices send only sealed text.
+const change = (key, value, revision, mutationId) => ({key, value: sealed(value), revision, mutationId});
 function prepared(plan = {}) {
   const f = fixture();
   f.records.set("safetyPlans/owner", {
@@ -84,7 +86,7 @@ test("only the assigned staff member and the assigned admin edit, and every edit
     const edit = {changedOnly: true, changes: [change(key, `New ${key}`, 1, `edit-${caller.uid}`)]};
     const {plan} = await f.sync(edit);
     assert.deepEqual(Object.keys(plan.fields), [key]);
-    assert.equal(f.records.get("safetyPlans/owner").fields[key].value, `New ${key}`);
+    assert.equal(f.records.get("safetyPlans/owner").fields[key].value, sealed(`New ${key}`));
     const last = f.log().at(-1);
     assert.deepEqual([last.byUid, last.action, last.sections], [caller.uid, "EDIT", [key]]);
     // A retry changes nothing, so it counts as reading the section it returns.
@@ -129,52 +131,13 @@ test("the owner and approved safe contacts are not recorded", async t => {
   await assert.rejects(f.open(), {code: "permission-denied"});
 });
 
-test("an unassigned admin needs an open emergency and a reason, and reads only for a short time", async t => {
+test("an unassigned admin never reads a plan, also during an emergency", async t => {
   clock(t);
   const f = prepared(); f.setCaller(admin);
-  await assert.rejects(f.open({reason: REASON}), error =>
-    error.code === "failed-precondition" && error.details.reason === "NO_OPEN_EMERGENCY");
   f.records.set("emergencyReports/one", {ownerUid: "owner", createdAt: created(START), resolvedAt: null});
-  await assert.rejects(f.open(), error => error.details?.reason === "REASON_REQUIRED");
-  for (const reason of ["too short", `  ${"a".repeat(9)}  `, "a".repeat(301), 5]) {
-    await assert.rejects(f.open({reason}), {code: "invalid-argument"});
-  }
-  assert.equal(f.log().length, 0);
-  const {plan, emergency, expiresAt} = await f.open({reason: `  ${REASON} `});
-  assert.equal(emergency, true);
-  assert.equal(expiresAt, START + 30 * 60 * 1000);
-  assert.deepEqual(Object.keys(plan.fields), ["primary_destination"]);
-  await f.open({section: "primary_travel"});
-  assert.deepEqual(f.log().map(({action, reason, sections}) => [action, reason, sections[0]]), [
-    ["EMERGENCY_READ", REASON, "primary_destination"], ["EMERGENCY_READ", REASON, "primary_travel"]]);
-  // Reading in an emergency never allows an edit or the older whole-plan request.
-  await assert.rejects(f.sync({changes: [change("primary_travel", "No", 1, "bad")]}), {code: "permission-denied"});
+  await assert.rejects(f.open({reason: REASON}), error => error.details.reason === "SOS_COPY_ONLY");
   await assert.rejects(f.sync({}), {code: "permission-denied"});
-  // The reason belongs to the admin who typed it.
-  f.setCaller({uid: "other-admin", role: "ADMIN"});
-  await assert.rejects(f.open(), error => error.details?.reason === "REASON_REQUIRED");
-  f.setCaller(admin);
-  t.mock.timers.tick(30 * 60 * 1000);
-  await assert.rejects(f.open(), error => error.details?.reason === "REASON_REQUIRED");
-  await f.open({reason: REASON});
-  assert.equal(f.log().length, 3);
-  f.records.get("emergencyReports/one").resolvedAt = created(START);
-  await assert.rejects(f.open(), error => error.details?.reason === "NO_OPEN_EMERGENCY");
-});
-
-test("staff cannot use an emergency, and an admin cannot reopen an old one to read a plan", async t => {
-  clock(t);
-  const f = prepared({staffUid: "someone"});
-  const day = 24 * 60 * 60 * 1000;
-  f.records.set("emergencyReports/one", {ownerUid: "owner", createdAt: created(START - 2 * day), reopenedBy: "admin"});
-  f.setCaller(staff);
-  await assert.rejects(f.open({reason: REASON}), {code: "permission-denied"});
-  f.setCaller(admin);
-  await assert.rejects(f.open({reason: REASON}), error => error.details?.reason === "NO_OPEN_EMERGENCY");
-  f.records.get("emergencyReports/one").createdAt = created(START - 1000);
-  await f.open({reason: REASON});
-  f.records.delete("safetyPlans/owner");
-  await assert.rejects(f.open({reason: REASON}), error => error.details?.reason === "NO_PLAN");
+  assert.equal(f.log().length, 0);
 });
 
 test("access ends with the consultation", async t => {
@@ -183,6 +146,6 @@ test("access ends with the consultation", async t => {
   f.setCaller(staff);
   await assert.rejects(f.open(), {code: "permission-denied"});
   f.setCaller(admin);
-  await assert.rejects(f.open(), error => error.details?.reason === "NO_OPEN_EMERGENCY");
+  await assert.rejects(f.open(), error => error.details?.reason === "SOS_COPY_ONLY");
   await assert.rejects(f.open({section: "all"}), {code: "invalid-argument"});
 });

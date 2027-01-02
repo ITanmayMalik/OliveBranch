@@ -16,8 +16,10 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class FitnessAccountHydrationTest {
+    private val keyset=fitnessTestKeyset("owner")
     private fun fixture(action:(android.content.Context,FirestoreTestDriver)->Unit) {
         val context=RuntimeEnvironment.getApplication()
+        fitnessKeys = { keyset }
         val auth=mock(FirebaseAuth::class.java)
         val user=mock(FirebaseUser::class.java)
         `when`(user.uid).thenReturn("owner")
@@ -38,7 +40,8 @@ class FitnessAccountHydrationTest {
         }
         WorkManagerImpl.setDelegate(null)
     }
-    private fun payload(type:String,value:Any)=JSONObject().put("type",type).put("value",value).toString()
+    private fun payload(type:String,value:Any)=
+        sealFitness(JSONObject().put("type",type).put("value",value).toString(),"owner",keyset)
 
     @Test
     fun savedFatSecretFoodsSyncByIdAndRemoveThroughTheExistingOutbox() = fixture { context, db ->
@@ -113,7 +116,7 @@ class FitnessAccountHydrationTest {
             .putString("water_2026-11-20", existingDrinks.toString())
             .commit()
 
-        db.records["users/owner/fitness/weight_kg"] = mapOf("payload" to JSONObject().put("type", "float").put("value", 64.5).toString())
+        db.records["users/owner/fitness/weight_kg"] = mapOf("payload" to payload("float", 64.5))
         db.records["users/owner/fitness/heart_rate_last_sample_at_2026-11-20"] = mapOf("payload" to payload("long", 2200L))
         db.records["users/owner/fitness/meal_2026-11-20_m1"] = mapOf("payload" to payload("string", """{"logId":"m1","name":"Updated soup"}"""))
         db.records["users/owner/fitness/drink_2026-11-20_d1"] = mapOf("payload" to payload("string", """{"logId":"d1","ml":250}"""))
@@ -128,7 +131,7 @@ class FitnessAccountHydrationTest {
         assertTrue(prefs.getString("foods_2026-11-20", "")!!.contains("Updated soup"))
         assertTrue(prefs.getString("water_2026-11-20", "")!!.contains("250"))
 
-        db.records["users/owner/fitness/drink_2026-11-20_d1"] = mapOf("payload" to JSONObject().put("type", "null").put("value", JSONObject.NULL).toString())
+        db.records["users/owner/fitness/drink_2026-11-20_d1"] = mapOf("payload" to payload("null", JSONObject.NULL))
         db.emit("users/owner/fitness")
         assertEquals("[]", prefs.getString("water_2026-11-20", ""))
     }

@@ -15,15 +15,24 @@ import com.google.firebase.storage.StorageMetadata
 import com.olive.app.data.account.AccountSyncRepository
 import com.olive.app.data.network.nonNegativeFloat
 import com.olive.app.data.network.sha256Hex
+import com.olive.app.data.safety.signedInKeys
+import com.olive.app.security.SafetyPlanSeal
+import com.olive.app.security.SealReader
+import com.olive.app.security.UnlockedAccountKeyset
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -94,6 +103,25 @@ internal fun cloudFitnessKey(key: String) = key in setOf("weight_kg", "height_cm
     savedFoodKeyPattern.matches(key) ||
     Regex("""(?:activity_steps|heart_rate_[a-z_]+)_\d{4}-\d{2}-\d{2}""").matches(key)
 
+// Fitness entries are uploaded only encrypted for their owner (issue #32). The phone's own copies are not changed.
+private const val SEALED_FITNESS = "sealed1:"
+internal var fitnessKeys: suspend () -> UnlockedAccountKeyset? = ::signedInKeys
+
+internal fun sealFitness(payload: String, owner: String, keyset: UnlockedAccountKeyset): String {
+    val reader = SealReader(
+        owner, keyset.keyId, keyset.epoch, java.util.Base64.getEncoder().encodeToString(keyset.publicKey.encoded),
+    )
+    val sealed = SafetyPlanSeal.seal(payload, owner, "fitness", listOf(reader))
+    // Opened before it is uploaded, so an entry that cannot be read never replaces one that can.
+    check(SafetyPlanSeal.open(sealed, owner, "fitness", keyset) == payload) { "Fitness entry could not be encrypted" }
+    return SEALED_FITNESS + sealed
+}
+
+/** Null when it is not encrypted or cannot be opened here. */
+internal fun openFitness(payload: String?, owner: String, keyset: UnlockedAccountKeyset?): String? =
+    if (payload == null || keyset == null || !payload.startsWith(SEALED_FITNESS)) null
+    else SafetyPlanSeal.open(payload.removePrefix(SEALED_FITNESS), owner, "fitness", keyset)
+
 // The cloud is account-owned. The preferences are an offline cache and durable per-document outbox.
 internal object FitnessAccountSync {
     val ready = MutableStateFlow(true)
@@ -101,6 +129,9 @@ internal object FitnessAccountSync {
     private var uid: String? = null
     private var registration: ListenerRegistration? = null
     private var applying = false
+    // Snapshots are applied in the order they arrive, although opening them can wait for the account key.
+    private val snapshots = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val applyOrder = Mutex()
     private var preferences: SharedPreferences? = null
     private var workouts: SharedPreferences? = null
     private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -142,6 +173,11 @@ internal object FitnessAccountSync {
             if (uid != owner || fitnessAuthenticatedUid() != owner) return@addSnapshotListener
             if (error != null) { failed.value = true; ready.value = true; return@addSnapshotListener }
             if (snapshot == null || snapshot.metadata.isFromCache) return@addSnapshotListener
+            snapshots.launch { applyOrder.withLock {
+            val keyset = if (snapshot.documents.any { it.getString("payload")?.startsWith(SEALED_FITNESS) == true }) {
+                fitnessKeys()
+            } else null
+            if (uid != owner || fitnessAuthenticatedUid() != owner) return@withLock
             applying = true
             try {
                 val pending = outbox(context, owner)
@@ -164,7 +200,7 @@ internal object FitnessAccountSync {
                 }
                 snapshot.documents.forEach { doc ->
                     if (pending.contains(doc.id) && !doc.id.startsWith("activity_steps_")) return@forEach
-                    val payload = doc.getString("payload") ?: return@forEach
+                    val payload = openFitness(doc.getString("payload"), owner, keyset) ?: return@forEach
                     val value = decode(payload)
                     if (doc.id.startsWith("meal_") || doc.id.startsWith("drink_")) {
                         applyMeal(local, doc.id, value as? String)
@@ -183,6 +219,7 @@ internal object FitnessAccountSync {
             } finally { applying = false }
             publish(context, owner)
             schedule(context, owner)
+            } }
         }
         schedule(context, owner)
         FitnessHealthConnect.schedule(context, owner)
@@ -299,12 +336,17 @@ internal class FitnessUploadWorker(context: Context, parameters: WorkerParameter
         val pending = FitnessAccountSync.outbox(applicationContext, owner)
         if (!pending.getBoolean("_hydrated", false)) return Result.retry()
         try {
+            // Without the account key the entries wait here.
+            val keyset = if (pending.all.keys.any { !it.startsWith("_") }) fitnessKeys() ?: return Result.retry() else null
             // Preserve newer edits made while an earlier value is being uploaded.
             for ((key, raw) in pending.all.filterKeys { !it.startsWith("_") }) {
                 if (fitnessAuthenticatedUid() != owner) return Result.success()
                 val payload = raw as? String ?: continue
                 FirebaseFirestore.getInstance().collection("users").document(owner).collection("fitness").document(key)
-                    .set(mapOf("schemaVersion" to 1, "payload" to payload, "updatedAt" to FieldValue.serverTimestamp())).await()
+                    .set(mapOf(
+                        "schemaVersion" to 1, "payload" to sealFitness(payload, owner, checkNotNull(keyset)),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    )).await()
                 synchronized(pending) {
                     if (pending.getString(key, null) == payload) pending.edit(commit = true) { remove(key) }
                 }

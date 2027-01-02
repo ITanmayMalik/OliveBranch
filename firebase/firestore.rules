@@ -444,6 +444,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['schemaVersion', 'payload', 'updatedAt'])
         && request.resource.data.schemaVersion == 1
         && request.resource.data.payload is string && request.resource.data.payload.size() <= 524288
+        && request.resource.data.payload.size() > 8 && request.resource.data.payload[0:8] == 'sealed1:'
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }

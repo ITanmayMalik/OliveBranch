@@ -131,16 +131,13 @@ class AdminAccountMappingTest {
             phone = "555",
             language = "French",
             city = "Edmonton",
-            affectedNames = "Family",
-            abuserName = "Private",
-            situation = "Support",
         )
         val payload = adminAccountPayload(draft)
         assertEquals("olive_staff", payload["username"])
         assertEquals("safe-password", payload["password"])
         assertEquals("STAFF", payload["role"])
         assertEquals("Edmonton", payload["region"])
-        assertEquals("Support", payload["situation"])
+        assertFalse(payload.keys.any { it in setOf("affectedNames", "abuserName", "situation") })
         @Suppress("UNCHECKED_CAST")
         val address = payload["address"] as Map<String, String>
         assertEquals("Edmonton", address["city"])

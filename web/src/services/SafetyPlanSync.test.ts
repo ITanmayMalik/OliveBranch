@@ -11,6 +11,7 @@ vi.mock("firebase/functions", () => ({ httpsCallable: (_functions: unknown, name
 vi.mock("firebase/firestore", () => ({
   doc: (_db: unknown, collection: string, id: string) => `${collection}/${id}`,
   onSnapshot: mocks.subscribe,
+  getDocFromServer: async () => ({ exists: () => false, data: () => undefined }),
 }));
 
 import {
@@ -34,24 +35,9 @@ beforeEach(() => {
 });
 
 describe("safety-plan edits and conflict resolution", () => {
-  it("sends the draft's original baseline when a newer checklist has arrived", async () => {
-    const result = { plan, conflicts: ["primary_documents"], conflictValues: { primary_documents: "Merged proposal" } };
-    mocks.call.mockResolvedValue({ data: result });
-    expect(await saveField(plan, "primary_documents", "My edit", 2, "Original checklist")).toEqual(result);
-    expect(mocks.call).toHaveBeenCalledWith("safetyPlanSync", {
-      ownerUid: "owner", defaults: {}, changes: [{
-        key: "primary_documents", value: "My edit", revision: 2,
-        baseValue: "Original checklist", mutationId: expect.any(String),
-        writerId: expect.any(String), clientSequence: expect.any(Number),
-      }],
-    });
-  });
-
-  it("uses the current field as the baseline for a new edit and keeps an explicit empty baseline", async () => {
-    await saveField(plan, "primary_documents", "New edit");
-    expect(mocks.call.mock.calls[0][1].changes[0]).toMatchObject({ revision: 4, baseValue: "Latest checklist" });
-    await saveField(plan, "primary_documents", "New edit", 0, "");
-    expect(mocks.call.mock.calls[1][1].changes[0]).toMatchObject({ revision: 0, baseValue: "" });
+  it("sends nothing while the owner cannot receive encrypted text", async () => {
+    await expect(saveField(plan, "primary_documents", "My edit")).rejects.toThrow("Nothing was saved");
+    expect(mocks.call).not.toHaveBeenCalled();
   });
 
   it.each([true, false])("sends the owner's incoming-change choice (%s) with the proposal and revision", async useIncoming => {
@@ -104,22 +90,27 @@ describe("live safety-plan listeners", () => {
   });
 });
 
-it("seeds both plans with unchecked steps and adds dependent records only when applicable", async () => {
-  expect(await loadPlan("owner")).toEqual(plan);
-  expect(await loadPlan("owner", true)).toEqual(plan);
-  const [ordinary, tailored] = mocks.call.mock.calls.map(([name, payload]) => {
+it("sends no starter text, and fills both of the owner's plans with unchecked steps", async () => {
+  const ordinary = (await loadPlan("owner")).fields;
+  const tailored = (await loadPlan("owner", true)).fields;
+  for (const [name, payload] of mocks.call.mock.calls) {
     expect(name).toBe("safetyPlanSync");
-    expect(payload).toMatchObject({ ownerUid: "owner", changes: [] });
-    expect(Object.keys(payload.defaults)).toHaveLength(18);
-    return payload.defaults;
-  });
-  for (const kind of ["primary", "backup"]) {
-    const ordinaryRows = readSafetyChecklist(ordinary[kind + "_documents"]);
-    const tailoredRows = readSafetyChecklist(tailored[kind + "_documents"]);
-    expect(tailoredRows.slice(0, -1).map(row => row.text)).toEqual(ordinaryRows.map(row => row.text));
-    expect(tailoredRows.at(-1)?.text).toContain("people leaving with you");
-    expect(tailoredRows.every(row => !row.checked)).toBe(true);
+    expect(payload).toEqual({ ownerUid: "owner", defaults: {}, changes: [] });
   }
+  expect(Object.keys(ordinary)).toHaveLength(18);
+  // What the server holds is kept.
+  expect(ordinary.primary_documents).toEqual(plan.fields.primary_documents);
+  for (const kind of ["primary", "backup"]) {
+    expect(ordinary[kind + "_grab"].revision).toBe(0);
+    expect(readSafetyChecklist(ordinary[kind + "_grab"].value).every(row => !row.checked)).toBe(true);
+  }
+  const ordinaryRows = readSafetyChecklist(ordinary.backup_documents.value);
+  const tailoredRows = readSafetyChecklist(tailored.backup_documents.value);
+  expect(tailoredRows.slice(0, -1).map(row => row.text)).toEqual(ordinaryRows.map(row => row.text));
+  expect(tailoredRows.at(-1)?.text).toContain("people leaving with you");
+  // Another account's plan is shown as the server holds it.
+  mocks.call.mockResolvedValue({ data: { plan: { ...plan, ownerUid: "other" }, conflicts: [] } });
+  expect((await loadPlan("other")).fields).toEqual(plan.fields);
 });
 
 it("requests contact sharing, consultation changes, and document access using server-validated inputs", async () => {

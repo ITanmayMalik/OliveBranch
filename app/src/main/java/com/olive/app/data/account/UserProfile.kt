@@ -386,17 +386,11 @@ data class AdminAccountDraft(
     val phone: String = "",
     val language: String = "",
     val city: String = "",
-    val affectedNames: String = "",
-    val abuserName: String = "",
-    val situation: String = "",
 )
 
 // Admin actions go through callable Functions so account deletion and role checks never trust the phone.
 class AdminRepository(private val functions: FirebaseFunctions = FirebaseFunctions.getInstance("northamerica-northeast1")) {
 
-
-    /** With profile encryption on, only the person's own device may write their private details. */
-    suspend fun deviceOnlyProfileFields() = encryptionSwitches(functions)?.encryptProfiles == true
 
     /**
      * Fetches and parses one view from the adminListAccounts callable function.
@@ -525,9 +519,6 @@ internal fun adminAccountPayload(value: AdminAccountDraft): Map<String, Any> = m
     "phone" to value.phone,
     "language" to value.language,
     "region" to value.city,
-    "affectedNames" to value.affectedNames,
-    "abuserName" to value.abuserName,
-    "situation" to value.situation,
     "address" to mapOf(
         "line1" to "",
         "line2" to "",

@@ -1,10 +1,7 @@
-// Reads and writes accounts/{uid}/profile.json, encrypting its private fields when switched on (issue #32).
+// Reads and writes accounts/{uid}/profile.json, encrypting its private fields.
 import { accountKeysetSession, firebase } from "./AccountService";
-import { encryptionSwitches } from "./EncryptionSwitches";
 import { database } from "./LocalDataStore";
-import {
-  needsUpkeep, openProfile, prepareProfile, verifiedCopy, type EncryptionSwitches, type ProfileKeys, type SealMark,
-} from "./ProfilePrivacy";
+import { openProfile, prepareProfile, type ProfileKeys, type SealMark } from "./ProfilePrivacy";
 import { isSealed, openSealed } from "./SafetyPlanSeal";
 import { readStoredObject } from "./StoredAccountJson";
 import type { Profile } from "../domain/DomainModels";
@@ -70,31 +67,13 @@ async function upload(uid: string, stored: Partial<Profile>, mark: SealMark, gen
 }
 
 /**
- * Saves `next` over `current`, then downloads it again and opens it. Only a copy that opened to the same details is
- * marked verified, which starts the wait before the readable fields may be removed.
+ * Saves `next` over `current`.
  *
  * @returns The profile exactly as it was stored.
  */
-export async function writeProfile(
-  uid: string, next: Profile, current: Current | null, switches?: EncryptionSwitches | null,
-): Promise<Partial<Profile>> {
-  const on = switches === undefined ? await encryptionSwitches() : switches;
-  const keys = await profileKeys(uid);
-  const { stored, mark } = await prepareProfile(next, current?.stored ?? null, current?.mark ?? null, uid, on, keys);
+export async function writeProfile(uid: string, next: Profile, current: Current | null): Promise<Partial<Profile>> {
+  const { stored, mark } = await prepareProfile(next, current?.stored ?? null, uid, await profileKeys(uid));
   await upload(uid, stored, mark, current?.generation ?? null);
-  const envelope = stored.encryptedPrivate as { sealed?: unknown; verifiedAt?: number } | undefined;
-  if (on?.encryptProfiles && keys && envelope?.sealed && !envelope.verifiedAt) {
-    try {
-      const saved = await readCurrentProfile(uid);
-      if (saved && await verifiedCopy(saved.stored, next, uid, keys)) {
-        const verified = { ...saved.stored, encryptedPrivate: { ...saved.stored.encryptedPrivate, verifiedAt: on.now } };
-        await upload(uid, verified, mark, saved.generation);
-        return verified;
-      }
-    } catch {
-      // The profile is saved. It is verified the next time.
-    }
-  }
   return stored;
 }
 
@@ -107,7 +86,7 @@ const aes = (raw: Uint8Array) =>
  * value its PIN protects, so an SOS report can include it when the account keys are locked.
  */
 export async function openCloudProfile(uid: string, stored: Profile, raw: Uint8Array): Promise<Profile> {
-  if (!(stored.encryptedPrivate as { cleaned?: boolean } | undefined)?.cleaned) return stored;
+  if (!stored.encryptedPrivate) return stored;
   const { profile, locked } = await openProfile(stored, uid, await profileKeys(uid));
   try {
     const store = await database;
@@ -148,15 +127,4 @@ export async function openHistory<T extends { changes?: { before: string; after:
     row.changes.map(async (change) => ({
       ...change, before: await open(change.before), after: await open(change.after),
     }))) } : row));
-}
-
-/** Converts, verifies or cleans an existing profile. Failing changes nothing and is tried again later. */
-export async function upkeepProfile(uid: string): Promise<void> {
-  const switches = await encryptionSwitches();
-  if (!switches?.encryptProfiles) return;
-  const keys = await profileKeys(uid);
-  const current = await readCurrentProfile(uid);
-  if (!current || !await needsUpkeep(current.stored, current.mark, uid, switches, keys)) return;
-  const { profile, locked } = await openProfile(current.stored as Profile, uid, keys);
-  if (!locked) await writeProfile(uid, profile, current, switches);
 }

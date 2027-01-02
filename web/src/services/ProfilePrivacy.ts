@@ -1,30 +1,18 @@
-// Encrypted private profile fields (issue #32). Android follows the same rules in ProfilePrivacy.kt.
+// Encrypted private profile fields. Android follows the same rules in ProfilePrivacy.kt.
 //
-// Stored form: encryptedPrivate = {version: 1, sealed, verifiedAt?, cleaned?}. `sealed` is a SafetyPlanSeal
-// envelope with the section name "profile", readable only by the owner. Until `cleaned`, the readable fields are
-// kept and are the authority, so an older app's edit is never lost. After it, the envelope is the authority and a
-// readable value an older app typed still wins over it.
+// Stored form: encryptedPrivate = {version: 1, sealed}. `sealed` is a SafetyPlanSeal envelope with the section name
+// "profile", readable only by the owner. The private fields beside it are always uploaded blank.
 import type { UnlockedAccountKeyset } from "./AccountKeysetCrypto";
 import { isSealed, openSealed, sealText } from "./SafetyPlanSeal";
 import type { Contact, Profile, SafetyIntake } from "../domain/DomainModels";
 
-export type EncryptionSwitches = {
-  encryptProfiles: boolean;
-  encryptPlans: boolean;
-  cleanupReadable: boolean;
-  refuseReadable: boolean;
-  /** Server time when asked. */
-  now: number;
-};
-
-type Envelope = { version: 1; sealed: string; verifiedAt?: number; cleaned?: boolean };
+type Envelope = { version: 1; sealed: string };
 /** The mark the storage rules see. They cannot read the file. */
-export type SealMark = "copy" | "clean" | "locked" | null;
+export type SealMark = "clean" | "locked" | null;
 export type ProfileKeys = { keyset: UnlockedAccountKeyset; directory: object } | null;
 
-export const CLEANUP_WAIT_MS = 30 * 24 * 60 * 60 * 1000;
 export const lockedProfileMessage =
-  "Some profile details are encrypted and cannot be opened here. Nothing was saved. " +
+  "Private profile details are only saved encrypted. Nothing was saved. " +
   "Unlock encrypted access with your account password, then try again.";
 
 type PrivateParts = {
@@ -121,97 +109,52 @@ async function openEnvelope(envelope: Envelope, uid: string, keys: ProfileKeys):
   }
 }
 
-/** The stored profile with its private fields filled in. `locked` means some could not be opened. */
+/** The stored profile with its private fields filled in. `locked` means they could not be opened. */
 export async function openProfile<T extends Partial<Profile>>(
   stored: T, uid: string, keys: ProfileKeys,
 ): Promise<{ profile: T; locked: boolean }> {
   const envelope = envelopeOf(stored);
-  if (!envelope?.cleaned) return { profile: stored, locked: false };
+  if (!envelope) return { profile: stored, locked: false };
   const parts = await openEnvelope(envelope, uid, keys);
-  if (!parts) return { profile: stored, locked: true };
-  return { profile: withParts(stored, overlay(parts, privateParts(stored))), locked: false };
+  return parts ? { profile: withParts(stored, parts), locked: false } : { profile: stored, locked: true };
 }
 
 /**
- * What to upload for `next`, given what the account holds now.
+ * What to upload for `next`, given what the account holds now. It never holds a readable private field.
  *
  * @param current The stored profile as it is, or null for a new account.
- * @param switches Null when the server could not be asked. The stored form is then kept.
  */
 export async function prepareProfile(
-  next: Profile, current: Partial<Profile> | null, currentMark: SealMark, uid: string,
-  switches: EncryptionSwitches | null, keys: ProfileKeys,
+  next: Profile, current: Partial<Profile> | null, uid: string, keys: ProfileKeys,
 ): Promise<{ stored: Profile; mark: SealMark }> {
   const draft = { ...next } as Profile;
   delete draft.privateLocked;
-  const envelope = envelopeOf(current);
-  const unknown = current?.encryptedPrivate && !envelope ? current.encryptedPrivate : null;
   delete draft.encryptedPrivate;
+  const held = current?.encryptedPrivate;
+  const envelope = envelopeOf(current);
   const opened = envelope ? await openEnvelope(envelope, uid, keys) : null;
-  // Never write over details that cannot be read here.
-  if (envelope?.cleaned && !opened) throw new Error(lockedProfileMessage);
   // A form filled while the details were locked has blanks that must not erase them.
   let parts = privateParts(draft);
   if (next.privateLocked && opened) parts = overlay(opened, parts);
-  const readable = withParts(draft, parts);
-  const keep = unknown ?? undefined;
-  const asIs = (mark: SealMark) => ({
-    stored: keep ? { ...readable, encryptedPrivate: keep } : readable, mark,
-  });
-  const encrypt = switches ? switches.encryptProfiles : envelope !== null;
-  if (!encrypt) return asIs(currentMark === "locked" ? "clean" : null);
-  // Not ready on this device. An older envelope stays, and the readable fields are the authority.
+  const empty = JSON.stringify(parts) === JSON.stringify(blankParts);
+  const blanked = withParts(draft, blankParts);
+  const keeping = (value: Record<string, unknown>) =>
+    ({ stored: { ...blanked, encryptedPrivate: value }, mark: "locked" as const });
+  // Never write over details that cannot be read here.
+  if (held && !opened) {
+    if (!empty || (keys && envelope)) throw new Error(lockedProfileMessage);
+    return keeping(held);
+  }
   if (!keys) {
-    return envelope ? { stored: { ...readable, encryptedPrivate: envelope as unknown as Record<string, unknown> },
-      mark: "copy" } : asIs(null);
+    if (!empty) throw new Error(lockedProfileMessage);
+    return held ? keeping(held) : { stored: blanked, mark: "clean" };
   }
-  const unchanged = opened !== null && JSON.stringify(opened) === JSON.stringify(parts);
-  const sealed = unchanged ? envelope!.sealed : await sealText(uid, "profile", JSON.stringify(parts),
-    [{ uid, accountKeyset: keys.directory }]);
+  if (empty) return { stored: blanked, mark: "clean" };
+  if (opened && JSON.stringify(opened) === JSON.stringify(parts)) return keeping(held!);
+  const sealed = await sealText(uid, "profile", JSON.stringify(parts), [{ uid, accountKeyset: keys.directory }]);
   // Opened here before anything is uploaded, so a copy that cannot be read never replaces one that can.
-  const check = unchanged ? parts : await openEnvelope({ version: 1, sealed }, uid, keys);
-  if (JSON.stringify(check) !== JSON.stringify(parts)) throw new Error(lockedProfileMessage);
-  // Only an envelope this device has downloaded and opened counts towards removing the readable fields.
-  const verifiedAt = opened ? envelope?.verifiedAt : undefined;
-  // Never without the refusal: a build from before encryption would erase the only copy left in the account.
-  const due = switches?.cleanupReadable === true && switches.refuseReadable && unchanged && verifiedAt !== undefined &&
-    switches.now - verifiedAt >= CLEANUP_WAIT_MS;
-  const cleaned = envelope?.cleaned === true || due;
-  const stored = cleaned ? withParts(readable, blankParts) : readable;
-  return {
-    stored: {
-      ...stored,
-      encryptedPrivate: {
-        version: 1, sealed, ...(verifiedAt ? { verifiedAt } : {}), ...(cleaned ? { cleaned: true } : {}),
-      },
-    },
-    mark: cleaned ? (switches?.refuseReadable || (!switches && currentMark === "locked") ? "locked" : "clean") : "copy",
-  };
-}
-
-/** Whether a downloaded upload opens to the same details that were meant to be saved. */
-export async function verifiedCopy(uploaded: Partial<Profile>, intended: Profile, uid: string, keys: ProfileKeys) {
-  const envelope = envelopeOf(uploaded);
-  if (!envelope) return false;
-  const parts = await openEnvelope(envelope, uid, keys);
-  return parts !== null && JSON.stringify(parts) === JSON.stringify(privateParts(intended));
-}
-
-/** Whether the account needs converting, re-encrypting, verifying or cleaning. */
-export async function needsUpkeep(
-  stored: Partial<Profile>, mark: SealMark, uid: string, switches: EncryptionSwitches, keys: ProfileKeys,
-) {
-  const envelope = envelopeOf(stored);
-  if (!switches.encryptProfiles || !keys || (stored.encryptedPrivate && !envelope)) return false;
-  if (!envelope) return true;
-  const parts = await openEnvelope(envelope, uid, keys);
-  if (!parts) return false;
-  if (envelope.cleaned) {
-    // An older app typed something readable, or the refusal switch changed.
-    return JSON.stringify(privateParts(stored)) !== JSON.stringify(blankParts) ||
-      (mark === "locked") !== switches.refuseReadable;
+  if (JSON.stringify(await openEnvelope({ version: 1, sealed }, uid, keys)) !== JSON.stringify(parts)) {
+    throw new Error(lockedProfileMessage);
   }
-  if (JSON.stringify(parts) !== JSON.stringify(privateParts(stored))) return true;
-  if (envelope.verifiedAt === undefined) return true;
-  return switches.cleanupReadable && switches.refuseReadable && switches.now - envelope.verifiedAt >= CLEANUP_WAIT_MS;
+  return keeping({ version: 1, sealed });
 }

@@ -5,7 +5,6 @@ const {db} = require("./firebaseAdminClient");
 const {safetyCaller, planReference} = require("./safetyPlanAccess");
 const {isSealed} = require("./sealedSection");
 const {prepareRead, WHOLE_PLAN} = require("./safetyPlanAccessLog").accessLog;
-const {encryptionSettings} = require("./encryptionSettings");
 const {collectEmergencyAdminRecipients, validId} = require("./emergencyReports").internal;
 const options = {enforceAppCheck: true, invoker: "public"};
 const planCopyRef = id => db.collection("emergencyPlanCopies").doc(id);
@@ -26,7 +25,6 @@ exports.emergencyPlanShare = onCall(options, async request => {
     throw new HttpsError("permission-denied", "Access denied.");
   }
   if (report.get("resolvedAt")) return {closed: true};
-  if (!(await encryptionSettings()).sosPlanCopy) return {off: true};
   if (value == null) return {recipients: (await collectEmergencyAdminRecipients(id)).recipients};
   await db.runTransaction(async tx => {
     const saved = await tx.get(planCopyRef(id));

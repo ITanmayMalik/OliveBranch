@@ -53,26 +53,24 @@ class SafetyPlanRepositoryTest {
     private val planRow = mapOf("ownerUid" to "owner", "ownerName" to "Sample owner", "fields" to emptyMap<String, Any>())
 
     @Test
-    fun syncOnlySendsPendingNonConflictingEditsWithOriginalBaselines() = runBlocking<Unit> {
-        val changes = listOf(
-            mapOf("key" to "primary_documents", "value" to "Mine", "revision" to 2L, "mutationId" to "m1",
-                "baseValue" to "Original", "writerId" to "browser", "clientSequence" to 5L),
-        )
+    fun syncSendsNoReadableTextAndKeepsAnEditThatCannotBeEncrypted() = runBlocking<Unit> {
         val fields = mapOf(
-            "primary_documents" to SafetyField("Mine", 2, mutationId = "m1", baseValue = "Original", writerId = "browser", clientSequence = 5),
             "backup_documents" to SafetyField("Stable", 3),
             "primary_grab" to SafetyField("Conflict", 7, mutationId = "m2", conflictRevision = 8),
         )
         val resolution = mapOf("key" to "primary_grab", "revision" to 7L, "useIncoming" to true)
         val request = mapOf(
-            "ownerUid" to "owner", "defaults" to fields.mapValues { it.value.value },
-            "changes" to changes, "resolution" to resolution,
+            "ownerUid" to "owner", "defaults" to emptyMap<String, String>(),
+            "changes" to emptyList<Any>(), "resolution" to resolution,
         )
         val call = response("safetyPlanSync", request, mapOf("plan" to planRow))
 
         val synced = repository.sync(SafetyPlan(ownerUid = "owner", ownerName = "", fields = fields), resolution)
 
         assertEquals("Sample owner", synced.ownerName)
+        verify(call).call(request)
+        val edit = fields + ("primary_documents" to SafetyField("Mine", 2, mutationId = "m1"))
+        assertTrue(runCatching { repository.sync(SafetyPlan("owner", "", edit)) }.isFailure)
         verify(call).call(request)
     }
 
@@ -88,16 +86,11 @@ class SafetyPlanRepositoryTest {
         assertEquals(99L, repository.openSection("owner", "primary_travel", "Checking the safe place").emergencyUntil)
         verify(call).call(urgent)
 
-        val edited = SafetyPlan("owner", "", mapOf(
-            "primary_travel" to SafetyField("Bus", 2, mutationId = "m1"), "primary_grab" to SafetyField("Bag", 1),
-        ))
-        val request = mapOf(
-            "ownerUid" to "owner", "changedOnly" to true,
-            "changes" to listOf(mapOf("key" to "primary_travel", "value" to "Bus", "revision" to 2L, "mutationId" to "m1")),
-        )
-        val sync = response("safetyPlanSync", request, mapOf("plan" to planRow))
-        assertEquals("Sample owner", repository.syncChanges(edited).ownerName)
-        verify(sync).call(request)
+        // Without the list of readers and their keys, a staff edit is not sent at all.
+        val sync = response("safetyPlanSync", emptyMap<String, Any>(), mapOf("plan" to planRow))
+        val edited = SafetyPlan("owner", "", mapOf("primary_travel" to SafetyField("Bus", 2, mutationId = "m1")))
+        assertTrue(runCatching { repository.syncChanges(edited) }.isFailure)
+        verifyNoInteractions(sync)
     }
 
     @Test

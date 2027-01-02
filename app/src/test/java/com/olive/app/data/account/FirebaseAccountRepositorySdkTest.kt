@@ -116,22 +116,12 @@ class FirebaseAccountRepositorySdkTest {
     }
 
     @Test
-    fun theSecretWordIsNeverUploadedAndAnOldCopyInTheAccountIsDeleted()=runBlocking<Unit> {
+    fun theSecretWordIsNeverUploaded()=runBlocking<Unit> {
         Fixture().use { f ->
-            val path="/accounts/owner/profile.json"
-            for(old in listOf("a".repeat(64),"600000:c2FsdA==:aGFzaA==")) {
-                f.rows[path]=profile.copy(triggerHash=old,fullName="Kept").toJson().toString().toByteArray()
-                f.uploads.clear()
-                assertEquals(profile.copy(fullName="Kept"),f.repository.profile(identity))
-                val cleaned=String(f.uploads.single { it.first==path }.second)
-                assertFalse(old in cleaned)
-                assertEquals("Kept",org.json.JSONObject(cleaned).getString("fullName"))
-                f.uploads.clear()
-                // Real storage hands out fresh bytes; this one handed out the array the app then erased.
-                f.rows[path]=cleaned.toByteArray()
-                f.repository.saveProfile(identity,profile.copy(triggerHash=old))
-                assertFalse(old in String(f.uploads.single { it.first==path }.second))
-            }
+            val word="600000:c2FsdA==:aGFzaA=="
+            f.rows["/accounts/owner/profile.json"]=profile.toJson().toString().toByteArray()
+            f.repository.saveProfile(identity,profile.copy(triggerHash=word))
+            assertFalse(word in String(f.uploads.single { it.first=="/accounts/owner/profile.json" }.second))
         }
     }
 
