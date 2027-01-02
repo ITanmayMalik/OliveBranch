@@ -1,6 +1,6 @@
 # Storyboard & Design System
 
-Product: **Olive Branch** — a discreet Android safety app for people planning to leave domestic violence, hidden behind an ordinary cover app. Ecosystem: Android app (roles User, Safe Contact, Staff, Administrator), **Olive Tree** (staff/admin workspace), web portal with **Little Grove** game cover, Wear OS fitness companion. Educational prototype  — not an emergency service; say so once, at the close.
+Product: **Olive Branch** — a discreet Android safety app for people planning to leave domestic violence, hidden behind an ordinary cover app. Ecosystem: Android app (roles User, Safe Contact, Staff, Administrator), **Olive Tree** (staff/admin workspace), web portal with **Little Grove** game cover, Wear OS fitness companion. Educational prototype — not an emergency service; say so once, at the close.
 
 Source of truth for features: `FEATURES.md` + root `README.md`. Never claim anything not listed there.
 
