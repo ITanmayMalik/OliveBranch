@@ -20,6 +20,7 @@ export interface EntryFiles {
   read(folder: string, name: string): Promise<Uint8Array | null>;
   generation(folder: string, name: string): Promise<string | null>;
   write(folder: string, name: string, bytes: Uint8Array): Promise<void>;
+  remove(folder: string, name: string): Promise<void>;
 }
 
 const aad = (uid: string, entryId: string) =>
@@ -212,30 +213,25 @@ export async function saveEntry(
   directory: unknown,
 ): Promise<boolean> {
   const name = `${entry.id}.json`;
-  const plain = new TextEncoder().encode(JSON.stringify(entry, null, 2));
   const stored = JSON.parse(JSON.stringify(entry)) as Stored;
   if (keyset && directory) {
     await writeVerified(files, uid, stored, keyset, directory);
-    // A permanent deletion must also clear the text from a readable copy that still exists.
+    // A permanent deletion must also remove a readable copy that still exists.
     if (entry.purgedAt && (await files.generation(LEGACY, name)))
-      await files.write(LEGACY, name, plain);
+      await files.remove(LEGACY, name);
     return false;
   }
+  const locked = "Unlock your encrypted notes with your account password, then try again.";
   if (await files.generation(ENCRYPTED, name)) {
     // Automatic cleanup of old trash waits until the keys are unlocked.
     if (entry.purgedAt) return false;
-    throw new Error("Unlock your encrypted notes with your account password, then try again.");
+    throw new Error(locked);
   }
-  if (directory && !(await files.generation(LEGACY, name))) {
-    try {
-      const sealed = await sealEntry(uid, stored, directory);
-      await files.write(ENCRYPTED, name, sealed);
-      if (toBase64((await files.read(ENCRYPTED, name)) ?? new Uint8Array()) === toBase64(sealed))
-        return true;
-    } catch {
-      // Keeping the note comes first, so a failed encrypted save falls back to the readable form.
-    }
-  }
-  await files.write(LEGACY, name, plain);
-  return false;
+  // Only ever saved encrypted. Without the account key the text stays on screen until the notes are unlocked.
+  if (!directory) throw new Error(locked);
+  const sealed = await sealEntry(uid, stored, directory);
+  await files.write(ENCRYPTED, name, sealed);
+  if (toBase64((await files.read(ENCRYPTED, name)) ?? new Uint8Array()) !== toBase64(sealed))
+    throw new Error("Your note could not be saved. Try again.");
+  return true;
 }

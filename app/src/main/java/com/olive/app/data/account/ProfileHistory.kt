@@ -34,6 +34,10 @@ private fun mapPrivateValues(json: String, change: (String) -> String): String? 
     return if (changed) record.toString(2) else null
 }
 
+/** Whether the record holds values that must be sealed before it leaves the phone. */
+internal fun hasPrivateValues(json: String) =
+    mapPrivateValues(json) { if (SafetyPlanSeal.isSealed(it)) it else "" } != null
+
 /** The record with readable private values sealed for its owner, or null when there are none. */
 internal fun sealHistory(json: String, uid: String, keyset: UnlockedAccountKeyset): String? = mapPrivateValues(json) {
     if (SafetyPlanSeal.isSealed(it)) return@mapPrivateValues it

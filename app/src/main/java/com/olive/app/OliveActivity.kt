@@ -647,10 +647,13 @@ class OliveActivity : FragmentActivity() {
  *
  * @param cacheDir App cache folder that holds the temporary files.
  */
-internal fun deletePrivateLeftovers(cacheDir: java.io.File) {
-    listOf("captured-media", "profile-photo-capture", "opened-documents", "emergency-reports").forEach { folder ->
+internal fun deletePrivateLeftovers(cacheDir: java.io.File, noBackupDir: java.io.File? = null) {
+    listOf("captured-media", "profile-photo-capture", "opened-documents", "emergency-reports",
+        "fitness-scans", "encrypted-media").forEach { folder ->
         java.io.File(cacheDir, folder).listFiles()?.forEach(java.io.File::delete)
     }
+    // A force-stop during compression leaves the unencrypted copy here. The upload queue is a separate folder.
+    noBackupDir?.let { java.io.File(it, "media-preprocess").listFiles()?.forEach(java.io.File::delete) }
 }
 
 // Sets up app wide services before any screen opens.
@@ -664,7 +667,7 @@ class OliveApplication : Application() {
         cacheDir.listFiles { file ->
             file.name.startsWith(com.olive.app.ui.users.shared.messaging.VOICE_DRAFT_PREFIX)
         }?.forEach(java.io.File::delete)
-        deletePrivateLeftovers(cacheDir)
+        deletePrivateLeftovers(cacheDir, noBackupFilesDir)
         if (BuildConfig.FIREBASE_CONFIGURED) {
             com.google.firebase.firestore.FirebaseFirestore.getInstance().firestoreSettings =
                 com.google.firebase.firestore.FirebaseFirestoreSettings.Builder()
