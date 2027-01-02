@@ -341,76 +341,15 @@ test('safety plan reads require valid path identity and bounded access fields', 
 
 
 
-test('owner can create/read a profile; another user and anonymous visitors cannot', async () => {
-
+test('the old readable profile location refuses writes and only its owner can read it', async () => {
   const alice=env.authenticatedContext('alice-uid',{email:'alice_user@users.olive.invalid'}).firestore();
-
-  const bob=env.authenticatedContext('bob-uid',{email:'bob@users.olive.invalid'}).firestore();
-
-  await assertSucceeds(setDoc(doc(alice,'users/alice-uid'),profile));
-
+  const bob=env.authenticatedContext('bob-uid').firestore();
+  await assertFails(setDoc(doc(alice,'users/alice-uid'),profile));
+  await env.withSecurityRulesDisabled(async context => {await setDoc(doc(context.firestore(),'users/alice-uid'),profile);});
+  await assertFails(updateDoc(doc(alice,'users/alice-uid'),{situation:'Updated'}));
   await assertSucceeds(getDoc(doc(alice,'users/alice-uid')));
-
   await assertFails(getDoc(doc(bob,'users/alice-uid')));
-
-  await assertFails(setDoc(doc(bob,'users/alice-uid'),profile));
-
   await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'users/alice-uid')));
-
-  await assertFails(getDocs(collection(alice,'users')));
-
-});
-
-test('credentials and malformed contact data cannot be stored in profiles', async () => {
-
-  const alice=env.authenticatedContext('alice-uid',{email:'alice_user@users.olive.invalid'}).firestore();
-
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,password:'forbidden'}));
-
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,username:'someone_else'}));
-
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend'}]}));
-
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:Array(26).fill({id:'c',name:'Friend',details:'test'})}));
-
-  await assertSucceeds(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'friend@example.invalid'}]}));
-  await assertSucceeds(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'friend@example.invalid',safeToStay:true}]}));
-  await assertSucceeds(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'friend@example.invalid',linkedUid:'friend-uid'}]}));
-  await assertSucceeds(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'Call after work',relationship:'Sibling'}]}));
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'Call after work',relationship:5}]}));
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'Call after work',relationship:'x'.repeat(121)}]}));
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'friend@example.invalid',linkedUid:5}]}));
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'friend@example.invalid',linkedUid:'x'.repeat(129)}]}));
-  await assertFails(setDoc(doc(alice,'users/alice-uid'),{...profile,contacts:[{id:'c1',name:'Friend',details:'friend@example.invalid',safeToStay:'yes'}]}));
-
-});
-
-
-test('required profile fields and address whitelist are enforced', async () => {
-  const owner=env.authenticatedContext('profile-test',{email:'alice_user@users.olive.invalid'}).firestore();
-  const target=doc(owner,'users/profile-test');
-  await assertFails(setDoc(target,{...profile,fullName:''}));
-  await assertFails(setDoc(target,{...profile,dob:''}));
-  const address={line1:'123 Test Street',line2:'',city:'Edmonton',province:'Alberta',postalCode:'T5J 0N3',country:'Canada'};
-  await assertSucceeds(setDoc(target,{...profile,address}));
-  const triggerVerifier = `600000:${"A".repeat(22)}==:${"A".repeat(43)}=`;
-  // The secret word stays on the phone, so no form of its check value is accepted for any role.
-  for (const triggerHash of [triggerVerifier,'a'.repeat(64),'word',null]) {
-    await assertFails(setDoc(target,{...profile,address,triggerHash}));
-    await assertFails(setDoc(target,{...profile,role:'SAFE_CONTACT',triggerHash}));
-  }
-  await assertFails(setDoc(target,{...profile,address:{...address,cardNumber:'4242424242424242'}}));
-  await assertFails(setDoc(target,{...profile,cardNumber:'4242424242424242'}));
-  await assertSucceeds(setDoc(target,{...profile,role:'SAFE_CONTACT',triggerHash:''}));
-  await assertFails(setDoc(target,{...profile,role:'OWNER'}));
-});
-
-test('new usernames enforce bounds while existing usernames remain usable', async () => {
-  const owner=env.authenticatedContext('legacy',{email:'old@users.olive.invalid'}).firestore();
-  const ref=doc(owner,'users/legacy');
-  await assertFails(setDoc(ref,{...profile,username:'old'}));
-  await env.withSecurityRulesDisabled(async context => {await setDoc(doc(context.firestore(),'users/legacy'),{...profile,username:'old'});});
-  await assertSucceeds(setDoc(ref,{...profile,username:'old',situation:'Updated'}));
 });
 
 test('file metadata is owned, shareable for reads, and cannot be reshaped', async () => {
@@ -1195,18 +1134,6 @@ test('web entry hashes are owner-only, cannot be listed, and never accept raw to
   await assertSucceeds(deleteDoc(doc(alice,'webEntryLinks/entry-alice')));
 });
 
-test('profile field types lengths and coordinate boundaries are enforced', async () => {
-  const owner=env.authenticatedContext('profile-boundary',{email:'profile_bound@users.olive.invalid'}).firestore();
-  const target=doc(owner,'users/profile-boundary');
-  const base={...profile,username:'profile_bound',address:{line1:'',line2:'',city:'Edmonton',province:'AB',postalCode:'',country:'Canada'}};
-  await assertSucceeds(setDoc(target,{...base,address:{...base.address,latitude:90,longitude:180}}));
-  await assertFails(setDoc(target,{...base,address:{...base.address,latitude:90.0001,longitude:0}}));
-  await assertFails(setDoc(target,{...base,address:{...base.address,latitude:0,longitude:-180.0001}}));
-  await assertFails(setDoc(target,{...base,fullName:'x'.repeat(121)}));
-  await assertFails(setDoc(target,{...base,language:7}));
-  await assertFails(setDoc(target,{...base,situation:'x'.repeat(2001)}));
-});
-
 test('directory owners cannot rename or transfer an existing identity', async () => {
   const alice=env.authenticatedContext('directory-a',{email:'directory_a@users.olive.invalid'}).firestore();
   const bob=env.authenticatedContext('directory-b',{email:'directory_b@users.olive.invalid'}).firestore();
@@ -1411,26 +1338,6 @@ test('group members cannot replace working chat keys or remove recovery copies o
   // A leftover copy for somebody who is no longer in the chat may still be dropped.
   await seed(db=>updateDoc(doc(db,path),{'accountRoomKeys.gone':recovery('gone')}));
   await assertSucceeds(write({accountRoomKeys:copies}));
-});
-
-test('a profile cannot claim an organization role its sign-in does not have', async () => {
-  const user=env.authenticatedContext('role-user',{email:'alice_user@users.olive.invalid',role:'USER'}).firestore();
-  const target=doc(user,'users/role-user');
-  await assertSucceeds(setDoc(target,{...profile,role:'USER'}));
-  for (const role of ['STAFF','ADMIN']) {
-    await assertFails(setDoc(target,{...profile,role}));
-    await assertFails(setDoc(target,{...profile,role,triggerHash:''}));
-  }
-  const noClaim=env.authenticatedContext('role-none',{email:'alice_user@users.olive.invalid'}).firestore();
-  await assertFails(setDoc(doc(noClaim,'users/role-none'),{...profile,role:'ADMIN'}));
-  const staff=env.authenticatedContext('role-staff',{email:'staff@example.ca',role:'STAFF'}).firestore();
-  await assertSucceeds(setDoc(doc(staff,'users/role-staff'),{...profile,role:'STAFF',triggerHash:''}));
-  await assertFails(setDoc(doc(staff,'users/role-staff'),{...profile,role:'ADMIN',triggerHash:''}));
-  await assertSucceeds(setDoc(target,{...profile,abuserName:'Name',coverType:'notes',cover_app:'NOTES',phone:'555-0100'}));
-  for (const field of ['abuserName','coverType','cover_app','phone']) {
-    await assertFails(setDoc(target,{...profile,[field]:'x'.repeat(501)}));
-    await assertFails(setDoc(target,{...profile,[field]:5}));
-  }
 });
 
 test('staff and admins publish a messaging key only under their own username', async () => {
