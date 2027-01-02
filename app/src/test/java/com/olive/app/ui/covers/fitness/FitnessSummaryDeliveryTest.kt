@@ -12,11 +12,6 @@ import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
-import com.google.firebase.storage.StorageMetadata
-import com.google.firebase.storage.StorageReference
-import com.google.firebase.storage.UploadTask
 import com.olive.app.support.FirestoreTestDriver
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -31,51 +26,6 @@ import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class FitnessSummaryDeliveryTest {
-    @Test
-    fun webSummaryPublishesOnlyForTheAuthenticatedAccountAndDoesNotUploadUnchangedTotalsTwice() =
-        signedIn("fitness-summary-fixture") { _, uid ->
-            runBlocking {
-                val date = LocalDate.now()
-                val vitals = HeartRateVitals(date, 114, 65, null, 78, 5, true, 1_700_000_000_000)
-                val snapshot = FitnessSnapshot(FitnessProfile(stepGoal = 9000), 5960, emptyList(),
-                    heartRateHistory = listOf(vitals), watchConnected = true)
-                val history = listOf(FitnessHistoryDay(date, 5960, 4.2f, 195f, 525f, 20f, 60f, 9f))
-                val firebase = FirestoreTestDriver()
-                val storage = mock(FirebaseStorage::class.java)
-                val root = mock(StorageReference::class.java)
-                val reference = mock(StorageReference::class.java)
-                val completed = mock(UploadTask::class.java)
-                var captured: JSONObject? = null
-                `when`(storage.reference).thenReturn(root)
-                `when`(root.child("accounts/$uid/fitness/summary.json")).thenReturn(reference)
-                `when`(completed.isComplete).thenReturn(true)
-                doAnswer { call ->
-                    val data = call.getArgument<ByteArray>(0)
-                    val metadata = call.getArgument<StorageMetadata>(1)
-                    assertEquals("application/json", metadata.contentType)
-                    captured = JSONObject(data.toString(Charsets.UTF_8))
-                    completed
-                }.`when`(reference).putBytes(any<ByteArray>(), any<StorageMetadata>())
-                mockStatic(FirebaseStorage::class.java).use { sdk ->
-                    sdk.`when`<FirebaseStorage> { FirebaseStorage.getInstance() }.thenReturn(storage)
-                    mockStatic(FirebaseFirestore::class.java).use { firestore ->
-                        firestore.`when`<FirebaseFirestore> { FirebaseFirestore.getInstance() }.thenReturn(firebase.db)
-                        FitnessCloudSync.upload("wrong-account", snapshot, history)
-                        verifyNoInteractions(reference)
-                        FitnessCloudSync.upload(uid, snapshot, history)
-                        FitnessCloudSync.upload(uid, snapshot, history)
-                        verify(reference).putBytes(any<ByteArray>(), any<StorageMetadata>())
-                        val payload = checkNotNull(captured)
-                        assertEquals(9000, payload.getInt("stepGoal"))
-                        assertEquals(5960, payload.getJSONArray("days").getJSONObject(0).getInt("steps"))
-                        assertTrue(payload.getJSONArray("vitals").getJSONObject(0).isNull("restingBpm"))
-                        assertEquals(114, payload.getJSONArray("vitals").getJSONObject(0).getInt("peakBpm"))
-                        assertTrue(firebase.records.containsKey("accountSync/$uid"))
-                    }
-                }
-            }
-        }
-
     @Test
     fun phoneAcceptsOnlyCurrentWatchReadingsFromTheBoundAccountAndSession() =
         signedIn("fitness-watch-listener") { context, uid ->

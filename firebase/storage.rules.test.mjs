@@ -175,17 +175,17 @@ test("private notes and incident records belong only to their account", async ()
   await assertSucceeds(deleteObject(ref(owner, path)));
 });
 
-test("fitness summaries sync only with their signed-in owner", async () => {
+test("readable fitness summaries can no longer be written", async () => {
   const owner = env.authenticatedContext("fitness-owner").storage();
   const other = env.authenticatedContext("fitness-other").storage();
   const path = "accounts/fitness-owner/fitness/summary.json";
   const options = {contentType: "application/json"};
-  await assertSucceeds(uploadString(ref(owner, path), '{"days":[]}', "raw", options));
-  await assertSucceeds(getBytes(ref(owner, path)));
+  await env.withSecurityRulesDisabled(async (context) => {
+    await uploadString(ref(context.storage(), path), '{"days":[]}', "raw", options);
+  });
+  await assertFails(uploadString(ref(owner, path), '{"days":[]}', "raw", options));
   await assertFails(getBytes(ref(other, path)));
-  await assertFails(uploadString(ref(other, path), "{}", "raw", options));
-  await assertFails(uploadString(ref(owner, path), "{}", "raw", {contentType: "text/plain"}));
-  await assertFails(uploadString(ref(owner, path), "x".repeat(128 * 1024 + 1), "raw", options));
+  await assertSucceeds(getBytes(ref(owner, path)));
 });
 
 test("media files follow protected object sharing metadata", async () => {

@@ -221,9 +221,6 @@ private fun FitnessCoverPages(session: SessionViewModel, interactive: Boolean) {
         snapshot ?: return@LaunchedEffect
         if (!session.localMode && accountId != "guest" && !ready) return@LaunchedEffect
         FitnessWatchSync.publish(context, accountId, snapshot)
-        if (!session.localMode) {
-            FitnessCloudSync.upload(accountId, snapshot, history)
-        }
     }
     // Back returns from a fitness submenu or section before it is allowed to leave the cover app.
     var backProgress by remember { mutableFloatStateOf(0f) }

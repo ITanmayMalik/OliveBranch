@@ -88,12 +88,9 @@ service firebase.storage {
         && request.resource.contentType == 'application/json';
     }
 
-    // The Android fitness cover publishes an owner-only summary for the web activity viewer.
+    // Older apps published a readable fitness summary. It can be read and removed, never written again.
     match /accounts/{uid}/fitness/summary.json {
       allow read: if owner(uid) && sessionNotEnded();
-      allow create, update: if owner(uid) && sessionNotEnded() && (resource == null || unlocked())
-        && request.resource.size <= 128 * 1024
-        && request.resource.contentType == 'application/json';
       allow delete: if owner(uid) && sessionNotEnded() && unlocked();
     }
 
