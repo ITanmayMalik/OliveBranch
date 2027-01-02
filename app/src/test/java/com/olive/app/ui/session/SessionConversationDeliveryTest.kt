@@ -139,6 +139,27 @@ class SessionConversationDeliveryTest {
     }
 
     @Test
+    fun aRetryingMessageCanBeDeletedButOneTheServerHasIsKept() = runBlocking<Unit> {
+        Fixture().use { t ->
+            t.open()
+            val sender=com.olive.app.data.account.AccountIdentity("owner","fixture_owner")
+            fun queue(attemptedAt:Long)=t.r.messageOutbox.write(prepareOutgoingMessage("chat",sender,"Synthetic",t.key)
+                .copy(status=MessageDeliveryStatus.FAILED_RETRYABLE,attemptCount=9,lastAttemptAt=attemptedAt))
+            fun bubble(row:OutgoingMessage)=ChatMessage(row.id,"owner","fixture_owner","Synthetic",row.clientSentAt,deliveryStatus=row.status)
+            val unsent=queue(0)
+            t.r.conversationActions.discardFailedMessage(bubble(unsent))
+            t.f.await { t.r.messageOutbox.get(unsent.id)==null }
+            assertNull(t.r.state.message)
+            val arrived=queue(1)
+            `when`(t.f.secureChat.isStored(any<OutgoingMessage>() ?: arrived)).thenReturn(true)
+            t.r.conversationActions.discardFailedMessage(bubble(arrived))
+            t.f.await { t.r.state.message!=null }
+            assertTrue(t.r.state.message.orEmpty().startsWith("fb_errchat_delete_already_sent"))
+            assertEquals(MessageDeliveryStatus.SENT,t.r.messageOutbox.get(arrived.id)?.status)
+        }
+    }
+
+    @Test
     fun nonMembersCannotOpenConversationAndAnEmptyFailedLoadShowsAnError() = runBlocking<Unit> {
         Fixture().use { t ->
             t.r.conversationActions.openConversation(t.chat.copy(participantIds=listOf("other","friend")))

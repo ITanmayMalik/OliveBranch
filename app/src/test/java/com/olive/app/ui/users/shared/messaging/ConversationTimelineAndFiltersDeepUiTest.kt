@@ -2,7 +2,9 @@ package com.olive.app.ui.users.shared.messaging
 
 import android.Manifest
 import android.app.Application
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,6 +24,7 @@ import com.olive.app.support.createUiTestSession
 import com.olive.app.ui.users.shared.navigation.SafePage
 import com.olive.app.ui.users.shared.navigation.SessionScreen
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +84,10 @@ class ConversationTimelineAndFiltersDeepUiTest {
             // Open ChatPane and inspect delivery statuses
             session.runtime.state.activeConversation = ticket
             compose.waitForIdle()
+            val retry = compose.onNodeWithTag("message_status_m2").getUnclippedBoundsInRoot()
+            val delete = compose.onNodeWithTag("message_delete_m2").assertHasClickAction().getUnclippedBoundsInRoot()
+            assertTrue("Delete must not cover Retry", delete.top >= retry.bottom)
+            compose.onNodeWithTag("message_delete_m4").assertDoesNotExist()
             compose.onNodeWithTag("message_status_m2").performClick()
             compose.onNodeWithTag("message_status_m3").performClick()
             compose.waitForIdle()

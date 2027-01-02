@@ -20,7 +20,7 @@ test('two simultaneous claims have one winner and refresh races never leave two 
   const imports = {
     'firebase-functions/v2/https': {onCall: (_, fn) => fn, HttpsError},
     './firebaseAdminClient': {db, FieldValue, auth: {getUser: async uid => users.get(uid)}},
-    './safetyPlanAccess': {safetyCaller: async request => {
+    './safetyPlanAccess': {currentCaller: async request => {
       if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
       return {uid: request.auth.uid, role: 'USER'};
     }},

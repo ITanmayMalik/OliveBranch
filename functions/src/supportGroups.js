@@ -4,7 +4,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {auth, db, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
 const {accountUsername} = require("./accountUsername");
-const {safetyCaller, planReference} = require("./safetyPlanAccess");
+const {safetyCaller, currentCaller, planReference} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
@@ -182,7 +182,7 @@ function canCloseSupportConversation(conversation, caller) {
 
 // Lets a user add one approved safe contact to an active plan consultation.
 exports.safetySupportContact = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   if (caller.role !== "USER") throw new HttpsError("permission-denied", "Owner only.");
   const safeContactUid = typeof request.data?.safeContactUid === "string" ? request.data.safeContactUid : "";
   const reference = planReference(caller.uid);
@@ -344,7 +344,7 @@ async function createGroupFromDirect(reference, caller, participantUid, targetNa
  * a third person: a new group is started instead, and its ID is returned.
  */
 exports.conversationAddParticipant = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
   const participantUid = typeof request.data?.participantUid === "string" ? request.data.participantUid : "";
   if (!conversationId || !participantUid || participantUid === caller.uid) {
@@ -447,7 +447,7 @@ async function validateTicketRemoval(transaction, reference, conversation, calle
 
 /** Removes a member using the authorization rules for the conversation type. */
 exports.conversationRemoveParticipant = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   const conversationId = typeof request.data?.conversationId === "string" ? request.data.conversationId : "";
   const participantUid = typeof request.data?.participantUid === "string" ? request.data.participantUid : "";
   if (!conversationId || !participantUid || participantUid === caller.uid) {
@@ -513,7 +513,7 @@ function groupLeaveUpdate(conversation, caller) {
 }
 
 exports.conversationLeave = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   const conversationId = request.data?.conversationId;
   if (typeof conversationId !== "string" || !conversationId || conversationId.includes("/")) {
     throw new HttpsError("invalid-argument", "Choose a group first.");

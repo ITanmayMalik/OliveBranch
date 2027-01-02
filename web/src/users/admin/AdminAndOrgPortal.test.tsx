@@ -43,7 +43,7 @@ const mocks = vi.hoisted(() => ({
   saveOrganizationProfile: vi.fn(async (..._args: unknown[]) => {}),
   staffConsultations: vi.fn(async () => ({
     plans: [
-      { ownerUid: "u1", ownerName: "Alex", updatedAt: 1000, ticketNumber: 7, staffUid: "s1", staffName: "Staff One" },
+      { ownerUid: "u1", ownerName: "Alex", updatedAt: 1000, ticketNumber: 7, staffUid: "s1", staffName: "Staff One", assigned: false },
     ],
   })),
   openPlanSection: vi.fn(async (..._args: unknown[]) => ({
@@ -366,11 +366,19 @@ describe("AdminDashboardPage, AdminEmergencyResponsePanel, StaffAccountSettingsP
     await waitFor(() => expect(screen.getByText("Open tickets")).toBeTruthy());
   });
 
-  it("asks an administrator who is not assigned for a reason before reading a plan", async () => {
+  it("does not offer an unassigned administrator the safety plan", async () => {
+    renderWithSession(<AdminPortal />, { profile: emptyProfile("admin_one", "ADMIN") });
+    fireEvent.click(await screen.findByRole("button", { name: /Open emergency response/i }));
+    await waitFor(() => expect(mocks.staffConsultations).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Read safety plan" })).toBeNull();
+  });
+
+  it("asks for a reason before reading a plan when the server requires one", async () => {
+    mocks.staffConsultations.mockResolvedValue({ plans: [{ ownerUid: "user-1", ownerName: "", updatedAt: 1, ticketNumber: 1, staffUid: "", staffName: "", assigned: true }] });
     mocks.openPlanSection.mockRejectedValueOnce(Object.assign(new Error("Give a reason"), { details: { reason: "REASON_REQUIRED" } }));
     renderWithSession(<AdminPortal />, { profile: emptyProfile("admin_one", "ADMIN") });
     fireEvent.click(await screen.findByRole("button", { name: /Open emergency response/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Read safety plan" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Read safety plan" }));
     const field = await screen.findByLabelText("Reason (10 to 300 characters)");
     const submit = screen.getByRole("button", { name: "Read plan" }) as HTMLButtonElement;
     fireEvent.change(field, { target: { value: "  short  " } });

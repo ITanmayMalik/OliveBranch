@@ -556,6 +556,7 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
         accountSyncSubscription = null
         if (localMode) return@with
         prioritySync.start(identity.uid)
+        scope.launch { openLockedProfile(runtime, identity.uid) }
         LiveLocationCleanup.reconcile(application, identity.uid)
         StaffLocationSharing.reconcile(application, identity.uid)
         accountSyncSubscription = AccountSyncRepository().observe(
@@ -569,7 +570,10 @@ internal class AccountSessionController(private val runtime: SessionRuntime) {
                     val coverWasSaving = settings.coverChangeInProgress
                     // A failed refresh leaves the last readable profile and notes on screen.
                     try {
-                        val updatedProfile = accounts.profile(identity) ?: return@launch
+                        val cloudProfile = accounts.profile(identity) ?: return@launch
+                        if (enrollment?.uid != identity.uid || refreshVersion != accountRefreshVersion) return@launch
+                        val privateProfile = keepSyncedProfile(runtime, identity.uid, cloudProfile)
+                        val updatedProfile = privateProfile.copy(coverType = cloudProfile.coverType)
                         val records = accounts.historyRecords(identity)
                         withContext(Dispatchers.IO) { store.mergeHistory(identity.uid, records) }
                         if (enrollment?.uid != identity.uid || refreshVersion != accountRefreshVersion) return@launch

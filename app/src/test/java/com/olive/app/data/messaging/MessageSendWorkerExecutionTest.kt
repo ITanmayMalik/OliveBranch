@@ -6,6 +6,7 @@ import androidx.work.WorkerParameters
 import androidx.work.impl.utils.taskexecutor.TaskExecutor
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.media.MediaRepository
 import com.olive.app.data.safety.SafetyDocument
@@ -20,6 +21,7 @@ import org.mockito.Mockito.*
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.IOException
+import java.security.PublicKey
 import java.util.concurrent.Executors
 
 @RunWith(RobolectricTestRunner::class)
@@ -56,7 +58,7 @@ class MessageSendWorkerExecutionTest {
                             mockConstruction(MediaRepository::class.java).use {
                                 mockConstruction(SafetyDocumentRepository::class.java).use { documents ->
                                     val worker = MessageSendWorker(app, parameters)
-                                    `when`(chats.constructed().single().refreshOutgoing(any<OutgoingMessage>() ?: message))
+                                    `when`(chats.constructed().single().refreshOutgoing(any<OutgoingMessage>() ?: message, any<suspend () -> Unit>() ?: {}))
                                         .thenAnswer { it.getArgument<OutgoingMessage>(0) }
                                     run(worker, store, chats.constructed().single(), index.constructed().single(),
                                         documents.constructed().single())
@@ -83,7 +85,7 @@ class MessageSendWorkerExecutionTest {
             assertEquals(message.id, (delivered.arguments[1] as OutgoingMessage).id)
             assertEquals(mapOf("friend" to "friend_fixture"), delivered.arguments[2])
             assertEquals(MessageDeliveryStatus.SENT, store.get(message.id)?.status)
-            verify(chat).refreshOutgoing(any<OutgoingMessage>() ?: message)
+            verify(chat).refreshOutgoing(any<OutgoingMessage>() ?: message, any<suspend () -> Unit>() ?: {})
             verifyNoMoreInteractions(chat)
         }
     }
@@ -111,6 +113,46 @@ class MessageSendWorkerExecutionTest {
         }
     }
 
+    private fun refusal(code: FirebaseFirestoreException.Code) = FirebaseFirestoreException("Synthetic refusal", code)
+
+    @Test fun aRefusalIsPermanentWhenTheChatIsUnchanged() = checkRefusal(generation = 0, permanent = true)
+
+    @Test fun aRefusalIsRetriedWhenTheChatKeyChangedWhileSending() = checkRefusal(generation = 1, permanent = false)
+
+    private fun checkRefusal(generation: Long, permanent: Boolean) {
+        val message = outgoing(false)
+        fixture(message) { worker, store, chat, index, _ ->
+            `when`(index.getConversation(room)).thenReturn(conversation.copy(keyGeneration = generation))
+            doAnswer { throw refusal(FirebaseFirestoreException.Code.PERMISSION_DENIED) }
+                .`when`(chat).deliver(any<OutgoingMessage>() ?: message)
+            assertEquals(if (permanent) Result.failure() else Result.retry(), worker.doWork())
+            assertEquals(if (permanent) MessageDeliveryStatus.FAILED_PERMANENT else MessageDeliveryStatus.FAILED_RETRYABLE,
+                store.get(message.id)?.status)
+        }
+    }
+
+    @Test fun aPendingKeyChangeIsCompletedWithTheCurrentMembersBeforeSending() = checkKeyChange(fails = false)
+
+    @Test fun aKeyChangeThatCannotBeCompletedYetKeepsTheMessageRetryable() = checkKeyChange(fails = true)
+
+    private fun checkKeyChange(fails: Boolean) {
+        val message = outgoing(false)
+        fixture(message) { worker, store, chat, index, _ ->
+            val keys = mapOf(owner.uid to mock(PublicKey::class.java), "friend" to mock(PublicKey::class.java))
+            `when`(index.getConversation(room)).thenReturn(conversation)
+            `when`(index.participantPublicKeys(conversation, owner.uid)).thenAnswer {
+                if (fails) throw refusal(FirebaseFirestoreException.Code.PERMISSION_DENIED) else keys
+            }
+            `when`(chat.refreshOutgoing(any<OutgoingMessage>() ?: message, any<suspend () -> Unit>() ?: {})).thenAnswer { call ->
+                runBlocking { call.getArgument<suspend () -> Unit>(1)() }
+                call.getArgument<OutgoingMessage>(0)
+            }
+            assertEquals(if (fails) Result.retry() else Result.success(), worker.doWork())
+            verify(chat, times(if (fails) 0 else 1)).ensureRoomKey(conversation, owner.uid, keys)
+            assertEquals(if (fails) MessageDeliveryStatus.FAILED_RETRYABLE else MessageDeliveryStatus.SENT, store.get(message.id)?.status)
+        }
+    }
+
     @Test
     fun anOldAccountsWorkerNeverDeliversItsMessageUnderTheNewAccount() {
         val message = outgoing(false)
@@ -125,7 +167,7 @@ class MessageSendWorkerExecutionTest {
         val message = outgoing(false)
         fixture(message) { worker, store, chat, _, _ ->
             val refreshed = message.copy(ciphertext = "refreshed-ciphertext", keyGeneration = 1)
-            `when`(chat.refreshOutgoing(any<OutgoingMessage>() ?: message)).thenAnswer {
+            `when`(chat.refreshOutgoing(any<OutgoingMessage>() ?: message, any<suspend () -> Unit>() ?: {})).thenAnswer {
                 it.getArgument<OutgoingMessage>(0).copy(ciphertext = refreshed.ciphertext, keyGeneration = 1)
             }
             doAnswer { call ->

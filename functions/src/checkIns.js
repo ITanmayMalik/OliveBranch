@@ -4,7 +4,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {onSchedule} = require("firebase-functions/v2/scheduler");
 const {auth, db, messaging, FieldValue} = require("./firebaseAdminClient");
-const {safetyCaller} = require("./safetyPlanAccess");
+const {safetyCaller, currentCaller} = require("./safetyPlanAccess");
 const {EMAIL_SECRETS, buildEmail, sendEmailOnce, resolveEmailRecipient, SWEPT_LEASE_MS} = require("./emailService");
 
 const MINUTE = 60_000;
@@ -214,9 +214,11 @@ async function reach(caller, data) {
 }
 
 const ACTIONS = {start, end, extend, place: updatePlace, reach};
+// Only asking for help stays open to an ended session. A removed device must not silence or delay the alert.
+const FOR_ANY_SESSION = ["start", "reach"];
 
 exports.checkIn = onCall(options, async request => {
-  const caller = await safetyCaller(request);
+  const caller = await (FOR_ANY_SESSION.includes(request.data?.action) ? safetyCaller : currentCaller)(request);
   if (caller.role !== "USER") throw refuse("permission-denied", "role", "Only user accounts have a check-in timer.");
   const data = request.data || {};
   const action = Object.hasOwn(ACTIONS, data.action) ? ACTIONS[data.action] : null;

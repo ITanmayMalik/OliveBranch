@@ -68,3 +68,25 @@ test('clients can neither read nor write the device records', async () => {
     await assertFails(deleteDoc(doc(as('ben'), path)));
   }
 });
+
+const note = (id, people) => ({ id, ownerUid: 'amy', ciphertext: 'x', allowedUsers: people,
+  wrappedKeys: Object.fromEntries(people.map(uid => [uid, 'key'])), createdAt: 1, updatedAt: 1 });
+
+test('an ended session cannot share a note, stop sharing it, or read the open invite code', async () => {
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'friendInviteOwners/amy'), { ownerUid: 'amy', code: 'Abc234' });
+    await setDoc(doc(db, 'privateEntries/shared'), note('shared', ['amy', 'ben']));
+  });
+  const old = as('amy', ENDED - 1), current = as('amy');
+  await assertFails(getDoc(doc(old, 'friendInviteOwners/amy')));
+  await assertFails(setDoc(doc(old, 'privateEntries/new'), note('new', ['amy', 'ben'])));
+  await assertFails(setDoc(doc(old, 'privateEntries/shared'), note('shared', ['amy', 'ben', 'cat'])));
+  await assertFails(setDoc(doc(old, 'privateEntries/shared'), note('shared', ['amy'])));
+  // Writing down what happened is not held back.
+  await assertSucceeds(setDoc(doc(old, 'privateEntries/own'), note('own', ['amy'])));
+  await assertSucceeds(updateDoc(doc(old, 'privateEntries/shared'), { ciphertext: 'y' }));
+  await assertSucceeds(getDoc(doc(current, 'friendInviteOwners/amy')));
+  await assertSucceeds(setDoc(doc(current, 'privateEntries/new'), note('new', ['amy', 'ben'])));
+  await assertSucceeds(setDoc(doc(current, 'privateEntries/shared'), note('shared', ['amy', 'ben', 'cat'])));
+});

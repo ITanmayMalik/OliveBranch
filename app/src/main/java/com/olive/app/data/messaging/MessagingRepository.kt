@@ -423,6 +423,17 @@ class MessagingRepository(
         FirebaseFunctions.getInstance("northamerica-northeast1").getHttpsCallable("conversationPrepareKeyChange").call(mapOf("conversationId" to conversationId)).await()
     }
 
+    /** Loads the published key of every member, which a key change needs. Fails when any member has none. */
+    internal suspend fun participantPublicKeys(conversation: ChatConversation, uid: String): Map<String, PublicKey> =
+        conversation.participantIds.associateWith { member ->
+            val username = checkNotNull(conversation.participantUsernames[member]) { "Conversation participant unavailable" }
+            val published = if (member == uid) {
+                firestore.collection("messageDirectory").document(username.trim().lowercase()).get(Source.SERVER).await()
+                    .takeIf { it.getString("uid") == uid }?.getString("publicKey")
+            } else searchUsers(username, uid).firstOrNull { it.uid == member }?.publicKey
+            KeyManager.decodePublicKey(checkNotNull(published?.takeIf(String::isNotBlank)) { "Participant key unavailable" })
+        }
+
     /**
      * Converts a Firestore chat record into the app conversation model.
      */

@@ -23,11 +23,12 @@ before(async () => {
     firestore: {host: '127.0.0.1', port: 8180, rules: await readFile(new URL('./firestore.rules', import.meta.url), 'utf8')}});
   app = initializeApp({projectId: PROJECT}, 'check-in');
   db = getFirestore(app);
+  const caller = async request => ({uid: request.auth.uid, role: 'USER'});
   const imports = {
     'firebase-functions/v2/https': {onCall: (_, fn) => fn, HttpsError},
     'firebase-functions/v2/scheduler': {onSchedule: (_, fn) => fn},
     './firebaseAdminClient': {db, auth: {getUser: async uid => ({uid, disabled: false})}, FieldValue, messaging: {sendEachForMulticast: async () => ({responses: []})}},
-    './safetyPlanAccess': {safetyCaller: async request => ({uid: request.auth.uid, role: 'USER'})},
+    './safetyPlanAccess': {safetyCaller: caller, currentCaller: caller},
     './emailService': {EMAIL_SECRETS: [], resolveEmailRecipient: async () => null},
   };
   compileFunction(await readFile(new URL('../functions/src/checkIns.js', import.meta.url), 'utf8'), ['require', 'exports'])(

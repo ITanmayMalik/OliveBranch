@@ -64,4 +64,6 @@
     <string name="fb_errchat_upload_rejected">Tipo o tamaño de archivo no permitido. Elige otro.</string>
     <string name="fb_errchat_upload">Archivo no subido.</string>
     <string name="fb_errchat_upload_retry">Aún sin subir. Reintentando.</string>
+    <string name="fb_errchat_delete_already_sent">No se eliminó. Ya se había enviado</string>
+    <string name="fb_errchat_delete_maybe_sent">No se eliminó. Puede que se haya enviado. Revisa internet y prueba de nuevo en 2 minutos</string>
 </resources>

@@ -8,8 +8,7 @@ const {onDocumentCreated, onDocumentWritten} = require("firebase-functions/v2/fi
 const crypto = require("node:crypto");
 const adminClient = require("./firebaseAdminClient");
 const {auth, db, FieldValue} = adminClient;
-const {safetyCaller} = require("./safetyPlanAccess");
-const {requireCurrentSession} = require("./accountSessions");
+const {currentCaller} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {recordMembershipEvent} = require("./supportGroups");
 const {push} = require("./checkIns");
@@ -31,8 +30,7 @@ const notFinished = () => new HttpsError("unavailable", "This is not finished ye
 const without = (map, keep) => Object.fromEntries(Object.entries(map || {}).filter(([key]) => keep(key)));
 
 async function personalCaller(request) {
-  await requireCurrentSession(request);
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   if (!PERSONAL.includes(caller.role)) {
     throw new HttpsError("permission-denied", "Only users and safe contacts can do this.");
   }

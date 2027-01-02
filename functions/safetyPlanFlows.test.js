@@ -88,6 +88,7 @@ test("consultation lists hide completed tickets and repair their stale plan assi
   }
   const result = await f.api.safetyPlanConsultations({});
   assert.deepEqual(result.plans.map(p => p.ownerUid), ["open"]);
+  assert.equal(result.plans[0].assigned, f.records.get("safetyPlans/open").staffUid === "staff");
   assert.equal(f.records.get("safetyPlans/closed").consultationRequested, false);
   assert.equal(f.records.get("safetyPlans/closed").staffUid, "");
   f.setCaller({uid: "owner", role: "USER"});

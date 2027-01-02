@@ -13,6 +13,8 @@ export interface PendingEmergency {
   id: string;
   uid: string;
   createdAt: number;
+  // Time of the latest press on an unsent alert. Pressing again is a new request for help, so it restarts the limit.
+  requestedAt?: number;
   alert: "pending" | "sent";
   // True once a request may have reached the server, so it cannot be called "not sent".
   attempted: boolean;
@@ -63,7 +65,8 @@ const logged = new Set<string>();
 const closed = new Set<string>();
 const cancelled = new Error("Emergency attempt cancelled.");
 const key = (uid: string) => `pending-emergency:${uid}`;
-const expired = (record: PendingEmergency) => Date.now() - record.createdAt > SOS_AUTO_SEND_LIMIT_MS;
+const limitStart = (record: PendingEmergency) => record.requestedAt ?? record.createdAt;
+const expired = (record: PendingEmergency) => Date.now() - limitStart(record) > SOS_AUTO_SEND_LIMIT_MS;
 
 function account(uid: string) {
   let state = accountStates.get(uid);
@@ -190,7 +193,7 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
       return remove(uid);
     }
     if (!manual) return publish(uid);
-    await update(uid, id, { createdAt: Date.now() });
+    await update(uid, id, { requestedAt: Date.now() });
     record = state.record!;
   }
   const material = given ?? state.material?.();
@@ -214,7 +217,10 @@ async function attempt(uid: string, id: string, manual: boolean, given?: Emergen
     if (step.closed) {
       closed.add(id);
       state.last = null;
-      const { again } = state.record ?? {};
+      const previous = state.record;
+      // A restarted limit gives an alert that was already sent no extra time to raise another one.
+      const again = previous?.again &&
+        (previous.alert !== "sent" || Date.now() - previous.createdAt <= SOS_AUTO_SEND_LIMIT_MS);
       await remove(uid);
       publish(uid);
       // The new tap joined an alert that was already dealt with, so it needs its own.
@@ -283,7 +289,7 @@ function schedule(uid: string) {
   const needed = record.alert === "pending" || record.location === "pending" ||
     record.location === "failed" || needsPlan(record) || (record.pdf !== "sent" && Boolean(state.material));
   if (!needed || expired(record)) return;
-  const remaining = record.createdAt + SOS_AUTO_SEND_LIMIT_MS - Date.now();
+  const remaining = limitStart(record) + SOS_AUTO_SEND_LIMIT_MS - Date.now();
   const delay = retryDelays[Math.min(state.tries++, retryDelays.length - 1)];
   state.timer = setTimeout(() => void run(uid), Math.min(delay, remaining + 1));
 }
@@ -304,6 +310,7 @@ export async function sendEmergency(material: EmergencyMaterial): Promise<SosSta
   const state = account(uid);
   let record = await load(uid);
   if (!record || record.alert === "sent" || record.refused || expired(record)) record = await begin(uid);
+  else await update(uid, record.id, { requestedAt: Date.now() });
   state.tries = 0;
   await run(uid, false, material);
   // The person is asking for help now, so an alert that was already dealt with is replaced by a new one.
@@ -326,7 +333,7 @@ export async function raiseLockedEmergency(uid: string, onSent?: () => void): Pr
   state.tries = 0;
   if (saved && saved.alert !== "sent" && !saved.refused && !expired(saved)) {
     state.onSent = onSent;
-    await update(uid, saved.id, { again: true });
+    await update(uid, saved.id, { again: true, requestedAt: Date.now() });
     // An attempt already under way has read the flag or will; otherwise this starts one at once.
     void run(uid);
     return;
@@ -349,6 +356,7 @@ export async function raiseLockedEmergency(uid: string, onSent?: () => void): Pr
 export async function retryEmergency(uid: string) {
   account(uid).tries = 0;
   const record = await load(uid);
+  if (record && record.alert !== "sent") await update(uid, record.id, { requestedAt: Date.now() });
   await run(uid, true);
   if (record && closed.has(record.id)) {
     await begin(uid);

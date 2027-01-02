@@ -383,7 +383,7 @@ private fun MessageBubbleRow(
                 onRemove = if (canReact) { { session.messages.react(chat.id, null) } } else null,
                 initial = firstReactions,
             )
-            if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) Box(Modifier.oliveSwap(chat.deliveryStatus)) {
+            if (mine && chat.deliveryStatus != MessageDeliveryStatus.SENT) Column(Modifier.oliveSwap(chat.deliveryStatus)) {
                 DeliveryState(session, chat)
             }
             ChatBubbleFooter(
@@ -401,7 +401,7 @@ private fun MessageBubbleRow(
     }
 }
 
-/** Queued, sending or failed state under your own message, with retry or remove when allowed. */
+/** Queued, sending or failed state under your own message, with retry and delete when allowed. */
 @Composable
 private fun DeliveryState(session: SessionViewModel, chat: ChatMessage) {
     val retryable = canManuallyRetryMessage(chat.deliveryStatus)
@@ -447,6 +447,12 @@ private fun DeliveryState(session: SessionViewModel, chat: ChatMessage) {
             modifier = statusModifier.padding(top = 4.dp).widthIn(max = 320.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite },
         ) { Text(label, style = MaterialTheme.typography.labelMedium) }
+        if (retryable && discardable) {
+            TextButton(
+                onClick = { session.messages.discardFailedMessage(chat) },
+                modifier = Modifier.testTag("message_delete_${chat.id}"),
+            ) { Text(stringResource(R.string.ui_delete), color = ChatDangerRed, style = MaterialTheme.typography.labelMedium) }
+        }
     } else {
         AccessibleMessage(
             label,

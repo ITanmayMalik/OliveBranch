@@ -64,4 +64,6 @@
     <string name="fb_errchat_upload_rejected">نوع الملف أو حجمه غير مسموح. اختر غيره.</string>
     <string name="fb_errchat_upload">لم يُرفَع الملف.</string>
     <string name="fb_errchat_upload_retry">لم يُرفَع بعد. تجري إعادة المحاولة.</string>
+    <string name="fb_errchat_delete_already_sent">لم تُحذف. لقد أُرسلت بالفعل</string>
+    <string name="fb_errchat_delete_maybe_sent">لم تُحذف. ربما أُرسلت. تحقق من الإنترنت وحاول مجددًا بعد دقيقتين</string>
 </resources>

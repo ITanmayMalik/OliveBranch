@@ -244,6 +244,7 @@ internal class SafetyPlanRepository(
                 row.optString("staffUid"),
                 row.optString("staffName"),
                 row.optLong("ticketNumber", -1L),
+                row.optBoolean("assigned"),
             )
         }
     }

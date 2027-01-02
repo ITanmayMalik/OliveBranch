@@ -4,7 +4,7 @@ const {db, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
 const {accountUsername} = require("./accountUsername");
 const {staffEligible, chooseConsultStaff} = require("./safetyPlanPolicy");
-const {safetyCaller, planReference} = require("./safetyPlanAccess");
+const {safetyCaller, currentCaller, planReference} = require("./safetyPlanAccess");
 const {saveSupportConversation, supportConversationId, PLAN_CONSULT, filterKeyReadyCandidates} = require("./supportGroups");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
 // Counts the open consultations of each staff member, leaving out the plan that is being assigned.
@@ -38,7 +38,8 @@ async function consultCounts(transaction, ownerUid, candidates, consultationConv
 }
 
 exports.safetyPlanConsult = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
-  const caller = await safetyCaller(request);
+  // Asking for support is never refused here. Ending it needs a current session.
+  const caller = await (request.data?.action === "stop" ? currentCaller : safetyCaller)(request);
   const action = request.data?.action;
   if (caller.role !== "USER" || !["request", "stop"].includes(action)) {
     throw new HttpsError("permission-denied", "Owner only.");

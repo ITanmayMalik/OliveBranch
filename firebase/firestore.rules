@@ -65,8 +65,9 @@ service cloud.firestore {
       return !exists(/databases/$(database)/documents/accountDeletions/$(request.auth.uid));
     }
 
+    // Holds the open invite code, which lets somebody connect.
     match /friendInviteOwners/{uid} {
-      allow get: if owner(uid);
+      allow get: if owner(uid) && sessionNotEnded();
       allow list, write: if false;
     }
 
@@ -585,10 +586,13 @@ service cloud.firestore {
       }
       allow read: if signedIn() && request.auth.uid in resource.data.allowedUsers;
       allow create: if signedIn() && request.auth.uid == request.resource.data.ownerUid
-        && validPrivateEntry(request.resource.data);
+        && validPrivateEntry(request.resource.data)
+        && (request.resource.data.allowedUsers.size() == 1 || sessionNotEnded());
       allow update: if signedIn() && unlocked()
         && request.resource.data.ownerUid == resource.data.ownerUid
         && validPrivateEntry(request.resource.data)
+        // Changing who can read it needs a current session. Editing the text does not.
+        && (request.resource.data.allowedUsers.toSet() == resource.data.allowedUsers.toSet() || sessionNotEnded())
         && (request.auth.uid == resource.data.ownerUid ||
           (request.auth.uid in resource.data.allowedUsers && readerOnlyAddsOwnCopies() && readerDeviceKeysAreOwn()));
       allow delete: if signedIn() && unlocked() && request.auth.uid == resource.data.ownerUid;
@@ -700,7 +704,7 @@ service cloud.firestore {
     match /friendships/{friendshipId} {
       allow get: if signedIn() && request.auth.uid in resource.data.participantIds;
       allow list: if false;
-      allow create: if signedIn() && personalMessagingAccount()
+      allow create: if signedIn() && personalMessagingAccount() && sessionNotEnded()
         && validFriendship(request.resource.data,friendshipId)
         && acceptedRequest(request.resource.data).recipientUid == request.auth.uid
         && acceptedRequest(request.resource.data).friendshipId == friendshipId

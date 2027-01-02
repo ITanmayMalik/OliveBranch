@@ -105,6 +105,8 @@ test("a removed staff member cannot change shared files with the token that is l
   const request = (role) => ({auth: {uid: "staff", token: {role, auth_time: now() - 60}}, data: {}});
   for (const name of ["mediaCreateUpload", "mediaUpdateAccess", "mediaShareInChat", "mediaDelete"]) {
     await assert.rejects(media[name](request("STAFF")), {code: "unauthenticated"}, name);
+    // Changing who can open a file needs a current session for everyone.
+    if (name === "mediaUpdateAccess") continue;
     // The same call by a User gets past the session and fails on its empty data.
     await assert.rejects(media[name](request("USER")), (error) => error.code !== "unauthenticated", name);
   }

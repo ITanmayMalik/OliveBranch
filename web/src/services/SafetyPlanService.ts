@@ -258,6 +258,7 @@ export async function staffConsultations() {
       staffUid?: string;
       staffName?: string;
       conversationId?: string;
+      assigned?: boolean;
     }[];
   }>("safetyPlanConsultations");
 }

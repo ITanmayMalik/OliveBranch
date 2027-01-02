@@ -108,6 +108,10 @@ module.exports = function fixture(overrides = {}) {
     },
     "./safetyPlanAccess": {
       safetyCaller: async () => caller,
+      currentCaller: async request => {
+        if (request?.auth) await load("accountSessions").requireCurrentSession(request);
+        return caller;
+      },
       planReference: uid => load("safetyPlanAccess").planReference(uid),
       canEdit: (...args) => load("safetyPlanAccess").canEdit(...args),
       canRead: (...args) => load("safetyPlanAccess").canRead(...args),

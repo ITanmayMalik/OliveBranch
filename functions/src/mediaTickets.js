@@ -453,7 +453,8 @@ exports.mediaDownloadTicket = onCall(options, async (request) => {
 
 // Owner-only recipient update; ciphertext and encrypted display metadata remain unchanged.
 exports.mediaUpdateAccess = onCall(options, async (request) => {
-  const uid = await caller(request);
+  // No emergency needs this: administrators get the files of an SOS through its report.
+  const uid = await requireCurrentSession(request);
   const mediaId = string(request.data?.mediaId, "mediaId", 64);
   const access = accessRequest(request.data, uid);
   const reference = mediaRef(mediaId);
