@@ -209,6 +209,8 @@ exports.safetyPlanConsultations = onCall({enforceAppCheck: true, invoker: "publi
           ticketNumber: Number.isSafeInteger(document.data().ticketNumber) ? document.data().ticketNumber : -1,
           staffUid: document.data().staffUid || "",
           staffName: document.data().staffName || "",
+          // Only the assigned person may open the plan itself.
+          assigned: document.data()[caller.role === "ADMIN" ? "adminUid" : "staffUid"] === caller.uid,
           updatedAt: document.data().updatedAt,
         }))};
 });

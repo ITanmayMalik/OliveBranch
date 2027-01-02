@@ -10,6 +10,7 @@ import {
 } from "../../services/EmergencyResponseService";
 import { isLiveLocation, locationAge, useNow } from "../../domain/LiveLocation";
 import type { BrowserDocument } from "../../services/MediaService";
+import { staffConsultations } from "../../services/SafetyPlanService";
 import { accounts } from "../../services/AccountService";
 import type { EmergencyAssignments } from "../../domain/EmergencyAssignment";
 import { AdminEmergencyAssignment } from "./AdminEmergencyAssignment";
@@ -50,6 +51,20 @@ export function AdminEmergencyResponsePanel({
       if (currentUrl) URL.revokeObjectURL(currentUrl);
     };
   }, [viewer?.url]);
+
+  // The server opens a plan only for the assigned administrator. The alerts never wait for this answer.
+  const [assignedPlans, setAssignedPlans] = useState<string[]>([]);
+  const alertOwners = alerts.map((item) => item.ownerUid).sort().join();
+  useEffect(() => {
+    if (!alertOwners) return;
+    let current = true;
+    void staffConsultations()
+      .then(({ plans }) => {
+        if (current) setAssignedPlans(plans.filter((plan) => plan.assigned).map((plan) => plan.ownerUid));
+      })
+      .catch(() => { if (current) setAssignedPlans([]); });
+    return () => { current = false; };
+  }, [alertOwners]);
 
   // Decryption can finish after the page closes, so a late report is dropped at once.
   const mounted = useRef(true);
@@ -235,7 +250,7 @@ export function AdminEmergencyResponsePanel({
                   )}
 
                   {!isResolved && <AdminPlanCopy alertId={alert.id} />}
-                  {!isResolved && onOpenPlan && (
+                  {!isResolved && onOpenPlan && assignedPlans.includes(alert.ownerUid) && (
                     <Button variant="outline" disabled={session.busy} onClick={() => onOpenPlan(alert.ownerUid)}>
                       <ShieldCheck size={16} aria-hidden="true" /> Read safety plan
                     </Button>

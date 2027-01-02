@@ -22,6 +22,8 @@ internal data class SafetyConsultation(
     val staffUid: String = "",
     val staffName: String = "",
     val ticketNumber: Long = -1L,
+    /** Whether the signed in account may open this plan. */
+    val assigned: Boolean = false,
 )
 internal data class SharedSafetyPlan(
     val ownerUid: String,

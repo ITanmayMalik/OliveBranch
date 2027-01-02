@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import com.olive.app.R
 import com.olive.app.data.account.AccountRole
+import com.olive.app.data.safety.SafetyConsultation
 import com.olive.app.data.safety.OpenedPlanSection
 import com.olive.app.data.safety.PLAN_EMERGENCY_READ
 import com.olive.app.data.safety.PlanAccessEntry
@@ -122,6 +123,9 @@ class PlanAccessLogUiTest {
                     EmergencyResponseScreen(handle.session, alerts, null, onBack = {}, onTrack = {}, onOpenPlan = { opened = it })
                 }
             }
+            compose.onNodeWithTag("emergency_open_plan_e1").assertDoesNotExist()
+            handle.session.safetyPlans.consultations = listOf(SafetyConsultation("person", "", assigned = true))
+            compose.waitForIdle()
             compose.onNodeWithTag("emergency_open_plan_e1").performScrollTo().performClick()
             assertEquals("person", opened?.ownerUid)
             alerts = listOf(alert.copy(resolvedAt = 2_000L))

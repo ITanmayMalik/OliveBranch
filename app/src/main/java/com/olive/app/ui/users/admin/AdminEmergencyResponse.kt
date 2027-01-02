@@ -120,6 +120,8 @@ internal fun EmergencyResponseScreen(
     val resolvedCount = alerts.orEmpty().count { pendingResolutions[it.id] ?: (it.resolvedAt > 0L) }
     val context = LocalContext.current
     val verificationFailed = stringResource(R.string.emergency_report_device_verification_failed)
+    // The server opens a plan only for the assigned administrator. The alert never waits for this answer.
+    LaunchedEffect(alerts?.map { it.ownerUid }) { session.safetyPlans.refreshConsultations() }
     // pendingResolutions holds only server-confirmed changes that the alert listener has not delivered yet.
     LaunchedEffect(alerts, resolving, error) {
         val syncing = pendingResolutions.filter { (id, resolved) ->
@@ -189,7 +191,9 @@ internal fun EmergencyResponseScreen(
                     assignment = { EmergencyAssignmentPanel(session, alert.id, assignments) },
                     planCopy = { AdminPlanCopyButton(session, alert.id) },
                     onTrack = { onTrack(alert.ownerUid) },
-                    onOpenPlan = { onOpenPlan(alert) },
+                    onOpenPlan = { onOpenPlan(alert) }.takeIf {
+                        session.safetyPlans.consultations.any { it.assigned && it.ownerUid == alert.ownerUid }
+                    },
                     onOpenPdf = {
                         session.coverAccountId?.let { uid ->
                             session.documents.openShared(uid, alert.mediaId) { document, file ->
@@ -348,7 +352,7 @@ private fun EmergencyFilterTab(
  * @param resolveError The error message shown when the status change failed.
  * @param assignment Who is working on an open request, with the actions for it.
  * @param onTrack Runs when the admin opens live tracking for the alert.
- * @param onOpenPlan Runs when the admin opens the safety plan. Shown only while the request is open.
+ * @param onOpenPlan Runs when the assigned admin opens the safety plan. Null hides it; also hidden once resolved.
  * @param onOpenPdf Runs when the admin opens the emergency report PDF.
  * @param onToggleResolved Runs when the admin resolves or reopens the request.
  */
@@ -365,7 +369,7 @@ private fun EmergencyAlertCard(
     assignment: @Composable () -> Unit,
     planCopy: @Composable () -> Unit,
     onTrack: () -> Unit,
-    onOpenPlan: () -> Unit,
+    onOpenPlan: (() -> Unit)?,
     onOpenPdf: () -> Unit,
     onToggleResolved: () -> Unit,
 ) {
@@ -431,7 +435,7 @@ private fun EmergencyAlertCard(
                     Spacer(Modifier.width(OliveSpace.sm))
                     Text(stringResource(R.string.emergency_response_track))
                 }
-                OutlinedButton(
+                if (onOpenPlan != null) OutlinedButton(
                     onClick = onOpenPlan,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("emergency_open_plan_${alert.id}"),
                 ) {
