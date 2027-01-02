@@ -854,106 +854,139 @@ service cloud.firestore {
       return getAfter(/databases/$(database)/documents/friendships/$(data.friendshipId)).data;
     }
 
-    function validSupportAdmin(data) {
-      return !data.keys().hasAny(['adminUid'])
-        || (data.keys().hasAny(['adminUid']) && data.adminUid is string
-          && ((data.adminUid == '')
-            || (data.adminUid != '' && data.adminUid in data.participantIds)));
+    function validSupportAdmin(uid, ids) {
+      return uid is string && (uid == '' || uid in ids);
     }
 
     // Cloud Functions write these fields when staff clock out. No client update may change them,
     // but they must be accepted here or messages could not be sent in a clocked-out ticket.
     function validStaffShiftFields(data) {
-      return !data.keys().hasAny(['staffClockedOutAt','staffHandoverChoice'])
-        || (data.type == 'SUPPORT'
-          && (!data.keys().hasAny(['staffClockedOutAt'])
-            || (data.staffClockedOutAt is int && data.staffClockedOutAt >= 0))
-          && (!data.keys().hasAny(['staffHandoverChoice']) || data.staffHandoverChoice in ['','WAIT']));
+      return data.get('staffClockedOutAt', 0) is int && data.get('staffClockedOutAt', 0) >= 0
+        && data.get('staffHandoverChoice', '') in ['','WAIT'];
     }
 
+    // Firestore allows 1000 expressions for a whole request, and a chat key change needs most of these checks. Each
+    // optional field is read with a valid default, which costs less than asking first whether it is there, and the field
+    // names are split from one text because a list costs one expression for each name. A pattern checks that a
+    // value is text and its length in one step. Members are known to be a list from conversationParticipant.
     function validConversation(data, conversationId) {
-      return data.keys().hasOnly(['type','ownerUid','staffUid','adminUid','supportOrigin','supportTag','ticketNumber','ticketStatus','closedAt','completedAt','friendshipId','participantIds','participantUsernames','createdAt','updatedAt','lastMessage','lastMessageId','lastSenderUid','roomKeys','participantPublicKeys','accountRoomKeys','requestSource','sourceConversationId','supportConversationId','staffClockedOutAt','staffHandoverChoice','plansCompleted','keyGeneration','roomKeyGeneration','keyHistory','accountRoomKeyGeneration'])
+      return data.keys().hasOnly('type,ownerUid,staffUid,adminUid,supportOrigin,supportTag,ticketNumber,ticketStatus,closedAt,completedAt,friendshipId,participantIds,participantUsernames,createdAt,updatedAt,lastMessage,lastMessageId,lastSenderUid,roomKeys,participantPublicKeys,accountRoomKeys,requestSource,sourceConversationId,supportConversationId,staffClockedOutAt,staffHandoverChoice,plansCompleted,keyGeneration,roomKeyGeneration,keyHistory,accountRoomKeyGeneration'.split(','))
         // Set by the server when a plan consultation ends. Without it here, later updates to that chat fail.
-        && (!data.keys().hasAny(['plansCompleted']) || data.plansCompleted is bool)
-        && validStaffShiftFields(data)
-        && data.get('keyGeneration', 0) is int && data.get('keyGeneration', 0) >= 0
-        && data.get('roomKeyGeneration', 0) is int && data.get('roomKeyGeneration', 0) >= 0
-        && data.get('roomKeyGeneration', 0) <= data.get('keyGeneration', 0)
+        && data.get('plansCompleted', false) is bool
+        && validKeyGenerations(data.get('roomKeyGeneration', 0), data.get('keyGeneration', 0))
         && data.get('keyHistory', '') is string && data.get('keyHistory', '').size() <= 250000
         && data.friendshipId == conversationId
-        && (!data.keys().hasAny(['requestSource']) || data.requestSource in ['GROUP_CHAT', 'SUPPORT_BUTTON'])
-        && (!data.keys().hasAny(['sourceConversationId']) || data.sourceConversationId is string)
-        && (!data.keys().hasAny(['supportConversationId']) || data.supportConversationId is string)
-        && (!data.keys().hasAny(['ticketNumber']) || (data.ticketNumber is int && data.ticketNumber >= 0))
-        && (!data.keys().hasAny(['ticketStatus']) || data.ticketStatus in ['COMPLETED'])
+        && data.get('requestSource', 'GROUP_CHAT') in ['GROUP_CHAT', 'SUPPORT_BUTTON']
+        && data.get('sourceConversationId', '') is string
+        && data.get('supportConversationId', '') is string
+        && data.get('ticketNumber', 0) is int && data.get('ticketNumber', 0) >= 0
+        && data.get('ticketStatus', 'COMPLETED') == 'COMPLETED'
         && data.lastMessage is string && data.lastMessage.size() <= 160
-        && data.lastMessageId is string && data.lastMessageId.size() <= 128
-        && (!data.keys().hasAny(['lastSenderUid'])
-          || (data.lastSenderUid is string && data.lastSenderUid.size() <= 128))
-        && (
-          ((!data.keys().hasAny(['type']) || data.type == 'DIRECT')
-              && existsAfter(/databases/$(database)/documents/friendships/$(data.friendshipId))
-              && data.participantIds == friendshipForConversation(data).participantIds
-              && data.participantUsernames == friendshipForConversation(data).participantUsernames)
-          || (data.type == 'SUPPORT' && data.ownerUid is string && data.staffUid is string
-              && (!data.keys().hasAny(['closedAt']) || data.closedAt is timestamp)
-              && (!data.keys().hasAny(['completedAt']) || data.completedAt is timestamp)
-              && data.supportOrigin in ['PLAN_CONSULT', 'SUPPORT']
-              && data.supportTag in ['PLAN_CONSULT', 'SUPPORT', 'NEEDS_ADMIN']
-              && conversationId.matches('^(plan-consult-|support-)'
-                + data.ownerUid + '(-[A-Za-z0-9_-]{1,64})?$')
-              && data.participantIds is list && data.participantIds.size() >= 1
-              && data.ownerUid in data.participantIds
-              && (data.staffUid in data.participantIds ||
-                (data.staffUid == '' && (data.participantIds == [data.ownerUid]
-                  || (resource != null && resource.data.get('staffUid', null) == ''))))
-              && validSupportAdmin(data))
-          || (data.type == 'GROUP'
-              && (!data.keys().hasAny(['ownerUid'])
-                || (data.ownerUid is string && data.ownerUid in data.participantIds))
-              && data.participantIds is list && data.participantIds.size() >= 2
-              && data.participantUsernames is map
-              && data.participantUsernames.keys().hasAll(data.participantIds)
-              && data.participantUsernames.keys().hasOnly(data.participantIds)));
+        && data.lastMessageId.matches('[ -~]{0,128}') && data.get('lastSenderUid', '').matches('[ -~]{0,128}')
+        && (data.get('type', 'DIRECT') == 'SUPPORT' ? validTicket(data, data.participantIds, conversationId)
+          : !data.keys().hasAny(['staffClockedOutAt','staffHandoverChoice'])
+            && (data.get('type', 'DIRECT') == 'DIRECT' ? matchesFriendship(data, friendshipForConversation(data))
+              : data.type == 'GROUP' && validGroup(data, data.participantIds)));
+    }
+
+    function validKeyGenerations(active, required) {
+      return active is int && active >= 0 && required is int && active <= required;
+    }
+
+    function matchesFriendship(data, friendship) {
+      return data.participantIds == friendship.participantIds && data.participantUsernames == friendship.participantUsernames;
+    }
+
+    function validGroup(data, ids) {
+      return (!('ownerUid' in data) || (data.ownerUid is string && data.ownerUid in ids))
+        && ids.size() >= 2
+        && data.participantUsernames is map
+        && data.participantUsernames.keys().hasAll(ids) && data.participantUsernames.keys().hasOnly(ids);
+    }
+
+    function validTicket(data, ids, conversationId) {
+      return data.ownerUid is string && data.staffUid is string
+        && data.get('closedAt', request.time) is timestamp
+        && data.get('completedAt', request.time) is timestamp
+        && data.supportOrigin in ['PLAN_CONSULT', 'SUPPORT']
+        && data.supportTag in ['PLAN_CONSULT', 'SUPPORT', 'NEEDS_ADMIN']
+        && conversationId.matches('^(plan-consult-|support-)' + data.ownerUid + '(-[A-Za-z0-9_-]{1,64})?$')
+        && data.ownerUid in ids
+        && (data.staffUid in ids || (data.staffUid == ''
+          && (ids == [data.ownerUid] || (resource != null && resource.data.get('staffUid', null) == ''))))
+        && validSupportAdmin(data.get('adminUid', ''), ids)
+        && validStaffShiftFields(data);
     }
 
     function validConversationKeys(data) {
-      return data.roomKeys is map && data.participantPublicKeys is map
-        && data.roomKeys.keys().hasAll(data.participantIds) && data.roomKeys.keys().hasOnly(data.participantIds)
-        && data.participantPublicKeys.keys().hasAll(data.participantIds)
-        && data.participantPublicKeys.keys().hasOnly(data.participantIds)
-        && data.roomKeys[data.participantIds[0]] is string && data.roomKeys[data.participantIds[0]].size() <= 1000
-        && data.roomKeys[data.participantIds[1]] is string && data.roomKeys[data.participantIds[1]].size() <= 1000
-        && data.participantPublicKeys[data.participantIds[0]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[0]])).data.publicKey
-        && data.participantPublicKeys[data.participantIds[1]] == get(/databases/$(database)/documents/messageDirectory/$(data.participantUsernames[data.participantIds[1]])).data.publicKey;
+      let ids = data.participantIds;
+      let copies = data.roomKeys;
+      let keys = data.participantPublicKeys;
+      return copies is map && keys is map
+        && copies.keys().hasAll(ids) && copies.keys().hasOnly(ids)
+        && keys.keys().hasAll(ids) && keys.keys().hasOnly(ids)
+        && copies[ids[0]].matches('[ -~]{0,1000}') && copies[ids[1]].matches('[ -~]{0,1000}')
+        && keys[ids[0]] == publishedKey(data.participantUsernames[ids[0]])
+        && keys[ids[1]] == publishedKey(data.participantUsernames[ids[1]]);
+    }
+
+    function publishedKey(username) {
+      return get(/databases/$(database)/documents/messageDirectory/$(username)).data.publicKey;
     }
 
     // validConversationKeys checks members one and two; this checks the other keys that a write changes. Each check
     // reads a directory, and a write is allowed only a few reads and 1000 expressions.
-    function publishedKeyAt(ids, names, keys, changed, index) {
-      return ids.size() <= index || !(ids[index] in changed)
-        || keys[ids[index]] == get(/databases/$(database)/documents/messageDirectory/$(names[ids[index]].lower())).data.publicKey;
+    function keyIsPublished(uid, names, keys, changed) {
+      return !(uid in changed) || keys[uid] == publishedKey(names[uid].lower());
     }
 
-    // Finds the first listed member from the third whose key changed, by halving, so chat size hardly matters.
-    function changedIndex(ids, changed) {
-      let n = ids.size();
-      let a = 18 < n && !changed.hasAny(ids[2:18]) ? 18 : 2;
-      let b = a + 8 < n && !changed.hasAny(ids[a:a + 8]) ? a + 8 : a;
-      let c = b + 4 < n && !changed.hasAny(ids[b:b + 4]) ? b + 4 : b;
-      let d = c + 2 < n && !changed.hasAny(ids[c:c + 2]) ? c + 2 : c;
-      return ids[d] in changed ? d : d + 1;
+    // Stops at the end of the list, so a small chat does not pay for members it does not have.
+    function thirdToSixthKeysPublished(ids, names, keys, changed) {
+      let size = ids.size();
+      return size >= 6 && changed.hasAll(ids[2:6]) ? everyThirdToSixthKeyPublished(ids, names, keys)
+        : keyIsPublished(ids[2], names, keys, changed)
+          && (size == 3 || (keyIsPublished(ids[3], names, keys, changed)
+            && (size == 4 || (keyIsPublished(ids[4], names, keys, changed)
+              && (size == 5 || keyIsPublished(ids[5], names, keys, changed))))));
     }
 
-    // Rules have no loops, so at most two of these members are looked up: the first one and one more.
-    function fewKeysPublished(ids, names, keys, rest) {
-      let first = changedIndex(ids, rest);
-      return rest.size() == 0 || (rest.size() <= 2
-        && keys[ids[first]] == get(/databases/$(database)/documents/messageDirectory/$(names[ids[first]].lower())).data.publicKey
-        
-        && (rest.size() == 1
-          || publishedKeyAt(ids, names, keys, rest, changedIndex(ids, rest.difference([ids[first]].toSet())))));
+    // For when all of them changed, which costs less than asking about each one.
+    function everyThirdToSixthKeyPublished(ids, names, keys) {
+      return keys[ids[2]] == publishedKey(names[ids[2]].lower()) && keys[ids[3]] == publishedKey(names[ids[3]].lower())
+        && keys[ids[4]] == publishedKey(names[ids[4]].lower()) && keys[ids[5]] == publishedKey(names[ids[5]].lower());
     }
+
+    // These drop members from the front of a list of up to 32 until it starts with the first one whose key changed.
+    // They halve the list each time, so chat size hardly matters.
+    function fromFirstChanged(ids, changed) { return ids.size() > 8 ? skip16(ids, changed) : skip4(ids, changed); }
+    function skip16(ids, changed) {
+      return ids.size() > 16 && !changed.hasAny(ids[0:16]) ? skip8(ids[16:ids.size()], changed) : skip8(ids, changed);
+    }
+    function skip8(ids, changed) {
+      return ids.size() > 8 && !changed.hasAny(ids[0:8]) ? skip4(ids[8:ids.size()], changed) : skip4(ids, changed);
+    }
+    function skip4(ids, changed) {
+      return ids.size() > 4 && !changed.hasAny(ids[0:4]) ? skip2(ids[4:ids.size()], changed) : skip2(ids, changed);
+    }
+    function skip2(ids, changed) {
+      return ids.size() > 2 && !changed.hasAny(ids[0:2]) ? skip1(ids[2:ids.size()], changed) : skip1(ids, changed);
+    }
+    function skip1(ids, changed) {
+      return ids.size() > 1 && !(ids[0] in changed) ? ids[1:ids.size()] : ids;
+    }
+
+    // Rules have no loops, so at most two of the members after the second are looked up. Count is how many changed.
+    function fewKeysPublished(ids, names, keys, changed, count) {
+      return count == 0 || (count <= 2
+        && firstKeysPublished(fromFirstChanged(ids[2:ids.size()], changed), names, keys, changed, count));
+    }
+
+    function firstKeysPublished(rest, names, keys, changed, count) {
+      return keys[rest[0]] == publishedKey(names[rest[0]].lower())
+        && (count == 1 || keyOfFirst(fromFirstChanged(rest[1:rest.size()], changed)[0], names, keys));
+    }
+
+    function keyOfFirst(uid, names, keys) { return keys[uid] == publishedKey(names[uid].lower()); }
 
     // A write that changes a later member's key and only a few others has each of them checked. A larger one has
     // members three to six checked and may add keys for later members, but not replace any, unless all of the first
@@ -964,14 +997,17 @@ service cloud.firestore {
       let keys = data.participantPublicKeys;
       let difference = keys.diff(before.get('participantPublicKeys', {}));
       let changed = difference.affectedKeys();
-      return ids.size() <= 2 || (ids.size() > 6 && ids.size() <= 34 && changed.size() <= 4
-          && changed.hasAny(ids[6:ids.size()]) && !changed.hasAll(ids[0:6])
+      return ids.size() <= 2 || changed.size() == 0
+        || (ids.size() <= 6 ? thirdToSixthKeysPublished(ids, names, keys, changed)
+          : changed.hasAll(ids[0:6]) ? everyThirdToSixthKeyPublished(ids, names, keys)
+          : laterKeysPublished(ids, names, keys, changed, difference.changedKeys()));
+    }
+
+    function laterKeysPublished(ids, names, keys, changed, replaced) {
+      return ids.size() <= 34 && changed.size() <= 4 && changed.hasAny(ids[6:ids.size()])
         // Members one and two are checked already.
-        ? fewKeysPublished(ids, names, keys, changed.difference(ids[0:2].toSet()))
-        : publishedKeyAt(ids, names, keys, changed, 2) && publishedKeyAt(ids, names, keys, changed, 3)
-          && publishedKeyAt(ids, names, keys, changed, 4) && publishedKeyAt(ids, names, keys, changed, 5)
-          && (ids.size() <= 6 || changed.hasAll(ids[0:6])
-            || !difference.changedKeys().hasAny(ids[6:ids.size()])));
+        ? fewKeysPublished(ids, names, keys, changed, changed.difference(ids[0:2].toSet()).size())
+        : !replaced.hasAny(ids[6:ids.size()]) && thirdToSixthKeysPublished(ids, names, keys, changed);
     }
 
     // Once a chat has history, a member's room key copy changes only when their public key changed.
@@ -980,25 +1016,21 @@ service cloud.firestore {
         .difference(data.participantPublicKeys.diff(before.participantPublicKeys).affectedKeys()).size() == 0;
     }
 
-    function validAccountRoomKey(data, uid) {
-      return !(uid in data.accountRoomKeys) || (
-        data.accountRoomKeys[uid] is map
-        && data.accountRoomKeys[uid].keys().hasOnly(['keyId','epoch','algorithm','wrappedKey'])
-        && data.accountRoomKeys[uid].keyId == get(/databases/$(database)/documents/accountKeyDirectories/$(uid)).data.keyId
-        && data.accountRoomKeys[uid].epoch == get(/databases/$(database)/documents/accountKeyDirectories/$(uid)).data.epoch
-        && data.accountRoomKeys[uid].algorithm == 'RSA-OAEP-256'
-        && data.accountRoomKeys[uid].wrappedKey is string
-        && data.accountRoomKeys[uid].wrappedKey.size() > 0
-        && data.accountRoomKeys[uid].wrappedKey.size() <= 768
-      );
+    function validAccountRoomKey(copies, uid) {
+      return !(uid in copies) || matchesAccountDirectory(copies[uid],
+        get(/databases/$(database)/documents/accountKeyDirectories/$(uid)).data);
     }
 
-    function validAccountRoomKeys(data) {
-      return data.accountRoomKeys is map
-        && data.accountRoomKeys.keys().hasOnly(data.participantIds)
-        && data.accountRoomKeys.size() <= 25
-        && (data.participantIds.size() < 1 || validAccountRoomKey(data, data.participantIds[0]))
-        && (data.participantIds.size() < 2 || validAccountRoomKey(data, data.participantIds[1]));
+    // Comparing with a whole map checks the type, the exact fields and their values at once.
+    function matchesAccountDirectory(copy, directory) {
+      return copy == {'keyId': directory.keyId, 'epoch': directory.epoch, 'algorithm': 'RSA-OAEP-256', 'wrappedKey': copy.wrappedKey}
+        && copy.wrappedKey.matches('[ -~]{1,768}');
+    }
+
+    function validAccountRoomKeys(copies, ids) {
+      return copies is map && copies.keys().hasOnly(ids) && copies.size() <= 25
+        && validAccountRoomKey(copies, ids[0])
+        && (ids.size() < 2 || validAccountRoomKey(copies, ids[1]));
     }
 
     function currentChatKey(data, generation) {
@@ -1017,6 +1049,53 @@ service cloud.firestore {
         && (after.get('keyHistory', '').size() > 0 || before.get('lastMessageId', '') == '');
     }
 
+    // Sorts a write by the fields it changes, so only the checks for that kind of write are paid for. No list here
+    // holds keyGeneration, which only the server changes, and only a key write may change the generation or history.
+    function allowedConversationChange(after, before, changed) {
+      return changed.hasAny(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory'])
+        ? allowedKeyWrite(after, before, changed)
+        : changed.hasOnly(['lastMessage','lastMessageId','lastSenderUid','updatedAt'])
+          // An emptied id would make a chat with history look new and allow its keys to be reset.
+          ? after.lastMessageId != '' || before.get('lastMessageId', '') == ''
+          : changed.hasOnly(['accountRoomKeys','accountRoomKeyGeneration','updatedAt']) && allowedRecoveryCopies(after, before);
+    }
+
+    function allowedKeyWrite(after, before, changed) {
+      return changed.hasOnly('roomKeys,participantPublicKeys,roomKeyGeneration,keyHistory,accountRoomKeys,accountRoomKeyGeneration,updatedAt'.split(','))
+        && (completedChatKeyChange(after, before)
+          ? completedRecoveryCopies(after, after.get('accountRoomKeyGeneration', 0)) || allowedRoomKeys(after, before, changed)
+          : keptChatKeyState(after, before) && allowedRoomKeys(after, before, changed))
+        && validConversationKeys(after)
+        && changedKeysArePublished(after, before);
+    }
+
+    // A completed key change has already made the active and required generations the same.
+    function completedRecoveryCopies(after, generation) {
+      return generation is int && generation == after.roomKeyGeneration
+        && validAccountRoomKeys(after.accountRoomKeys, after.participantIds);
+    }
+
+    // Without a completed key change, room keys may be set for the first time, replaced while the chat has no
+    // messages, or renewed for members whose public key changed.
+    function allowedRoomKeys(after, before, changed) {
+      return !changed.hasAny(['accountRoomKeys','accountRoomKeyGeneration'])
+        && (!before.keys().hasAny(['roomKeys','participantPublicKeys'])
+          || (before.keys().hasAll(['roomKeys','participantPublicKeys'])
+            && ((before.get('lastMessageId', '') == '' && after.get('lastMessageId', '') == '')
+              || (before.participantPublicKeys != after.participantPublicKeys && otherRoomKeysKept(after, before)))));
+    }
+
+    // Copies from before a key change, or in a chat with no messages, can all be replaced. Other current ones can be
+    // added to, not overwritten.
+    function allowedRecoveryCopies(after, before) {
+      let copies = after.accountRoomKeys.diff(before.get('accountRoomKeys', {}));
+      return currentChatKey(after, after.get('accountRoomKeyGeneration', 0))
+        && (before.get('accountRoomKeyGeneration', 0) != before.get('roomKeyGeneration', 0)
+          || (!copies.removedKeys().hasAny(after.participantIds)
+            && (before.get('lastMessageId', '') == '' || copies.changedKeys().hasOnly([request.auth.uid]))))
+        && validAccountRoomKeys(after.accountRoomKeys, after.participantIds);
+    }
+
     match /conversations/{conversationId} {
       // Collection listeners must constrain participantIds to the authenticated UID.
       // Firestore rejects unfiltered and other-user queries because it cannot prove this predicate.
@@ -1032,46 +1111,7 @@ service cloud.firestore {
         && validConversation(request.resource.data,conversationId);
       allow update: if conversationParticipant(resource.data)
         && validConversation(request.resource.data,conversationId)
-        && request.resource.data.get('keyGeneration', 0) == resource.data.get('keyGeneration', 0)
-        && (keptChatKeyState(request.resource.data, resource.data) || completedChatKeyChange(request.resource.data, resource.data))
-        && (
-          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessage','lastMessageId','lastSenderUid','updatedAt'])
-            // An emptied id would make a chat with history look new and allow its keys to be reset.
-            && (request.resource.data.lastMessageId != '' || resource.data.get('lastMessageId', '') == ''))
-          || (!resource.data.keys().hasAny(['roomKeys','participantPublicKeys'])
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
-            && validConversationKeys(request.resource.data)
-            && changedKeysArePublished(request.resource.data, resource.data))
-          || (resource.data.keys().hasAll(['roomKeys','participantPublicKeys'])
-            && resource.data.participantPublicKeys != request.resource.data.participantPublicKeys
-            && otherRoomKeysKept(request.resource.data, resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
-            && validConversationKeys(request.resource.data)
-            && changedKeysArePublished(request.resource.data, resource.data))
-          || (resource.data.keys().hasAll(['roomKeys','participantPublicKeys'])
-            && (!resource.data.keys().hasAny(['lastMessageId']) || resource.data.lastMessageId == '')
-            && (!request.resource.data.keys().hasAny(['lastMessageId']) || request.resource.data.lastMessageId == '')
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','updatedAt'])
-            && validConversationKeys(request.resource.data)
-            && changedKeysArePublished(request.resource.data, resource.data))
-          || (completedChatKeyChange(request.resource.data, resource.data)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roomKeys','participantPublicKeys','roomKeyGeneration','keyHistory','accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
-            && validConversationKeys(request.resource.data)
-            && changedKeysArePublished(request.resource.data, resource.data)
-            && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
-            && validAccountRoomKeys(request.resource.data))
-          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountRoomKeys','accountRoomKeyGeneration','updatedAt'])
-            // Copies from before a key change, or in a chat with no messages, can all be replaced. Other current
-            // ones can be added to, not overwritten.
-            && currentChatKey(request.resource.data, request.resource.data.get('accountRoomKeyGeneration', 0))
-            && (resource.data.get('accountRoomKeyGeneration', 0) != resource.data.get('roomKeyGeneration', 0)
-              || (!request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
-                  .removedKeys().hasAny(request.resource.data.participantIds)
-                && (resource.data.get('lastMessageId', '') == ''
-                  || request.resource.data.accountRoomKeys.diff(resource.data.get('accountRoomKeys', {}))
-                    .changedKeys().hasOnly([request.auth.uid]))))
-            && validAccountRoomKeys(request.resource.data))
-        );
+        && allowedConversationChange(request.resource.data, resource.data, request.resource.data.diff(resource.data).affectedKeys());
       allow delete: if false;
 
       // The key copies that a key change replaced. Only the server writes them.
