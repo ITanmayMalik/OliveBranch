@@ -373,69 +373,6 @@ service cloud.firestore {
 
     }
 
-    function validProfile(p) {
-
-      return p.keys().hasAll(['username','fullName','affectedNames','dob','language','situation','region','triggerHash','contacts'])
-
-        && p.keys().hasOnly(['username','fullName','affectedNames','abuserName','dob','language','situation','region','triggerHash','contacts','address','role','coverType','cover_app','email','emailCommunicationConsent','phone'])
-
-        && p.username is string && p.username.matches('[a-z0-9_]{3,30}')
-
-        && validMessagingEmail(p.username)
-
-        && p.fullName is string && p.fullName.size() > 0 && p.fullName.size() <= 120
-
-        && p.affectedNames is string && p.affectedNames.size() <= 500
-
-        && p.dob is string && p.dob.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
-
-        && p.language is string && p.language.size() > 0 && p.language.size() <= 60
-
-        && p.situation is string && p.situation.size() <= 2000
-
-        && p.region is string && p.region.size() <= 200
-
-        // The secret word that opens the app from a cover is checked on the phone only.
-        && p.triggerHash == ''
-
-        && (!('role' in p) || p.role in ['USER','SAFE_CONTACT']
-          || (p.role in ['STAFF','ADMIN'] && p.role == request.auth.token.role))
-
-        && (!('cover_app' in p) || (p.cover_app is string && p.cover_app.size() <= 64))
-
-        && (!('coverType' in p) || (p.coverType is string && p.coverType.size() <= 64))
-
-        && (!('abuserName' in p) || (p.abuserName is string && p.abuserName.size() <= 500))
-
-        && (!('phone' in p) || (p.phone is string && p.phone.size() <= 40))
-
-        && (!('email' in p) || (p.email is string && p.email.size() <= 254))
-
-        && (!('emailCommunicationConsent' in p) || p.emailCommunicationConsent is bool)
-
-        && (!('address' in p) || validAddress(p.address))
-
-        && p.contacts is list && p.contacts.size() <= 25
-
-        && contactAt(p.contacts,0) && contactAt(p.contacts,1) && contactAt(p.contacts,2)
-
-        && contactAt(p.contacts,3) && contactAt(p.contacts,4) && contactAt(p.contacts,5)
-
-        && contactAt(p.contacts,6) && contactAt(p.contacts,7) && contactAt(p.contacts,8)
-
-        && contactAt(p.contacts,9) && contactAt(p.contacts,10) && contactAt(p.contacts,11)
-
-        && contactAt(p.contacts,12) && contactAt(p.contacts,13) && contactAt(p.contacts,14)
-
-        && contactAt(p.contacts,15) && contactAt(p.contacts,16) && contactAt(p.contacts,17)
-
-        && contactAt(p.contacts,18) && contactAt(p.contacts,19) && contactAt(p.contacts,20)
-
-        && contactAt(p.contacts,21) && contactAt(p.contacts,22) && contactAt(p.contacts,23)
-
-        && contactAt(p.contacts,24);
-
-    }
 
     // Fitness history and goals are private to the signed-in profile. Deletions use tombstones for offline sync.
     match /users/{uid}/fitness/{entryId} {
@@ -456,13 +393,8 @@ service cloud.firestore {
 
       allow list: if false;
 
-      allow create: if owner(uid) && validProfile(request.resource.data)
-        && request.resource.data.username.matches('[a-z0-9_]{8,24}');
-
-      allow update: if owner(uid) && unlocked() && validProfile(request.resource.data)
-
-        && request.resource.data.username == resource.data.username;
-
+      // No app writes a profile here, and it would be stored readable.
+      allow create, update: if false;
       allow delete: if owner(uid) && unlocked();
 
     }
