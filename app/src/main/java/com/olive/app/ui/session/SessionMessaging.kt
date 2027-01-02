@@ -32,6 +32,7 @@ import com.olive.app.data.account.AccountPolicy
 import com.olive.app.data.account.AccountRole
 import com.olive.app.security.InputPolicy
 import com.olive.app.data.account.UserProfile
+import com.olive.app.data.account.openedWith
 import com.olive.app.data.messaging.MessageSendWorker
 import com.olive.app.data.messaging.MessagingRepository
 import com.olive.app.ui.shared.ResourceText
@@ -507,7 +508,7 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
             }
 
             // A new account has no profile to download yet.
-            val profile = if (creatingIdentity) null else loadProfile(identity)
+            var profile = if (creatingIdentity) null else loadProfile(identity)
             if (runtime.epoch != sessionVersion) return@runOperation
             if (!validateAccountRole(profile, create)) return@runOperation
 
@@ -530,6 +531,12 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
                     // Existing accounts can sign in even when a legacy key cannot be migrated on this device.
                 }
                 if (runtime.epoch != sessionVersion) return@runOperation
+                // On a new phone the key is restored only now, so the first download had no private details.
+                if (profile?.privateLocked == true) {
+                    profile = reloadLockedProfile(identity) ?: profile
+                    if (runtime.epoch != sessionVersion) return@runOperation
+                    runtime.pendingProfile = profile
+                }
             }
             openNextScreen(identity, profile)
         }
@@ -659,11 +666,20 @@ internal class SessionAccountSignIn(private val runtime: SessionRuntime) {
     private suspend fun loadProfile(identity: AccountIdentity): UserProfile? {
         val remote = runtime.accounts.profile(identity)
         return withContext(Dispatchers.IO) {
-            if (runtime.store.pendingSync(identity.uid)) runtime.store.profile(identity.uid)
+            if (runtime.store.pendingSync(identity.uid)) runtime.store.profile(identity.uid).openedWith(remote)
             // The account never holds the secret word, so signing in again uses the one chosen on this phone.
             else remote?.takeIf { it.role == AccountRole.USER && it.triggerHash.isBlank() }
                 ?.copy(triggerHash = runtime.store.savedTrigger(identity.uid)) ?: remote
         }
+    }
+
+    /** Downloads the profile again, or returns null when that fails, so that sign in goes on. */
+    private suspend fun reloadLockedProfile(identity: AccountIdentity): UserProfile? = try {
+        withTimeoutOrNull(10_000) { loadProfile(identity) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     /**

@@ -599,8 +599,15 @@ class SecureChatRepository(
         deliverWithShare(prepareOutgoingMessage(conversationId, sender, text, roomKey), share)
     }
 
-    /** Re-encrypts an unsent record only after the server confirms its old attempt was never accepted. */
-    internal suspend fun refreshOutgoing(outgoing: OutgoingMessage): OutgoingMessage {
+    /**
+     * Re-encrypts an unsent record only after the server confirms its old attempt was never accepted.
+     *
+     * @param completeKeyChange Finishes a pending key change, so a queued message does not wait for the chat to be opened.
+     */
+    internal suspend fun refreshOutgoing(
+        outgoing: OutgoingMessage,
+        completeKeyChange: suspend () -> Unit,
+    ): OutgoingMessage {
         val reference = firestore.collection("conversations").document(outgoing.conversationId)
         val snapshot = reference.get(Source.SERVER).await()
         if (outgoing.ownerUid !in (snapshot.get("participantIds") as? List<*>).orEmpty()) {
@@ -616,13 +623,29 @@ class SecureChatRepository(
             }
             return outgoing
         }
-        check(required == active) { "Conversation key change pending" }
-        val key = roomKeyAccess(outgoing.conversationId, outgoing.ownerUid, Source.SERVER)?.secretKey
+        // A closed chat takes no more messages, and its key change is never completed.
+        if (snapshot.get("closedAt") != null) throw MessageDeliveryRejected("PERMISSION_DENIED")
+        var key = roomKeyAccess(outgoing.conversationId, outgoing.ownerUid, Source.SERVER)?.secretKey
             ?: error("Conversation key unavailable")
-        check(key.chatGeneration == required) { "Conversation key changed" }
+        var generation = required
+        if (required != active) {
+            // Only a device that can open the current key gets here, so the change keeps the chat's history.
+            completeKeyChange()
+            val changed = reference.get(Source.SERVER).await()
+            generation = changed.getLong("keyGeneration") ?: 0L
+            check((changed.getLong("roomKeyGeneration") ?: 0L) == generation) { "Conversation key change pending" }
+            key = roomKeyAccess(outgoing.conversationId, outgoing.ownerUid, Source.SERVER)?.secretKey
+                ?: error("Conversation key unavailable")
+        }
+        check(key.chatGeneration == generation) { "Conversation key changed" }
         val body = EncryptionUtils.decryptText(outgoing.ciphertext, key.atGeneration(outgoing.keyGeneration))
         return outgoing.copy(ciphertext = EncryptionUtils.encryptText(body, key), keyGeneration = key.chatGeneration)
     }
+
+    /** Asks the server whether this message arrived. Fails when the server cannot be reached. */
+    internal suspend fun isStored(outgoing: OutgoingMessage): Boolean =
+        firestore.collection("conversations").document(outgoing.conversationId).collection("messages")
+            .document(outgoing.id).get(Source.SERVER).await().exists()
 
     /**
      * Sends a previously encrypted outbox record using its deterministic idempotency key.
@@ -649,10 +672,14 @@ class SecureChatRepository(
                 }
                 return@runTransaction
             }
+            val chat = transaction.get(conversation)
+            // A former member may hold an earlier key. The message stays queued until it uses the current one.
+            check((chat.getLong("keyGeneration") ?: 0L) == outgoing.keyGeneration &&
+                (chat.getLong("roomKeyGeneration") ?: 0L) == outgoing.keyGeneration) { "Conversation key changed" }
             // In a ticket the owner has a number for a name, so staff never receive the username.
             val ticketName = if (outgoing.conversationId.startsWith("support-") ||
                 outgoing.conversationId.startsWith("plan-consult-")
-            ) transaction.get(conversation).get("participantUsernames").cloudStringMap()?.get(outgoing.ownerUid) else null
+            ) chat.get("participantUsernames").cloudStringMap()?.get(outgoing.ownerUid) else null
             share?.invoke(transaction, "${outgoing.conversationId}~${outgoing.id}")
             transaction.set(message, mapOf(
                 "senderUid" to outgoing.ownerUid,

@@ -5,7 +5,7 @@ const {accountUsername} = require("./accountUsername");
 const {roleFromUser, text} = require("./accountPolicy");
 const {mergeFields} = require("./safetyPlanPolicy");
 const {isSealed, validEnvelope, validPublishedDetails, publishedDetails} = require("./sealedSection");
-const {safetyCaller, planReference, canEdit, canRead} = require("./safetyPlanAccess");
+const {safetyCaller, currentCaller, planReference, canEdit, canRead} = require("./safetyPlanAccess");
 const {accessLog} = require("./safetyPlanAccessLog");
 const {repairPlanTicket} = require("./supportTicketRepair");
 const {setStaffAvailability} = require("./staffShifts");
@@ -103,7 +103,7 @@ exports.safetyPlanSync = onCall({enforceAppCheck: true, invoker: "public"}, asyn
   });
 });
 exports.safetyPlanShareContacts = onCall({enforceAppCheck: true, invoker: "public"}, async (request) => {
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   const contacts = Array.isArray(request.data?.contacts) ? request.data.contacts : [];
   if (caller.role !== "USER" || contacts.length > 10) throw new HttpsError("permission-denied", "Owner only.");
   const clean = contacts.map((contact) => ({

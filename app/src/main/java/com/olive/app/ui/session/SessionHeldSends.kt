@@ -221,13 +221,22 @@ internal class SessionHeldSends(
         return true
     }
 
-    /** Throws away a waiting message that can no longer be sent. False when the id is not a waiting one. */
+    /** Throws away a waiting message. False when the id is not a waiting one, or it has just been queued to send. */
     suspend fun discard(id: String): Boolean {
         val uid = runtime.enrollment?.uid ?: return false
         val message = withContext(Dispatchers.IO) { runtime.messageOutbox.held(uid) }.firstOrNull { it.id == id }
             ?: return false
-        withContext(Dispatchers.IO) { runtime.messageOutbox.release(uid, id) }
+        // The same lock is held while a waiting message moves to the outbox.
+        val discarded = lock(message.conversationId).withLock {
+            withContext(Dispatchers.IO) {
+                val outbox = runtime.messageOutbox
+                val waiting = outbox.held(uid).any { it.id == id }
+                if (waiting) outbox.release(uid, id)
+                waiting && outbox.get(id) == null
+            }
+        }
         failed.remove(id)
+        if (!discarded) return false
         publish(message.conversationId, null)
         flush(message.conversationId)
         return true

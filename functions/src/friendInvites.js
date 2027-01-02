@@ -2,7 +2,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {randomInt, createHash} = require("node:crypto");
 const {db, auth, FieldValue} = require("./firebaseAdminClient");
-const {safetyCaller} = require("./safetyPlanAccess");
+const {currentCaller} = require("./safetyPlanAccess");
 const {roleFromUser} = require("./accountPolicy");
 const {finishPending, reopen} = require("./connections");
 const {cleanupRef, pending, blocksBetween} = require("./connectionState");
@@ -44,7 +44,7 @@ function active(invite, now) {
   return Boolean(invite && invite.expiresAt > now && !invite.claimedBy && !invite.revokedAt);
 }
 async function personalCaller(request) {
-  const caller = await safetyCaller(request);
+  const caller = await currentCaller(request);
   if (!["USER", "SAFE_CONTACT"].includes(caller.role)) {
     throw new HttpsError("permission-denied", "Invitations are for users and safe contacts.");
   }

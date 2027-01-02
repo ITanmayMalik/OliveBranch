@@ -114,7 +114,10 @@ class OutgoingMessageModelsTest {
         assertFalse(canManuallyRetryMessage(MessageDeliveryStatus.FAILED_PERMANENT))
         assertFalse(canManuallyRetryMessage(MessageDeliveryStatus.SENDING))
         assertTrue(canDiscardFailedMessage(MessageDeliveryStatus.FAILED_PERMANENT))
-        assertFalse(canDiscardFailedMessage(MessageDeliveryStatus.FAILED_RETRYABLE))
+        assertTrue(canDiscardFailedMessage(MessageDeliveryStatus.FAILED_RETRYABLE))
+        assertTrue(canDiscardFailedMessage(MessageDeliveryStatus.QUEUED))
+        assertFalse(canDiscardFailedMessage(MessageDeliveryStatus.SENDING))
+        assertFalse(canDiscardFailedMessage(MessageDeliveryStatus.SENT))
     }
 
     @Test

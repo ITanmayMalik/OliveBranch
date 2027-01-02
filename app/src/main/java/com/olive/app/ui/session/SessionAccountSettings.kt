@@ -716,6 +716,7 @@ internal class SessionSettings(private val runtime: SessionRuntime) {
         if (previous != null && (previous.protectionId != record.protectionId || previous.version != record.version)) {
             withContext(Dispatchers.IO) { protector.forget(previous) }
         }
+        if (runtime.enrollment?.uid == uid) runtime.scope.launch { openLockedProfile(runtime, uid) }
     }
 
     /**

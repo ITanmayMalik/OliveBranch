@@ -71,6 +71,15 @@ internal fun UserProfile.keepingPrivate(previous: UserProfile?) =
     if (!privateLocked || previous == null) this
     else withParts(overlay(previous.privateParts(), privateParts())).copy(privateLocked = previous.privateLocked)
 
+/** Shows what this phone already knew, but stays locked, so an upload still merges with the details in the account. */
+internal fun UserProfile.withPrivateFrom(previous: UserProfile?) =
+    if (!privateLocked || previous == null) this else keepingPrivate(previous).copy(privateLocked = true)
+
+/** Fills in a locked profile from an opened copy. What was typed on this phone while it was locked wins. */
+internal fun UserProfile.openedWith(opened: UserProfile?) =
+    if (!privateLocked || opened == null || opened.privateLocked) this
+    else withParts(overlay(opened.privateParts(), privateParts())).copy(privateLocked = false)
+
 private fun envelope(value: JsonObject?): String? = runCatching {
     val saved = requireNotNull(value)
     require(saved["version"]?.jsonPrimitive?.intOrNull == 1)

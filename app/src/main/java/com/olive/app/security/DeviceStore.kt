@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.olive.app.R
 import com.olive.app.data.account.keepingPrivate
+import com.olive.app.data.account.openedWith
+import com.olive.app.data.account.withPrivateFrom
 import com.olive.app.data.account.AccountIdentity
 import com.olive.app.data.news.NewsArticle
 import org.json.JSONArray
@@ -98,7 +100,7 @@ class DeviceStore internal constructor(
                     .put("role", profile.role.name)
                     .put("failures", 0)
             )
-            root.child("profiles").put(identity.uid, profile.toJson())
+            root.child("profiles").put(identity.uid, profile.withPrivateFrom(savedProfile(root, identity.uid)).toJson())
             root.put("activeUid", identity.uid)
         }
         recordSettings(
@@ -164,7 +166,7 @@ class DeviceStore internal constructor(
                     .put("entryMethod", SafeEntryMethod.DEVICE_LOCK.name)
                     .put("deviceLockGrant", grant).put("failures", 0)
             )
-            root.child("profiles").put(identity.uid, profile.toJson())
+            root.child("profiles").put(identity.uid, profile.withPrivateFrom(savedProfile(root, identity.uid)).toJson())
             root.put("activeUid", identity.uid)
         }
         return DeviceEnrollment(
@@ -220,7 +222,7 @@ class DeviceStore internal constructor(
                 identity.uid, JSONObject()
                     .put("triggerHash", "").put("role", profile.role.name).put("failures", 0)
             )
-            root.child("profiles").put(identity.uid, profile.toJson())
+            root.child("profiles").put(identity.uid, profile.withPrivateFrom(savedProfile(root, identity.uid)).toJson())
             root.put("activeUid", identity.uid)
         }
         return DeviceEnrollment(identity.uid, "", profile.role, hasAppPin = false)
@@ -366,12 +368,38 @@ class DeviceStore internal constructor(
     ) {
         vault.update { root ->
             // Details this phone already opened are kept, so an SOS report still has them offline.
-            val previous = root.optJSONObject("profiles")?.optJSONObject(uid)
-                ?.let { runCatching { UserProfile.fromJson(it) }.getOrNull() }
+            val previous = savedProfile(root, uid)
             root.child("profiles").put(uid, profile.keepingPrivate(previous).toJson())
             root.child("pendingSync").put(uid, pending)
         }
         audit?.let { recordSettings(uid, it) }
+    }
+
+    private fun savedProfile(root: JSONObject, uid: String): UserProfile? =
+        root.optJSONObject("profiles")?.optJSONObject(uid)?.let { runCatching { UserProfile.fromJson(it) }.getOrNull() }
+
+    /**
+     * Saves a downloaded profile, so an SOS report has its private details. An edit that still waits to be uploaded
+     * is kept, and only its locked details are filled in. The cover and the secret word of this phone stay as they are.
+     *
+     * @param uid Account whose saved profile is updated.
+     * @param cloud Profile downloaded from the account.
+     * @return The saved profile, or null when nothing was changed.
+     */
+    internal fun cacheSyncedProfile(uid: String, cloud: UserProfile): UserProfile? {
+        var saved: UserProfile? = null
+        vault.update { root ->
+            val previous = savedProfile(root, uid) ?: return@update
+            val next = if (root.optJSONObject("pendingSync")?.optBoolean(uid) != true) {
+                cloud.withPrivateFrom(previous)
+                    .copy(coverType = previous.coverType, triggerHash = previous.triggerHash)
+            } else {
+                previous.openedWith(cloud).takeIf { it != previous } ?: return@update
+            }
+            root.child("profiles").put(uid, next.toJson())
+            saved = next
+        }
+        return saved
     }
 
     /**
@@ -410,7 +438,7 @@ class DeviceStore internal constructor(
         vault.update { root ->
             root.getJSONObject("enrollments").getJSONObject(uid)
                 .put("triggerHash", profile.triggerHash)
-            root.child("profiles").put(uid, profile.toJson())
+            root.child("profiles").put(uid, profile.keepingPrivate(savedProfile(root, uid)).toJson())
             root.child("pendingSync").put(uid, pending)
         }
         audit?.let { recordSettings(uid, it) }

@@ -4,7 +4,7 @@ const {onDocumentWritten, onDocumentCreated} = require("firebase-functions/v2/fi
 const {db, messaging, FieldValue} = require("./firebaseAdminClient");
 const {listEveryUser, readProfile} = require("./accountStorage");
 const {staffEligible, chooseStaff} = require("./safetyPlanPolicy");
-const {safetyCaller} = require("./safetyPlanAccess");
+const {safetyCaller, currentCaller} = require("./safetyPlanAccess");
 const {saveSupportConversation, supportConversationId, SUPPORT, eligibleStaffCandidates} =
   require("./supportGroups");
 const {reserveSupportTicketNumber} = require("./supportTicketNumbers");
@@ -69,7 +69,8 @@ async function candidates() {
 
 // Starts or cancels a user's regular support ticket independently of consultations.
 exports.staffSupportRequest = onCall({enforceAppCheck: true, invoker: "public"}, async request => {
-  const caller = await safetyCaller(request);
+  // Asking for support is never refused here. Ending it needs a current session.
+  const caller = await (request.data?.action === "stop" ? currentCaller : safetyCaller)(request);
   const action = request.data?.action;
   if (caller.role !== "USER" || !["request", "stop"].includes(action)) {
     throw new HttpsError("permission-denied", "Owner only.");

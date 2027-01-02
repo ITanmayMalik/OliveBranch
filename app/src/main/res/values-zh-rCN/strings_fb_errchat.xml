@@ -64,4 +64,6 @@
     <string name="fb_errchat_upload_rejected">文件类型或大小不允许。请另选。</string>
     <string name="fb_errchat_upload">文件未上传。</string>
     <string name="fb_errchat_upload_retry">尚未上传，正在重试。</string>
+    <string name="fb_errchat_delete_already_sent">未删除。消息已发送</string>
+    <string name="fb_errchat_delete_maybe_sent">未删除。消息可能已发送。请检查网络，2 分钟后再试</string>
 </resources>

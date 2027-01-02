@@ -75,15 +75,37 @@ class ChatKeyHistoryTest {
             val old = repository.ensureRoomKey(chat, "owner", keys)
             val outgoing = prepareOutgoingMessage("chat", com.olive.app.data.account.AccountIdentity("owner", "owner_name"), "Queued", old, "stable-id", 123)
             transport.records["conversations/chat"] = transport.records.getValue("conversations/chat") + ("keyGeneration" to 1L)
-            assertThrows(IllegalStateException::class.java) { runBlocking { repository.refreshOutgoing(outgoing) } }
-            val current = repository.ensureRoomKey(chat, "owner", keys)
-            val refreshed = repository.refreshOutgoing(outgoing)
+            // Without a completed change nothing is re-encrypted, and the old key is refused even if it is sent directly.
+            assertThrows(IllegalStateException::class.java) { runBlocking { repository.refreshOutgoing(outgoing) { } } }
+            val stale = assertThrows(IllegalStateException::class.java) { runBlocking { repository.deliver(outgoing) } }
+            assertFalse(messageDeliveryFailure(stale).permanent)
+            assertFalse("conversations/chat/messages/stable-id" in transport.records)
+            val refreshed = repository.refreshOutgoing(outgoing) { repository.ensureRoomKey(chat, "owner", keys) }
+            val current = repository.existingRoomKey("chat", "owner")!!
+            assertFalse(old.encoded.contentEquals(current.encoded))
             assertEquals(outgoing.id, refreshed.id)
             assertEquals(outgoing.clientSentAt, refreshed.clientSentAt)
             assertEquals(1L, refreshed.keyGeneration)
             assertEquals("Queued", EncryptionUtils.decryptText(refreshed.ciphertext, current))
             transport.records["conversations/chat/messages/stable-id"] = mapOf("senderUid" to "owner", "ciphertext" to outgoing.ciphertext, "clientSentAt" to 123L)
-            assertEquals(outgoing, repository.refreshOutgoing(outgoing))
+            assertEquals(outgoing, repository.refreshOutgoing(outgoing) { fail("An accepted message needs no key change") })
+        }
+    }
+
+    @Test fun aPendingChangeIsNotCompletedForAClosedChatOrByADeviceWithoutTheKey() = runBlocking<Unit> {
+        TestAndroidKeyStore.install().use {
+            val transport = FirestoreTestDriver()
+            val repository = SecureChatRepository(transport.db) { }
+            val outgoing = prepareOutgoingMessage("chat", com.olive.app.data.account.AccountIdentity("owner", "owner_name"),
+                "Queued", EncryptionUtils.generateSymmetricKey(), "stable-id", 123)
+            val pending = mapOf("participantIds" to listOf("owner", "friend"), "keyGeneration" to 1L)
+            fun refresh() = assertThrows(IllegalStateException::class.java) {
+                runBlocking { repository.refreshOutgoing(outgoing) { throw AssertionError("The change must not start") } }
+            }
+            transport.records["conversations/chat"] = pending
+            assertFalse(messageDeliveryFailure(refresh()).permanent)
+            transport.records["conversations/chat"] = pending + ("closedAt" to 5L)
+            assertTrue(messageDeliveryFailure(refresh()).permanent)
         }
     }
 

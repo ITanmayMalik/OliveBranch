@@ -160,6 +160,37 @@ describe("pending emergency alerts", () => {
     expect(status).toMatchObject({ alert: "sent" });
   });
 
+  it.each([
+    ["SOS", () => sendEmergency(material())],
+    ["the PIN screen's leaf", () => raiseLockedEmergency("one")],
+    ["Try again", () => retryEmergency("one")],
+  ])("restarts the age limit of an unsent alert when the person presses %s", async (_name, press) => {
+    mocks.callable.mockImplementation(lost);
+    await sendEmergency(material());
+    const id = stored()!.id;
+    await vi.advanceTimersByTimeAsync(SOS_AUTO_SEND_LIMIT_MS - 60_000);
+    await press();
+    await vi.advanceTimersByTimeAsync(SOS_AUTO_SEND_LIMIT_MS - 60_000);
+    expect(status).toMatchObject({ id, alert: "waiting" });
+    const sent = starts().length;
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(starts().length).toBeGreaterThan(sent);
+    expect(status).toMatchObject({ id, alert: "expired" });
+    expect(new Set(starts().map(([, data]) => (data as { id: string }).id))).toEqual(new Set([id]));
+  });
+
+  it("does not let a restarted limit raise a second alert after the first was sent", async () => {
+    mocks.rows.set("pending-emergency:one", {
+      id: "saved-id", uid: "one", createdAt: Date.now() - SOS_AUTO_SEND_LIMIT_MS - 60_000, requestedAt: Date.now() - 120_000,
+      again: true, alert: "sent", attempted: true, location: "failed", pdf: "pending",
+    });
+    mocks.callable.mockImplementation(async () => ({ data: { closed: true } }));
+    await resumeEmergency("one");
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(starts()).toHaveLength(1);
+    expect(stored()).toBeUndefined();
+  });
+
   it.each(["permission-denied", "invalid-argument"])("stops retrying after %s", async (code) => {
     mocks.callable.mockRejectedValue({ code: `functions/${code}` });
     expect(await sendEmergency(material())).toMatchObject({ alert: "refused", unconfirmed: false });

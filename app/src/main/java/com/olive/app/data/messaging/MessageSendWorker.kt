@@ -43,6 +43,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.crypto.SecretKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
@@ -66,7 +67,7 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
         val ownerUid = inputData.getString(OWNER_UID) ?: return Result.failure()
         val conversationId = inputData.getString(CONVERSATION_ID) ?: return Result.failure()
         val delivery = OutgoingDeliveryDispatcher(
-            deliverText = repository::deliver,
+            deliverText = { message -> retryIfChatChanged(message) { repository.deliver(message) } },
             deliverAttachment = ::deliverAttachment,
         )
         val outcome = MessageQueueDrainer(
@@ -74,12 +75,12 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
             activeOwnerUid = { FirebaseAuth.getInstance().currentUser?.uid },
             deliver = { message ->
                 conversations.prepareChatKeyChange(message.conversationId)
-                val refreshed = repository.refreshOutgoing(message)
+                val refreshed = repository.refreshOutgoing(message) { completeKeyChange(message) }
                 val persisted = store.updateIfPresent(message.id) { current ->
                     if (current.ciphertext != message.ciphertext || current.keyGeneration != message.keyGeneration) current
                     else refreshed.copy(status = current.status, attemptCount = current.attemptCount, failureCode = current.failureCode)
                 }
-                if (persisted != null) delivery.deliver(persisted)
+                if (persisted != null) recordingAttempt(store, persisted, send = delivery::deliver)
             },
             classifyFailure = ::messageDeliveryFailure,
             reportFailure = ::reportMessageDeliveryFailure,
@@ -88,6 +89,51 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
             MessageDrainOutcome.COMPLETE -> Result.success()
             MessageDrainOutcome.RETRY -> Result.retry()
             MessageDrainOutcome.BLOCKED -> Result.failure()
+        }
+    }
+
+    /**
+     * Publishes the new key after a membership change. Nothing has been sent yet, so any failure here is temporary.
+     *
+     * @param message Queued message whose chat has a pending key change.
+     */
+    private suspend fun completeKeyChange(message: OutgoingMessage) {
+        try {
+            val saved = checkNotNull(conversations.getConversation(message.conversationId)) { "Conversation unavailable" }
+            val conversation = if (saved.type == "SUPPORT") {
+                saved.copy(participantUsernames = conversations.prepareTicketParticipantNames(saved.id))
+            } else saved
+            val keys = conversations.participantPublicKeys(conversation, message.ownerUid)
+            repository.ensureRoomKey(conversation, message.ownerUid, keys)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            throw IllegalStateException("Conversation key change pending", failure)
+        }
+    }
+
+    /**
+     * Keeps a message queued when it was refused only because the chat's key or members changed while it was sent.
+     *
+     * @param members Members the message was prepared for, or null when only the key matters.
+     */
+    private suspend fun retryIfChatChanged(
+        message: OutgoingMessage,
+        members: Set<String>? = null,
+        send: suspend () -> Unit,
+    ) {
+        try {
+            send()
+        } catch (failure: Exception) {
+            if (failure is CancellationException ||
+                messageDeliveryFailure(failure).code !in setOf("PERMISSION_DENIED", "FAILED_PRECONDITION")
+            ) throw failure
+            val current = conversations.getConversation(message.conversationId)
+            if (current != null && message.ownerUid in current.participantIds &&
+                (current.keyGeneration != message.keyGeneration || current.roomKeyGeneration != message.keyGeneration ||
+                    members != null && members != current.participantIds.toSet())
+            ) throw IllegalStateException("Conversation changed while sending", failure)
+            throw failure
         }
     }
 
@@ -122,17 +168,26 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
             if (message.ownerUid !in conversation.participantIds) {
                 throw AttachmentDeliveryRejected("PERMISSION_DENIED")
             }
+            var lookupFailure: Exception? = null
             val usernames = if (conversation.type == "SUPPORT") {
-                conversation.participantUsernames +
-                    runCatching { conversations.prepareTicketParticipantNames(conversation.id) }.getOrDefault(emptyMap())
+                conversation.participantUsernames + try {
+                    conversations.prepareTicketParticipantNames(conversation.id)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    lookupFailure = failure
+                    emptyMap()
+                }
             } else conversation.participantUsernames
             val recipients = conversation.participantIds.filter { it != message.ownerUid }.associateWith { uid ->
                 usernames[uid]?.takeIf(String::isNotBlank)
-                    ?: throw AttachmentDeliveryRejected("RECIPIENT_UNAVAILABLE")
+                    ?: throw (lookupFailure ?: AttachmentDeliveryRejected("RECIPIENT_UNAVAILABLE"))
             }
             if (recipients.isEmpty()) throw AttachmentDeliveryRejected("RECIPIENT_UNAVAILABLE")
             val document = documents.getFor(message.ownerUid, mediaId)
-            documents.shareInChat(document, message, recipients)
+            retryIfChatChanged(message, conversation.participantIds.toSet()) {
+                documents.shareInChat(document, message, recipients)
+            }
         } catch (failure: GeneralSecurityException) {
             throw attachmentKeyUnavailable(failure)
         }
@@ -206,8 +261,9 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
                 .setConstraints(
                     Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
                 )
+                // Retries never stop, so the wait grows slowly instead of doubling up to hours.
                 .setBackoffCriteria(
-                    BackoffPolicy.EXPONENTIAL,
+                    BackoffPolicy.LINEAR,
                     10L,
                     TimeUnit.SECONDS,
                 )
@@ -223,7 +279,10 @@ class MessageSendWorker(context: Context, parameters: WorkerParameters) :
         fun enqueuePending(context: Context, ownerUid: String) {
             val store = MessageOutboxStore(context)
             store.drainableConversationIds(ownerUid).forEach { conversationId ->
-                store.head(ownerUid, conversationId)?.let { enqueue(context, it) }
+                store.head(ownerUid, conversationId)?.let {
+                    // A failed head is only waiting for its next attempt, so opening the app tries it now.
+                    if (it.status == MessageDeliveryStatus.FAILED_RETRYABLE) retryNow(context, it) else enqueue(context, it)
+                }
             }
         }
 
@@ -319,12 +378,12 @@ internal fun canManuallyRetryMessage(status: MessageDeliveryStatus) =
     status in setOf(MessageDeliveryStatus.QUEUED, MessageDeliveryStatus.FAILED_RETRYABLE)
 
 /**
- * Checks whether the caller can discard failed message.
+ * Checks whether the sender can ask to delete a message that is not being sent right now.
  *
- * @return True when can discard failed message.
+ * @return True when the message is queued, retrying or refused.
  */
 internal fun canDiscardFailedMessage(status: MessageDeliveryStatus) =
-    status == MessageDeliveryStatus.FAILED_PERMANENT
+    status == MessageDeliveryStatus.FAILED_PERMANENT || canManuallyRetryMessage(status)
 
 /**
  * Durable client side record for one encrypted message.
@@ -346,6 +405,8 @@ data class OutgoingMessage(
     val failureCode: String? = null,
     val attachment: OutgoingAttachment? = null,
     val keyGeneration: Long = 0L,
+    /** When an upload last ran, or 0 while nothing has left this phone. */
+    val lastAttemptAt: Long = 0L,
 ) {
     init {
         require(id.isNotBlank() && ownerUid.isNotBlank() && conversationId.isNotBlank())
@@ -547,7 +608,8 @@ internal data class MessageDeliveryFailure(
 
 /**
  * Delivers ciphertext in persisted sequence order. A failed head remains the queue barrier, so a
- * later message can never be attempted first after reconnection or process restart.
+ * later message can never be attempted first after reconnection or process restart. Only a refusal
+ * that cannot succeed later becomes permanent.
  */
 internal class MessageQueueDrainer(
     private val store: MessageOutboxStore,
@@ -556,12 +618,7 @@ internal class MessageQueueDrainer(
     private val classifyFailure: (Throwable) -> MessageDeliveryFailure,
     private val reportFailure: (OutgoingMessage, MessageDeliveryFailure, Throwable, Boolean) -> Unit =
         { _, _, _, _ -> },
-    private val maxAutomaticAttempts: Int = 6,
 ) {
-    init {
-        require(maxAutomaticAttempts > 0)
-    }
-
     /**
      * Computes drain.
      *
@@ -570,58 +627,65 @@ internal class MessageQueueDrainer(
      */
     suspend fun drain(ownerUid: String, conversationId: String): MessageDrainOutcome {
         while (true) {
-            val head = store.head(ownerUid, conversationId) ?: return MessageDrainOutcome.COMPLETE
-            if (head.status == MessageDeliveryStatus.FAILED_PERMANENT) {
-                return MessageDrainOutcome.BLOCKED
-            }
-            if (activeOwnerUid() != ownerUid) {
-                store.updateIfPresent(head.id) {
-                    it.copy(
-                        status = MessageDeliveryStatus.FAILED_RETRYABLE,
-                        failureCode = "ACCOUNT_UNAVAILABLE",
-                    )
-                }
-                return MessageDrainOutcome.RETRY
-            }
-
-            // A message removed in the meantime is skipped.
-            val sending = store.updateIfPresent(head.id) {
-                it.copy(
-                    status = MessageDeliveryStatus.SENDING,
-                    attemptCount = it.attemptCount + 1,
-                    failureCode = null,
-                )
-            } ?: continue
-            try {
-                deliver(sending)
-                store.updateIfPresent(sending.id) {
-                    it.copy(status = MessageDeliveryStatus.SENT, failureCode = null)
-                }
-            } catch (cancelled: CancellationException) {
-                // Being stopped is not a failed attempt. A newer drain that already took this message is left alone.
-                store.updateIfPresent(sending.id) {
-                    if (it.status != MessageDeliveryStatus.SENDING || it.attemptCount != sending.attemptCount) it
-                    else it.copy(status = MessageDeliveryStatus.QUEUED, attemptCount = it.attemptCount - 1)
-                }
-                throw cancelled
-            } catch (failure: Exception) {
-                val deliveryFailure = classifyFailure(failure)
-                val permanent = deliveryFailure.permanent ||
-                        sending.attemptCount >= maxAutomaticAttempts
-                reportFailure(sending, deliveryFailure, failure, permanent)
-                store.updateIfPresent(sending.id) {
-                    it.copy(
-                        status = if (permanent) {
-                            MessageDeliveryStatus.FAILED_PERMANENT
-                        } else {
-                            MessageDeliveryStatus.FAILED_RETRYABLE
-                        },
-                        failureCode = deliveryFailure.code,
-                    )
-                } ?: continue
-                return if (permanent) MessageDrainOutcome.BLOCKED else MessageDrainOutcome.RETRY
-            }
+            // A delete waits for this lock to be free, so it never overlaps a send.
+            deliveryLock(ownerUid, conversationId).withLock { deliverHead(ownerUid, conversationId) }?.let { return it }
         }
+    }
+
+    /** Sends the first unresolved message. Returns null when the next one can follow. */
+    private suspend fun deliverHead(ownerUid: String, conversationId: String): MessageDrainOutcome? {
+        val head = store.head(ownerUid, conversationId) ?: return MessageDrainOutcome.COMPLETE
+        if (head.status == MessageDeliveryStatus.FAILED_PERMANENT) {
+            return MessageDrainOutcome.BLOCKED
+        }
+        if (activeOwnerUid() != ownerUid) {
+            store.updateIfPresent(head.id) {
+                it.copy(
+                    status = MessageDeliveryStatus.FAILED_RETRYABLE,
+                    failureCode = "ACCOUNT_UNAVAILABLE",
+                )
+            }
+            return MessageDrainOutcome.RETRY
+        }
+
+        // A message removed in the meantime is skipped.
+        val sending = store.updateIfPresent(head.id) {
+            it.copy(
+                status = MessageDeliveryStatus.SENDING,
+                attemptCount = it.attemptCount + 1,
+                failureCode = null,
+            )
+        } ?: return null
+        try {
+            deliver(sending)
+            store.updateIfPresent(sending.id) {
+                it.copy(status = MessageDeliveryStatus.SENT, failureCode = null)
+            }
+        } catch (cancelled: CancellationException) {
+            // Being stopped is not a failed attempt. A newer drain that already took this message is left alone.
+            store.updateIfPresent(sending.id) {
+                if (it.status != MessageDeliveryStatus.SENDING || it.attemptCount != sending.attemptCount) it
+                else it.copy(status = MessageDeliveryStatus.QUEUED, attemptCount = it.attemptCount - 1)
+            }
+            throw cancelled
+        } catch (failure: Exception) {
+            val deliveryFailure = classifyFailure(failure)
+            // A temporary failure stays retryable however long it lasts.
+            val permanent = deliveryFailure.permanent
+            reportFailure(sending, deliveryFailure, failure, permanent)
+            store.updateIfPresent(sending.id) {
+                it.copy(
+                    status = if (permanent) {
+                        MessageDeliveryStatus.FAILED_PERMANENT
+                    } else {
+                        MessageDeliveryStatus.FAILED_RETRYABLE
+                    },
+                    failureCode = deliveryFailure.code,
+                )
+            } ?: return null
+            return if (permanent) MessageDrainOutcome.BLOCKED else MessageDrainOutcome.RETRY
+        }
+        return null
     }
 }
 

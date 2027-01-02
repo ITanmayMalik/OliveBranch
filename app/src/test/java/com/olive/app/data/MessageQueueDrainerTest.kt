@@ -7,6 +7,11 @@ import com.olive.app.data.messaging.MessageOutboxStore
 import com.olive.app.data.messaging.MessageOutboxVault
 import com.olive.app.data.messaging.MessageQueueDrainer
 import com.olive.app.data.messaging.OutgoingMessage
+import com.olive.app.data.messaging.SEND_SETTLE_MS
+import com.olive.app.data.messaging.UnsentDeleteResult
+import com.olive.app.data.messaging.canManuallyRetryMessage
+import com.olive.app.data.messaging.deleteUnsent
+import com.olive.app.data.messaging.recordingAttempt
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -135,23 +140,26 @@ class MessageQueueDrainerTest {
     }
 
     @Test
-    fun `persisted attempt limit converts repeated temporary failure into barrier`() = runBlocking {
+    fun `a long outage never makes a message permanent and later ones follow in order`() = runBlocking {
         val store = storeWithMessages(2)
-        repeat(5) {
+        repeat(20) {
             assertEquals(
                 MessageDrainOutcome.RETRY,
                 drainer(store) { throw TemporaryDeliveryFailure() }.drain(OWNER, CONVERSATION),
             )
         }
 
-        assertEquals(
-            MessageDrainOutcome.BLOCKED,
-            drainer(store) { throw TemporaryDeliveryFailure() }.drain(OWNER, CONVERSATION),
-        )
         val head = checkNotNull(store.head(OWNER, CONVERSATION))
-        assertEquals(6, head.attemptCount)
-        assertEquals(MessageDeliveryStatus.FAILED_PERMANENT, head.status)
-        assertEquals(MessageDeliveryStatus.QUEUED, store.all(OWNER).last().status)
+        assertEquals(20, head.attemptCount)
+        assertEquals(MessageDeliveryStatus.FAILED_RETRYABLE, head.status)
+        assertTrue(canManuallyRetryMessage(head.status))
+        assertEquals(setOf(CONVERSATION), store.drainableConversationIds(OWNER))
+        val delivered = mutableListOf<Long>()
+        assertEquals(
+            MessageDrainOutcome.COMPLETE,
+            drainer(store) { delivered += it.clientSequence }.drain(OWNER, CONVERSATION),
+        )
+        assertEquals(listOf(1L, 2L), delivered)
     }
 
     @Test
@@ -261,6 +269,52 @@ class MessageQueueDrainerTest {
             assertEquals(listOf("message-0", "message-1"), delivered)
             assertEquals(listOf("message-1"), store.all(OWNER).map { it.id })
         }
+    }
+
+    @Test
+    fun `a retrying message that never left the phone is deleted offline and the next one is sent`() = runBlocking {
+        val store = storeWithMessages(2)
+        drainer(store) { throw TemporaryDeliveryFailure() }.drain(OWNER, CONVERSATION)
+        assertEquals(UnsentDeleteResult.DELETED, deleteUnsent(store, OWNER, "message-0") { error("Nothing to ask") })
+        val delivered = mutableListOf<String>()
+        drainer(store) { delivered += it.id }.drain(OWNER, CONVERSATION)
+        assertEquals(listOf("message-1"), delivered)
+    }
+
+    @Test
+    fun `a message cannot be deleted while it is being sent`() = runBlocking {
+        val store = storeWithMessages(1)
+        drainer(store) {
+            assertEquals(UnsentDeleteResult.MAYBE_SENT, deleteUnsent(store, OWNER, it.id) { false })
+        }.drain(OWNER, CONVERSATION)
+        assertEquals(MessageDeliveryStatus.SENT, store.get("message-0")?.status)
+        assertEquals(UnsentDeleteResult.ALREADY_SENT, deleteUnsent(store, OWNER, "message-0") { false })
+    }
+
+    @Test
+    fun `after an unanswered upload a message is deleted only when the server surely does not have it`() = runBlocking {
+        val store = storeWithMessages(1)
+        drainer(store) { sent ->
+            recordingAttempt(store, sent, { 1_000L }) { throw TemporaryDeliveryFailure() }
+        }.drain(OWNER, CONVERSATION)
+        suspend fun delete(at: Long, server: suspend (OutgoingMessage) -> Boolean) =
+            deleteUnsent(store, OWNER, "message-0", { at }, server)
+        val later = 1_000L + SEND_SETTLE_MS
+        assertEquals(UnsentDeleteResult.MAYBE_SENT, delete(later) { throw TemporaryDeliveryFailure() })
+        assertEquals(UnsentDeleteResult.MAYBE_SENT, delete(later - 1) { false })
+        assertEquals(MessageDeliveryStatus.FAILED_RETRYABLE, store.get("message-0")?.status)
+        assertEquals(UnsentDeleteResult.DELETED, delete(later) { false })
+        assertTrue(store.all(OWNER).isEmpty())
+    }
+
+    @Test
+    fun `a message that reached the server is marked sent instead of deleted`() = runBlocking {
+        val store = storeWithMessages(1)
+        drainer(store) { sent ->
+            recordingAttempt(store, sent) { throw TemporaryDeliveryFailure() }
+        }.drain(OWNER, CONVERSATION)
+        assertEquals(UnsentDeleteResult.ALREADY_SENT, deleteUnsent(store, OWNER, "message-0") { true })
+        assertEquals(MessageDeliveryStatus.SENT, store.get("message-0")?.status)
     }
 
     private fun storeWithMessages(count: Int): MessageOutboxStore =

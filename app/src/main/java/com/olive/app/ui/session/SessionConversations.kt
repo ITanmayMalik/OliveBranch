@@ -26,8 +26,10 @@ import com.olive.app.data.messaging.DirectoryUser
 import com.olive.app.data.messaging.MessageDeliveryStatus
 import com.olive.app.data.messaging.MessageSendWorker
 import com.olive.app.data.messaging.OutgoingMessage
+import com.olive.app.data.messaging.UnsentDeleteResult
 import com.olive.app.data.messaging.canDiscardFailedMessage
 import com.olive.app.data.messaging.canManuallyRetryMessage
+import com.olive.app.data.messaging.deleteUnsent
 import com.olive.app.data.messaging.atGeneration
 import com.olive.app.data.messaging.withRoomKey
 import com.olive.app.data.messaging.HistoryRoomKey
@@ -505,36 +507,49 @@ internal class SessionConversations(
                             runtime.messageOutbox.head(uid, candidate.conversationId)?.id == candidate.id
                 }?.let {
                     runtime.messageOutbox.update(it.id) { current ->
-                        current.copy(
+                        // The button may be out of date. A message that is being sent is left alone.
+                        if (!canManuallyRetryMessage(current.status)) current else current.copy(
                             status = MessageDeliveryStatus.QUEUED,
                             attemptCount = 0,
                             failureCode = null,
                         )
                     }
                 }
-            } ?: return@launch
+            }?.takeIf { it.status == MessageDeliveryStatus.QUEUED } ?: return@launch
             MessageSendWorker.retryNow(runtime.application, outgoing)
         }
     }
 
     /**
-     * Removes a permanently failed message at the front of its chat outbox and schedules the following message.
+     * Deletes an unsent message and sends the ones after it. One that was sent, or may have been, is kept and the
+     * sender is told.
      *
-     * @param chat The failed message selected for deletion.
+     * @param chat The queued, retrying or failed message selected for deletion.
      */
     fun discardFailedMessage(chat: ChatMessage) {
         if (!canDiscardFailedMessage(chat.deliveryStatus)) return
         val uid = runtime.enrollment?.uid ?: return
         runtime.scope.launch {
             if (held.discard(chat.id)) return@launch
-            val removed = withContext(Dispatchers.IO) {
-                runtime.messageOutbox.get(chat.id)?.takeIf { candidate ->
-                    candidate.ownerUid == uid && canDiscardFailedMessage(candidate.status) &&
-                            runtime.messageOutbox.head(uid, candidate.conversationId)?.id == candidate.id
-                }?.also { runtime.messageOutbox.remove(uid, it.id) }
+            val (result, next) = withContext(Dispatchers.IO) {
+                val outbox = runtime.messageOutbox
+                val message = outbox.get(chat.id)?.takeIf { it.ownerUid == uid } ?: return@withContext null
+                val first = outbox.head(uid, message.conversationId)?.id == message.id
+                val result = deleteUnsent(outbox, uid, message.id) {
+                    checkNotNull(runtime.secureChatRepository).isStored(it)
+                }
+                result to outbox.head(uid, message.conversationId)
+                    ?.takeIf { first && result != UnsentDeleteResult.MAYBE_SENT }
             } ?: return@launch
-            runtime.messageOutbox.head(uid, removed.conversationId)?.let {
-                MessageSendWorker.enqueue(runtime.application, it)
+            // The deleted message may have been waiting for its next attempt, so the following one starts now.
+            next?.let { MessageSendWorker.retryNow(runtime.application, it) }
+            if (runtime.enrollment?.uid != uid) return@launch
+            when (result) {
+                UnsentDeleteResult.DELETED -> Unit
+                UnsentDeleteResult.ALREADY_SENT ->
+                    runtime.state.message = runtime.application.getString(R.string.fb_errchat_delete_already_sent)
+                UnsentDeleteResult.MAYBE_SENT ->
+                    runtime.state.message = runtime.application.getString(R.string.fb_errchat_delete_maybe_sent)
             }
         }
     }
